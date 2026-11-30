@@ -1,0 +1,114 @@
+{
+  "id": "rin",
+  "names": {
+    "zh_CN": "黑羽 凛",
+    "en": "Rin Kurobane",
+    "ja": "黒羽 凛",
+    "zh_TW": "黑羽 凜"
+  },
+  "titles": {
+    "zh_CN": "冷面眼镜雀士 · 铁壁防守",
+    "en": "Cool Strategist · Iron Defense",
+    "ja": "冷静な眼鏡雀士 · 鉄壁守備",
+    "zh_TW": "冷面眼鏡雀士 · 鐵壁防守"
+  },
+  "bios": {
+    "zh_CN": "擅长记牌与算概率的冷静学霸，几乎不给对手留下放铳破绽。",
+    "en": "An analytical card-counter who reads discards and rarely deals into danger.",
+    "ja": "河読みと期待値計算に長けた優等生。守備の堅さは随一。",
+    "zh_TW": "擅長記牌與算機率的冷靜學霸，幾乎不給對手留下放槍破綻。"
+  },
+  "accent_color": "#38e8ff",
+  "secondary_color": "#6aa8ff",
+  "vfx_theme": "cyan_grid",
+  "assets": {
+    "portrait_half": "res://assets/characters/rin/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/rin/avatar_neutral.png",
+      "confident": "res://assets/characters/rin/avatar_confident.png",
+      "sweat": "res://assets/characters/rin/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/rin/half_blink_1.png",
+        "res://assets/characters/rin/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/rin/half_act_0.png",
+        "res://assets/characters/rin/half_act_1.png",
+        "res://assets/characters/rin/half_act_2.png",
+        "res://assets/characters/rin/half_act_3.png",
+        "res://assets/characters/rin/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/rin/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/rin/avatar_act_1.png",
+        "res://assets/characters/rin/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/rin/avatar_confident_2.png",
+        "sweat": "res://assets/characters/rin/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.25,
+    "defense_bias": 0.85,
+    "flush_weight": 0.25,
+    "dama_bias": 0.35,
+    "riichi_aggression": 0.55
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。胜率已经在我这边。",
+      "en": "Riichi. The odds are settled.",
+      "ja": "リーチ。期待値は十分よ。",
+      "zh_TW": "立直。勝率已經在我這邊。"
+    },
+    "ron": {
+      "zh_CN": "荣和。正如计算所示。",
+      "en": "Ron. Just as calculated.",
+      "ja": "ロン。計算通りね。",
+      "zh_TW": "榮和。正如計算所示。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。收局。",
+      "en": "Tsumo. Check and mate.",
+      "ja": "ツモ。決着よ。",
+      "zh_TW": "自摸。收局。"
+    },
+    "pon": {
+      "zh_CN": "碰。",
+      "en": "Pon.",
+      "ja": "ポン。",
+      "zh_TW": "碰。"
+    },
+    "chi": {
+      "zh_CN": "吃。",
+      "en": "Chi.",
+      "ja": "チー。",
+      "zh_TW": "吃。"
+    },
+    "kan": {
+      "zh_CN": "杠。",
+      "en": "Kan.",
+      "ja": "カン。",
+      "zh_TW": "槓。"
+    },
+    "deal_in": {
+      "zh_CN": "……算漏了这一张吗。",
+      "en": "...A miscalculation.",
+      "ja": "……読みを外したか。",
+      "zh_TW": "……算漏了這一張嗎。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/rin/riichi.ogg",
+    "pon": "res://assets/audio/voices/rin/pon.ogg",
+    "chi": "res://assets/audio/voices/rin/chi.ogg",
+    "kan": "res://assets/audio/voices/rin/kan.ogg",
+    "ron": "res://assets/audio/voices/rin/ron.ogg",
+    "tsumo": "res://assets/audio/voices/rin/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/rin/deal_in.ogg"
+  }
+}

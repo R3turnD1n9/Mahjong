@@ -1,0 +1,114 @@
+{
+  "id": "tsumugi",
+  "names": {
+    "zh_CN": "星野 紬",
+    "en": "Tsumugi Hoshino",
+    "ja": "星野 紬",
+    "zh_TW": "星野 紬"
+  },
+  "titles": {
+    "zh_CN": "雀庄元气打工妹 · 均衡门清",
+    "en": "Parlor Part-Timer · Balanced",
+    "ja": "雀荘の元気バイト · バランス型",
+    "zh_TW": "雀莊元氣打工妹 · 均衡門清"
+  },
+  "bios": {
+    "zh_CN": "在深夜霓虹雀庄兼职的元气少女，喜欢堂堂正正的门清立直对决。",
+    "en": "An upbeat late-night parlor regular who favors clean, honest Riichi hands.",
+    "ja": "ネオン雀荘で働く元気少女。真っ直ぐな門前リーチが持ち味。",
+    "zh_TW": "在深夜霓虹雀莊兼職的元氣少女，喜歡堂堂正正的門清立直對決。"
+  },
+  "accent_color": "#ffb84d",
+  "secondary_color": "#fff0a8",
+  "vfx_theme": "amber_sparks",
+  "assets": {
+    "portrait_half": "res://assets/characters/tsumugi/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/tsumugi/avatar_neutral.png",
+      "confident": "res://assets/characters/tsumugi/avatar_confident.png",
+      "sweat": "res://assets/characters/tsumugi/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/tsumugi/half_blink_1.png",
+        "res://assets/characters/tsumugi/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/tsumugi/half_act_0.png",
+        "res://assets/characters/tsumugi/half_act_1.png",
+        "res://assets/characters/tsumugi/half_act_2.png",
+        "res://assets/characters/tsumugi/half_act_3.png",
+        "res://assets/characters/tsumugi/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/tsumugi/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/tsumugi/avatar_act_1.png",
+        "res://assets/characters/tsumugi/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/tsumugi/avatar_confident_2.png",
+        "sweat": "res://assets/characters/tsumugi/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.35,
+    "defense_bias": 0.5,
+    "flush_weight": 0.25,
+    "dama_bias": 0.15,
+    "riichi_aggression": 0.72
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直！这手牌我有信心！",
+      "en": "Riichi! Feeling lucky tonight!",
+      "ja": "リーチ！勝負だよっ！",
+      "zh_TW": "立直！這手牌我有信心！"
+    },
+    "ron": {
+      "zh_CN": "荣和！正好是我要的牌！",
+      "en": "Ron! Right on target!",
+      "ja": "ロン！その牌、待ってたよ！",
+      "zh_TW": "榮和！正好是我要的牌！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！太棒啦！",
+      "en": "Tsumo! Pulled it myself!",
+      "ja": "ツモ！やったねっ！",
+      "zh_TW": "自摸！太棒啦！"
+    },
+    "pon": {
+      "zh_CN": "碰！",
+      "en": "Pon!",
+      "ja": "ポン！",
+      "zh_TW": "碰！"
+    },
+    "chi": {
+      "zh_CN": "吃！",
+      "en": "Chi!",
+      "ja": "チー！",
+      "zh_TW": "吃！"
+    },
+    "kan": {
+      "zh_CN": "杠！宝牌翻开吧！",
+      "en": "Kan! Flip that Dora!",
+      "ja": "カン！ドラ乗れー！",
+      "zh_TW": "槓！寶牌翻開吧！"
+    },
+    "deal_in": {
+      "zh_CN": "呜哇——居然点炮了！",
+      "en": "Whoa—walked right into it!",
+      "ja": "うわっ、放銃しちゃった…！",
+      "zh_TW": "嗚哇——居然放槍了！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/tsumugi/riichi.ogg",
+    "pon": "res://assets/audio/voices/tsumugi/pon.ogg",
+    "chi": "res://assets/audio/voices/tsumugi/chi.ogg",
+    "kan": "res://assets/audio/voices/tsumugi/kan.ogg",
+    "ron": "res://assets/audio/voices/tsumugi/ron.ogg",
+    "tsumo": "res://assets/audio/voices/tsumugi/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/tsumugi/deal_in.ogg"
+  }
+}

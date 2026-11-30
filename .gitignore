@@ -1,0 +1,5 @@
+.godot/
+dist/
+tools/vendor/
+*.tmp
+.DS_Store

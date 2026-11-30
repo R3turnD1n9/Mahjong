@@ -1,0 +1,46 @@
+; Engine configuration file.
+; Neon Mahjong Parlor (深夜雀庄 · 霓虹物语)
+
+config_version=5
+
+[application]
+
+config/name="Neon Mahjong Parlor"
+run/main_scene="res://src/scenes/title_screen.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+I18n="*res://src/autoload/i18n.gd"
+Settings="*res://src/autoload/settings.gd"
+CharacterRegistry="*res://src/characters/character_registry.gd"
+SfxManager="*res://src/audio/sfx_manager.gd"
+BgmManager="*res://src/audio/bgm_manager.gd"
+StatsManager="*res://src/autoload/stats_manager.gd"
+SceneTransition="*res://src/autoload/scene_transition.gd"
+GameSession="*res://src/autoload/game_session.gd"
+
+[display]
+
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/mode=2
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="fractional"
+
+[gui]
+
+theme/default_font_antialiasing=0
+theme/default_font_hinting=0
+theme/default_font_subpixel_positioning=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true

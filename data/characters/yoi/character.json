@@ -1,0 +1,114 @@
+{
+  "id": "yoi",
+  "names": {
+    "zh_CN": "神崎 宵",
+    "en": "Yoi Kanzaki",
+    "ja": "神崎 宵",
+    "zh_TW": "神崎 宵"
+  },
+  "titles": {
+    "zh_CN": "神秘雀庄老板娘 · 大牌博弈",
+    "en": "Parlor Owner · High-Stakes",
+    "ja": "謎めく雀荘の女将 · 大物手狙い",
+    "zh_TW": "神秘雀莊老闆娘 · 大牌博弈"
+  },
+  "bios": {
+    "zh_CN": "深夜雀庄的主人，从容优雅，偏爱高打点染手与充满戏剧性的大牌逆转。",
+    "en": "The enigmatic parlor proprietor who weaves high-value flushes and dramatic comebacks.",
+    "ja": "深夜雀荘の女将。高打点の染め手や劇的な逆転劇を好む。",
+    "zh_TW": "深夜雀莊的主人，從容優雅，偏愛高打點染手與充滿戲劇性的大牌逆轉。"
+  },
+  "accent_color": "#ff3b5c",
+  "secondary_color": "#b45cff",
+  "vfx_theme": "crimson_butterfly",
+  "assets": {
+    "portrait_half": "res://assets/characters/yoi/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/yoi/avatar_neutral.png",
+      "confident": "res://assets/characters/yoi/avatar_confident.png",
+      "sweat": "res://assets/characters/yoi/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/yoi/half_blink_1.png",
+        "res://assets/characters/yoi/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/yoi/half_act_0.png",
+        "res://assets/characters/yoi/half_act_1.png",
+        "res://assets/characters/yoi/half_act_2.png",
+        "res://assets/characters/yoi/half_act_3.png",
+        "res://assets/characters/yoi/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/yoi/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/yoi/avatar_act_1.png",
+        "res://assets/characters/yoi/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/yoi/avatar_confident_2.png",
+        "sweat": "res://assets/characters/yoi/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.4,
+    "defense_bias": 0.6,
+    "flush_weight": 0.78,
+    "dama_bias": 0.45,
+    "riichi_aggression": 0.65
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。夜才刚刚开始哦。",
+      "en": "Riichi. The night is still young.",
+      "ja": "リーチ。夜はこれからよ。",
+      "zh_TW": "立直。夜才剛剛開始喔。"
+    },
+    "ron": {
+      "zh_CN": "荣和。多谢款待。",
+      "en": "Ron. Much obliged.",
+      "ja": "ロン。ご馳走様。",
+      "zh_TW": "榮和。多謝款待。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。这便是今晚的终幕。",
+      "en": "Tsumo. Curtain call.",
+      "ja": "ツモ。今宵の幕引きね。",
+      "zh_TW": "自摸。這便是今晚的終幕。"
+    },
+    "pon": {
+      "zh_CN": "碰。",
+      "en": "Pon.",
+      "ja": "ポン。",
+      "zh_TW": "碰。"
+    },
+    "chi": {
+      "zh_CN": "吃。",
+      "en": "Chi.",
+      "ja": "チー。",
+      "zh_TW": "吃。"
+    },
+    "kan": {
+      "zh_CN": "杠。让赌注再高些吧。",
+      "en": "Kan. Raise the stakes.",
+      "ja": "カン。もう少し熱くしましょう。",
+      "zh_TW": "槓。讓賭注再高些吧。"
+    },
+    "deal_in": {
+      "zh_CN": "哎呀……真让我大吃一惊呢。",
+      "en": "My... what a surprise.",
+      "ja": "あら……驚かせてくれるわね。",
+      "zh_TW": "哎呀……真讓我大吃一驚呢。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/yoi/riichi.ogg",
+    "pon": "res://assets/audio/voices/yoi/pon.ogg",
+    "chi": "res://assets/audio/voices/yoi/chi.ogg",
+    "kan": "res://assets/audio/voices/yoi/kan.ogg",
+    "ron": "res://assets/audio/voices/yoi/ron.ogg",
+    "tsumo": "res://assets/audio/voices/yoi/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/yoi/deal_in.ogg"
+  }
+}
