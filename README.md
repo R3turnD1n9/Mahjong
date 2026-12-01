@@ -1,43 +1,24 @@
 # 深夜雀庄 · 霓虹物语 (Neon Mahjong Parlor)
 
-一款基于 **Godot 4** 打造的 **960×540 Hi-Bit 精细像素风**单机日式立直麻将游戏。
+在霓虹雨夜的复古爵士酒馆深处，与各具性格的牌友围坐于绿绒麻将桌旁，享受一局纯粹而惬意的日式立直麻将。
 
-## 核心特性（M1 + M2 已完成）
+## 游戏介绍
 
-* **Hi-Bit 像素麻将牌面与霓虹雀庄牌桌**：基于 CC0 开源的 `FluffyStuff/riichi-mahjong-tiles` 自动像素化生成 38 种牌面；梯形透视深红木桌框、抖动编织翡翠绿绒、左青右琥珀霓虹灯带光晕与赛博复古中央罗盘。
-* **完整日式立直麻将规则内核与三档 AI** (`src/core/`)：支持全役种（含双倍役满）、精确符番结算、振听/食替/抢杠/途中流局、入门/标准/雀豪三档 AI 及角色牌风权重。
-* **主题与对战背景音乐（CC0 开源）** (`src/audio/bgm_manager.gd`)：
-  * 标题界面 Chill Lo-Fi 霓虹夜曲、对战轻快复古循环、立直时自动平滑淡入紧张变奏曲；角色发声时自动轻柔压低背景音乐。
-* **角色个性语音与动态动画**：
-  * 四位首发角色各配备 7 条贴合性格的日语语音（立直/碰/吃/杠/荣和/自摸/放铳），支持选人试听与局内语音开关。
-  * 角色头像常态呼吸晃动、自信弹跳、紧张微颤动画，以及满贯以上/役满专属角色主题粒子（金星火/青电网/霓虹樱花/绯红蝶影）与霓虹速度线 Cut-in。
-* **图文游戏指南、战绩统计、45 役种图鉴与牌谱保存** (`src/ui/guide_modal.gd`, `src/autoload/stats_manager.gd`)：标题界面内置 6 页可左右翻页的图文日式立直麻将入门指南（含实机对局与结算截图、牌型/鸣牌/立直/役种/宝牌像素图示，支持四语切换与方向键翻页）；完整记录对局战绩与已解锁役种收集进度，终局自动保存 JSON 牌谱到 `user://replays/`。
-* **四国语言实时切换 & 默认最大化窗口/全屏**：语言顺序为 **简体中文 / 繁體中文 / English / 日本語**，配 `Ark Pixel 12px` 锐利像素字体（12px/24px/36px 整数倍锁定）；启动默认最大化窗口，全屏切回窗口时保持最大化状态，支持窗口尺寸自适应渲染，默认关闭出牌震动，并在场景切换时配备霓虹像素粒子过渡动画。
-* **可扩展角色接口**：新增角色只需按 [docs/adding_characters.md](docs/adding_characters.md) 放入一个目录（含立绘、语音、四语台词与 AI 牌风），无需改代码。
+* **复古雀庄氛围与 3D 像素牌桌**：以深夜复古爵士酒馆大厅为背景，结合立体透视 3D 麻将桌、自动麻将机升牌槽、细腻圆角红木桌框与霓虹灯条；支持 **翡翠绿 / 琉璃蓝 / 琥珀黄 / 樱花粉** 四种麻将牌背颜色，并可在对局中随时热切换。
+* **四人麻将 & 三人麻将（三麻）完整规则**：支持 **四人东 / 四人南 / 三人东 / 三人南** 四种赛制，涵盖完整日式立直麻将役种（含双倍役满）、精确符番计算、赤宝牌、食断、振听与流局规则；三麻完整支持 108 张牌山、35,000 点起手、禁吃、**拔北宝牌（Kita）** 与自摸损。
+* **单机 AI 对战 & 局域网联机**：
+  * 单机模式提供入门、标准、雀豪三档 AI 难度，四位性格迥异的角色拥有各自的打牌风格。
+  * 局域网联机支持同网络下自动发现房间、4 位房号直连、指定 IP 连接与空位 AI 补位，断线后自动由 AI 接管不中断牌局。
+* **贴心辅助与完整入门指南**：悬停手牌即可联动高亮桌面同种舍牌、副露与宝牌指示牌，并实时提示听牌待牌、剩余枚数以及无役 / 振听提醒；内置 6 页图文并茂的日式立直麻将入门指南、战绩统计与 45 役种图鉴。
+* **角色动态演出与声乐氛围**：四位角色均配有独立表情动画、日语角色语音与满贯 / 役满专属特效演出；背景音乐随对局节奏在惬意爵士夜曲与立直高潮变奏间自然切换。
+* **四语支持**：完整支持 **简体中文 / 繁體中文 / English / 日本語** 实时切换。
 
-## 运行与测试
+## 致谢
 
-```bash
-# 启动独立可执行文件（无需安装 Godot，可拷贝到其他 x86_64 Linux 电脑直接运行）
-./dist/NeonMahjongParlor.x86_64
+感谢以下优秀开源项目的创作者与社区贡献：
 
-# 重新导出单文件 Linux 可执行程序（内嵌全部资源 PCK）
-godot --headless --path /data/projects/Mahjong --export-release "Linux" dist/NeonMahjongParlor.x86_64
-
-# 源码直接启动游戏
-godot --path /data/projects/Mahjong
-
-# 运行核心规则 / 算番 / 完整 AI 对局无头测试
-godot --headless --path /data/projects/Mahjong --script res://tests/run_tests.gd
-
-# 运行实机 GUI 自动化 QA 测试
-godot --path /data/projects/Mahjong res://tests/qa_live_gui.tscn
-```
-
-## 开源素材致谢
-
-* 麻将牌面矢量底稿：[FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles) (CC0 1.0 Public Domain)
-* 中日英繁像素字体：[TakWolf/ark-pixel-font](https://github.com/TakWolf/ark-pixel-font) (SIL Open Font License 1.1)
-* 标题背景音乐：[Chill Lofi Inspired (Loop Edit) by omfgdude & qubodup](https://opengameart.org/content/chill-lofi-inspired-loop-edit) (CC0 1.0 Public Domain)
-* 对战平缓背景音乐：[Funky Hip-Hop Lofi Jam by OMFGDude](https://opengameart.org/content/funky-hip-hop-lofi-jam) (CC0 1.0 Public Domain)
-* 对战关键阶段 / 立直背景音乐：[5 Action Chiptunes by Juhani Junkala](https://opengameart.org/content/5-chiptunes-action) (CC0 1.0 Public Domain)
+* 麻将牌面矢量底稿：[FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles)（CC0 1.0 Public Domain）
+* 像素字体：[TakWolf/fusion-pixel-font](https://github.com/TakWolf/fusion-pixel-font) 与 [TakWolf/ark-pixel-font](https://github.com/TakWolf/ark-pixel-font)（SIL Open Font License 1.1）
+* 标题背景音乐：[Chill Lofi Inspired (Loop Edit) by omfgdude & qubodup](https://opengameart.org/content/chill-lofi-inspired-loop-edit)（CC0 1.0 Public Domain）
+* 对战背景音乐：[Funky Hip-Hop Lofi Jam by OMFGDude](https://opengameart.org/content/funky-hip-hop-lofi-jam)（CC0 1.0 Public Domain）
+* 立直 / 高潮背景音乐：[5 Action Chiptunes by Juhani Junkala](https://opengameart.org/content/5-chiptunes-action)（CC0 1.0 Public Domain）
