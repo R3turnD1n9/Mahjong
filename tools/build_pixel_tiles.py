@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SVG_DIR = ROOT / "tools" / "vendor" / "riichi-mahjong-tiles" / "Regular"
 OUT_HAND = ROOT / "assets" / "tiles" / "hand"
 OUT_TABLE = ROOT / "assets" / "tiles" / "table"
+OUT_HD = ROOT / "assets" / "tiles" / "hd"
 OUT_ROOT = ROOT / "assets" / "tiles"
 
 TILE_MAP = {
@@ -203,11 +204,36 @@ def build_variant(out_dir: Path, w: int, h: int, top_depth: int, side_depth: int
             cmd.append(str(out_file))
             run(cmd)
 
+def build_hd_pixel_3d():
+    """Build 480x660 (12x nearest-neighbor) 3D tile face textures directly from the exact
+    40x55 ivory front face of assets/tiles/hand/*.png (zero black border!) so 3D table tiles
+    and 2D hand tiles share the 100% identical Hi-Bit pixel art style cleanly."""
+    OUT_HD.mkdir(parents=True, exist_ok=True)
+    codes = list(TILE_MAP.keys()) + ["back"]
+    for code in codes:
+        src = OUT_HAND / f"{code}.png"
+        dst = OUT_HD / f"{code}.png"
+        run([
+            "magick", str(src),
+            "-crop", "40x55+1+6", "+repage",
+            "-filter", "Point", "-resize", "480x660!",
+            "PNG32:" + str(dst),
+        ])
+    # Matching warm ivory side texture (pixel-clean, subtle horizontal split shading)
+    run([
+        "magick", "-size", "128x128", "xc:#efe6d1",
+        "-fill", "#faf4e5", "-draw", "rectangle 0,0 127,20",
+        "-fill", "#dcd0b3", "-draw", "rectangle 0,108 127,127",
+        "PNG32:" + str(OUT_HD / "ivory_side.png"),
+    ])
+
 def main():
     print("Building Hi-Bit hand tiles (44x62)...")
     build_variant(OUT_HAND, w=44, h=62, top_depth=5, side_depth=3, pad_x=3, pad_y=4)
     print("Building Hi-Bit table tiles (28x38)...")
     build_variant(OUT_TABLE, w=28, h=38, top_depth=3, side_depth=2, pad_x=2, pad_y=2)
+    print("Building 12x crisp Hi-Bit 3D HD tiles (504x684) from hand faces...")
+    build_hd_pixel_3d()
     print("Building Riichi stick (64x10)...")
     make_riichi_stick(OUT_ROOT / "riichi_stick.png")
     print("Done! Generated", len(TILE_MAP) + 1, "tiles per size.")

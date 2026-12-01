@@ -24,25 +24,15 @@ var _seat_exprs: Array[String] = ["neutral", "neutral", "neutral", "neutral"]
 
 # Scene layers
 var _shake_root: Control
-var _table_bg_rect: TextureRect
-var _table_fx_canvas: Control
+var _table_3d: Table3DView
 var _dora_tray: PanelContainer
 var _dora_lbl: Label
 var _dora_box: HBoxContainer
 var _top_bar: HBoxContainer
-var _btn_lang: Button
 var _btn_helper: Button
 var _btn_speed: Button
 var _btn_settings: Button
 var _btn_menu: Button
-
-# Center compass
-var _compass_root: Control
-var _round_lbl: Label
-var _sub_round_lbl: Label
-var _score_labels: Array[Label] = []
-var _turn_arrows: Array[Label] = []
-var _riichi_stick_icons: Array[TextureRect] = []
 
 # Seat HUDs
 var _seat_panels: Array[PanelContainer] = []
@@ -53,10 +43,7 @@ var _seat_bubbles: Array[PanelContainer] = []
 var _seat_bubble_lbls: Array[Label] = []
 var _seat_bubble_timers: Array[float] = [0.0, 0.0, 0.0, 0.0]
 
-# Dynamic tile containers
-var _river_layer: Control
-var _meld_layer: Control
-var _opp_hand_layer: Control
+# Dynamic 2D player hand & action overlays (table felt, compass, rivers, melds & opp hands live in _table_3d)
 var _player_hand_layer: Control
 var _wait_helper_panel: PanelContainer
 var _wait_helper_box: HBoxContainer
@@ -73,11 +60,23 @@ var _settings_overlay: Control
 func _ready() -> void:
 	theme = I18n.get_theme()
 	I18n.locale_changed.connect(_on_locale_changed)
+	if not Settings.tile_back_color_changed.is_connected(_on_tile_back_color_changed):
+		Settings.tile_back_color_changed.connect(_on_tile_back_color_changed)
 	seat_chars = GameSession.build_seat_characters()
 	difficulty = GameSession.ai_difficulty
 
 	_build_scene_tree()
 	_start_new_match()
+
+func _exit_tree() -> void:
+	if Settings != null and Settings.tile_back_color_changed.is_connected(_on_tile_back_color_changed):
+		Settings.tile_back_color_changed.disconnect(_on_tile_back_color_changed)
+
+func _on_tile_back_color_changed(_color_id: String) -> void:
+	# Hot-swap all 2D tiles instantaneously (3D tiles update simultaneously via Table3DView)
+	_refresh_dora_tray()
+	_refresh_player_hand()
+	_update_wait_helper(_hovered_tile_id)
 
 func _load_ui_tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -107,40 +106,10 @@ func _build_scene_tree() -> void:
 	_shake_root.size = Vector2(960, 540)
 	add_child(_shake_root)
 
-	# Pre-rendered Hi-Bit Trapezoidal Mahogany & Neon Jade Felt Table
-	_table_bg_rect = TextureRect.new()
-	_table_bg_rect.texture = _load_ui_tex("res://assets/ui/table_bg.png")
-	_table_bg_rect.position = Vector2.ZERO
-	_table_bg_rect.size = Vector2(960, 540)
-	_table_bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_table_bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
-	_table_bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_shake_root.add_child(_table_bg_rect)
+	# True 3D perspective Hi-Bit Mahjong Table (felt, rails, neon strips, 3D compass, rivers, melds, opp hands & walls)
+	_table_3d = Table3DView.new()
+	_shake_root.add_child(_table_3d)
 
-	# Dynamic neon breathing & Riichi vignette overlay
-	_table_fx_canvas = Control.new()
-	_table_fx_canvas.size = Vector2(960, 540)
-	_table_fx_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_table_fx_canvas.draw.connect(_draw_table_fx)
-	_shake_root.add_child(_table_fx_canvas)
-
-	# Tile layers on the felt
-	_opp_hand_layer = Control.new()
-	_opp_hand_layer.size = Vector2(960, 540)
-	_opp_hand_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shake_root.add_child(_opp_hand_layer)
-
-	_meld_layer = Control.new()
-	_meld_layer.size = Vector2(960, 540)
-	_meld_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shake_root.add_child(_meld_layer)
-
-	_river_layer = Control.new()
-	_river_layer.size = Vector2(960, 540)
-	_river_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shake_root.add_child(_river_layer)
-
-	_build_compass()
 	_build_dora_tray()
 	_build_top_bar()
 	_build_seat_huds()
@@ -202,102 +171,10 @@ func _build_scene_tree() -> void:
 
 	_build_settings_overlay()
 
-func _build_compass() -> void:
-	# Centered beveled cyber-retro compass (196x120) at (382, 176)
-	_compass_root = Control.new()
-	_compass_root.position = Vector2(382, 176)
-	_compass_root.size = Vector2(196, 120)
-	_shake_root.add_child(_compass_root)
-
-	# Drop shadow under compass housing
-	var shad := ColorRect.new()
-	shad.position = Vector2(3, 4)
-	shad.size = Vector2(196, 120)
-	shad.color = Color(0.0, 0.0, 0.0, 0.42)
-	_compass_root.add_child(shad)
-
-	var frame_tex := TextureRect.new()
-	frame_tex.texture = _load_ui_tex("res://assets/ui/compass_frame.png")
-	frame_tex.position = Vector2.ZERO
-	frame_tex.size = Vector2(196, 120)
-	frame_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_compass_root.add_child(frame_tex)
-
-	# Center round headline (24px crisp amber!)
-	_round_lbl = Label.new()
-	_round_lbl.position = Vector2(46, 32)
-	_round_lbl.size = Vector2(104, 28)
-	_round_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_round_lbl, 24, NeonStyle.NEON_AMBER)
-	_compass_root.add_child(_round_lbl)
-
-	# Sub-label: Honba & Remaining tiles (12px crisp cyan)
-	_sub_round_lbl = Label.new()
-	_sub_round_lbl.position = Vector2(46, 68)
-	_sub_round_lbl.size = Vector2(104, 16)
-	_sub_round_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_sub_round_lbl, 12, NeonStyle.NEON_CYAN)
-	_compass_root.add_child(_sub_round_lbl)
-
-	# 4 Score readouts cleanly placed along the 4 inner rims
-	var score_rects := [
-		Rect2(48, 98, 100, 16),  # Seat 0 (Bottom)
-		Rect2(150, 52, 42, 16),  # Seat 1 (Right)
-		Rect2(48, 6, 100, 16),   # Seat 2 (Top)
-		Rect2(4, 52, 42, 16),    # Seat 3 (Left)
-	]
-	_score_labels.clear()
-	for s in range(4):
-		var lbl := Label.new()
-		lbl.position = score_rects[s].position
-		lbl.size = score_rects[s].size
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		NeonStyle.apply_label(lbl, 12, NeonStyle.TEXT_MAIN)
-		_compass_root.add_child(lbl)
-		_score_labels.append(lbl)
-
-	# 4 Active Turn Glowing Arrows inside the compass
-	var arrow_defs := [
-		{"pos": Vector2(92, 84), "txt": "▼"},  # Seat 0
-		{"pos": Vector2(142, 52), "txt": "▶"}, # Seat 1
-		{"pos": Vector2(92, 22), "txt": "▲"},  # Seat 2
-		{"pos": Vector2(44, 52), "txt": "◀"},  # Seat 3
-	]
-	_turn_arrows.clear()
-	for s in range(4):
-		var al := Label.new()
-		al.text = arrow_defs[s]["txt"]
-		al.position = arrow_defs[s]["pos"]
-		al.size = Vector2(14, 14)
-		NeonStyle.apply_label(al, 12, NeonStyle.NEON_AMBER)
-		al.visible = false
-		_compass_root.add_child(al)
-		_turn_arrows.append(al)
-
-	# 4 Riichi Stick icons along compass outer margins
-	var stick_defs := [
-		{"pos": Vector2(66, 122), "rot": 0.0},
-		{"pos": Vector2(170, 55), "rot": 90.0},
-		{"pos": Vector2(66, -10), "rot": 0.0},
-		{"pos": Vector2(-38, 55), "rot": 90.0},
-	]
-	_riichi_stick_icons.clear()
-	for s in range(4):
-		var st := TextureRect.new()
-		st.texture = TileAtlas.get_riichi_stick_tex()
-		st.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		st.position = stick_defs[s]["pos"]
-		st.size = Vector2(64, 10)
-		st.pivot_offset = Vector2(32, 5)
-		st.rotation_degrees = stick_defs[s]["rot"]
-		st.visible = false
-		_compass_root.add_child(st)
-		_riichi_stick_icons.append(st)
-
 func _build_dora_tray() -> void:
 	_dora_tray = PanelContainer.new()
 	_dora_tray.position = Vector2(8, 8)
-	_dora_tray.size = Vector2(166, 66)
+	_dora_tray.size = Vector2(178, 70)
 	_dora_tray.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0c1424", 0.95), 2, 5))
 	_shake_root.add_child(_dora_tray)
 
@@ -315,20 +192,11 @@ func _build_dora_tray() -> void:
 
 func _build_top_bar() -> void:
 	_top_bar = HBoxContainer.new()
-	_top_bar.position = Vector2(624, 8)
-	_top_bar.size = Vector2(328, 28)
+	_top_bar.position = Vector2(674, 8)
+	_top_bar.size = Vector2(278, 28)
 	_top_bar.alignment = BoxContainer.ALIGNMENT_END
 	_top_bar.add_theme_constant_override("separation", 4)
 	_shake_root.add_child(_top_bar)
-
-	_btn_lang = NeonStyle.make_button("简体", NeonStyle.NEON_GREEN, Vector2(46, 26), 12)
-	_btn_lang.pressed.connect(func():
-		SfxManager.play("hover")
-		var next_code := I18n.cycle_locale()
-		Settings.locale = next_code
-		Settings.save_settings()
-	)
-	_top_bar.add_child(_btn_lang)
 
 	_btn_helper = NeonStyle.make_button("?", NeonStyle.NEON_CYAN, Vector2(68, 26), 12)
 	_btn_helper.pressed.connect(func():
@@ -364,19 +232,19 @@ func _build_top_bar() -> void:
 	_top_bar.add_child(_btn_menu)
 
 func _build_seat_huds() -> void:
-	# Styled closely after docs/concept/sample_table_ui.jpg:
-	# Seat 0 (Bottom-Left), Seat 1 (Right), Seat 2 (Top), Seat 3 (Left)
+	# All 4 players share the exact same compact vertical portrait card style (84x88),
+	# with Top seat positioned cleanly over the top rail/margin so ZERO top-opponent tiles are occluded!
 	var rects := [
-		Rect2(10, 366, 84, 94),   # 0: Player
-		Rect2(866, 172, 84, 94),  # 1: Right (Shimocha)
-		Rect2(400, 4, 160, 52),   # 2: Top (Toimen - compact horizontal)
-		Rect2(10, 172, 84, 94),   # 3: Left (Kamicha)
+		Rect2(12, 366, 84, 88),   # 0: Player (aligned on outer left margin — zero meld occlusion!)
+		Rect2(864, 174, 84, 88),  # 1: Right (Shimocha)
+		Rect2(438, 4, 84, 88),    # 2: Top (Toimen - exact same size & style as other 3 players!)
+		Rect2(12, 174, 84, 88),   # 3: Left (Kamicha)
 	]
 	var bubble_pos := [
-		Vector2(100, 372),
-		Vector2(674, 172),
-		Vector2(566, 8),
-		Vector2(100, 172),
+		Vector2(102, 376),
+		Vector2(674, 174),
+		Vector2(528, 16),
+		Vector2(102, 174),
 	]
 
 	_seat_panels.clear()
@@ -403,7 +271,6 @@ func _build_seat_huds() -> void:
 		av_wrap.add_child(av)
 		_seat_avatars.append(av)
 
-		# Glowing wind badge pinned to top-right corner of avatar frame (just like sample_table_ui.jpg!)
 		var wbadge := PanelContainer.new()
 		wbadge.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#1f304d"), Color("#090f1d", 0.88), 1, 2))
 		var wlbl := Label.new()
@@ -416,33 +283,15 @@ func _build_seat_huds() -> void:
 		NeonStyle.apply_label(nlbl, 12, Color.WHITE)
 		_seat_name_lbls.append(nlbl)
 
-		if s == 2:
-			var hb := HBoxContainer.new()
-			hb.add_theme_constant_override("separation", 6)
-			pnl.add_child(hb)
-			av_wrap.custom_minimum_size = Vector2(40, 40)
-			hb.add_child(av_wrap)
-			var info := VBoxContainer.new()
-			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			info.alignment = BoxContainer.ALIGNMENT_CENTER
-			info.add_theme_constant_override("separation", 2)
-			hb.add_child(info)
-			var top_line := HBoxContainer.new()
-			top_line.add_theme_constant_override("separation", 4)
-			info.add_child(top_line)
-			nlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			top_line.add_child(nlbl)
-			top_line.add_child(wbadge)
-		else:
-			var vb := VBoxContainer.new()
-			vb.add_theme_constant_override("separation", 3)
-			pnl.add_child(vb)
-			av_wrap.custom_minimum_size = Vector2(72, 62)
-			wbadge.position = Vector2(52, 0)
-			av_wrap.add_child(wbadge)
-			vb.add_child(av_wrap)
-			nlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			vb.add_child(nlbl)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 2)
+		pnl.add_child(vb)
+		av_wrap.custom_minimum_size = Vector2(72, 58)
+		wbadge.position = Vector2(52, 0)
+		av_wrap.add_child(wbadge)
+		vb.add_child(av_wrap)
+		nlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(nlbl)
 
 		# Character Speech Bubble
 		var bp := PanelContainer.new()
@@ -466,9 +315,9 @@ func _build_settings_overlay() -> void:
 
 	var pnl := PanelContainer.new()
 	pnl.name = "SettingsPanel"
-	pnl.position = Vector2(280, 114)
-	pnl.size = Vector2(400, 308)
-	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0e1628", 0.98), 2, 14))
+	pnl.position = Vector2(266, 74)
+	pnl.size = Vector2(428, 390)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0e1628", 0.96), 2, 14))
 	_settings_overlay.add_child(pnl)
 
 func _open_settings_overlay() -> void:
@@ -506,6 +355,29 @@ func _open_settings_overlay() -> void:
 			_open_settings_overlay()
 		)
 		l_row.add_child(b)
+
+	# Hot-swappable Tile Back Color (Green / Blue / Yellow / Pink)
+	var tc_lbl := Label.new()
+	tc_lbl.text = I18n.t("opt_tile_color")
+	NeonStyle.apply_label(tc_lbl, 12, NeonStyle.NEON_AMBER)
+	vb.add_child(tc_lbl)
+	var tc_row := HBoxContainer.new()
+	tc_row.add_theme_constant_override("separation", 4)
+	vb.add_child(tc_row)
+	for cid: String in Settings.TILE_BACK_COLORS:
+		var b := NeonStyle.make_button(
+			I18n.t("tile_color_" + cid),
+			TileAtlas.get_color_accent(cid) if cid == Settings.tile_back_color else Color("#3c4b66"),
+			Vector2(0, 26), 12
+		)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_c := cid
+		b.pressed.connect(func():
+			SfxManager.play("hover")
+			Settings.set_tile_back_color(cap_c)
+			_open_settings_overlay()
+		)
+		tc_row.add_child(b)
 
 	# Display mode buttons (Windowed / Fullscreen)
 	var r_lbl := Label.new()
@@ -609,7 +481,6 @@ func _open_settings_overlay() -> void:
 
 func _process(delta: float) -> void:
 	_bg_time += delta
-	_table_fx_canvas.queue_redraw()
 
 	for s in range(4):
 		if _seat_bubble_timers[s] > 0.0:
@@ -638,18 +509,6 @@ func _update_dynamic_bgm() -> void:
 		BgmManager.play_track("riichi", 0.45)
 	else:
 		BgmManager.play_track("match", 0.55)
-
-func _draw_table_fx() -> void:
-	var any_riichi := engine.is_riichi[0] or engine.is_riichi[1] or engine.is_riichi[2] or engine.is_riichi[3]
-	if any_riichi:
-		var pulse := 0.55 + 0.45 * sin(_bg_time * 5.2)
-		# Dramatic subtle parlor dim around outer borders + crimson-amber rim pulse
-		_table_fx_canvas.draw_rect(Rect2(0, 0, 960, 22), Color(0.02, 0.0, 0.04, 0.36))
-		_table_fx_canvas.draw_rect(Rect2(0, 464, 960, 76), Color(0.02, 0.0, 0.04, 0.28))
-		var glow_col := Color(1.0, 0.25, 0.40, 0.22 * pulse)
-		_table_fx_canvas.draw_line(Vector2(162, 39), Vector2(798, 39), glow_col, 4.0)
-		_table_fx_canvas.draw_line(Vector2(162, 39), Vector2(58, 446), glow_col, 4.0)
-		_table_fx_canvas.draw_line(Vector2(798, 39), Vector2(902, 446), glow_col, 4.0)
 
 func _schedule_next_step(delay_normal: float = 0.28) -> void:
 	_ai_timer = delay_normal * (0.42 if Settings.ai_speed_fast else 1.0)
@@ -842,17 +701,12 @@ func _on_locale_changed(_code: String) -> void:
 func _refresh_all() -> void:
 	_refresh_top_bar()
 	_refresh_dora_tray()
-	_refresh_compass()
+	_sync_table_3d()
 	_refresh_seat_huds()
-	_refresh_opponent_hands()
-	_refresh_rivers()
-	_refresh_melds()
 	_refresh_player_hand()
 	_refresh_action_buttons()
 
 func _refresh_top_bar() -> void:
-	var short_lang := {"zh_CN": "简体", "en": "EN", "ja": "日本", "zh_TW": "繁體"}
-	_btn_lang.text = short_lang.get(I18n.current_locale, "EN")
 	_btn_helper.text = I18n.t("wait_hint") + (":ON" if Settings.helper_enabled else ":OFF")
 	NeonStyle.apply_button_style(_btn_helper, NeonStyle.NEON_CYAN if Settings.helper_enabled else Color("#46536b"), 12)
 	_btn_speed.text = "2x" if Settings.ai_speed_fast else "1x"
@@ -866,28 +720,59 @@ func _refresh_dora_tray() -> void:
 	var inds := engine.get_dora_indicators()
 	for i in range(5):
 		var tr := TextureRect.new()
-		tr.custom_minimum_size = Vector2(28, 38)
+		tr.custom_minimum_size = Vector2(30, 42)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if i < inds.size():
-			tr.texture = TileAtlas.get_table_tex(inds[i], engine.rules.aka_dora_enabled)
+			tr.texture = TileAtlas.get_hand_tex(inds[i], engine.rules.aka_dora_enabled)
 		else:
-			tr.texture = TileAtlas.get_table_tex_by_code("back")
+			tr.texture = TileAtlas.get_hand_tex_by_code("back")
 		_dora_box.add_child(tr)
 
-func _refresh_compass() -> void:
+func _sync_table_3d() -> void:
+	if _table_3d == null:
+		return
 	var wind_str := I18n.t("wind_%d" % engine.round_wind)
-	_round_lbl.text = I18n.t("round_fmt", {"wind": wind_str, "num": engine.round_index + 1})
-	_sub_round_lbl.text = "%s · %s" % [
-		I18n.t("honba_fmt", {"n": engine.honba}),
-		I18n.t("wall_left", {"n": engine.get_wall_remaining()}),
-	]
+	var round_title := I18n.t("round_fmt", {"wind": wind_str, "num": engine.round_index + 1})
+
+	# Map logical seats -> visual slots 0(Bottom), 1(Right), 2(Top), 3(Left)
+	var scores_v: Array[int] = [0, 0, 0, 0]
+	var riichi_v: Array[bool] = [false, false, false, false]
+	var counts_v: Array[int] = [0, 0, 0, 0]
+	var discards_v: Array = [[], [], [], []]
+	var melds_v: Array = [[], [], [], []]
+
 	for s in range(4):
-		var is_turn := (engine.turn_seat == s and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION)
-		_score_labels[s].text = str(engine.scores[s])
-		_score_labels[s].add_theme_color_override("font_color", NeonStyle.NEON_AMBER if is_turn else NeonStyle.TEXT_MAIN)
-		_turn_arrows[s].visible = is_turn
-		_riichi_stick_icons[s].visible = engine.is_riichi[s]
+		scores_v[s] = engine.scores[s]
+		riichi_v[s] = engine.is_riichi[s]
+		counts_v[s] = engine.hands[s].size()
+		discards_v[s] = engine.discards[s]
+		var formatted_melds: Array = []
+		for m in engine.melds[s]:
+			var fm: Dictionary = m.duplicate()
+			var fseat: int = int(m.get("from_seat", s))
+			fm["from_rel"] = (fseat - s + 4) % 4
+			formatted_melds.append(fm)
+		melds_v[s] = formatted_melds
+
+	var turn_vs := engine.turn_seat if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION else -1
+	_table_3d.sync_from_state({
+		"player_count": 4,
+		"round_title": round_title,
+		"wall_remaining": engine.get_wall_remaining(),
+		"honba": engine.honba,
+		"riichi_sticks": engine.riichi_sticks,
+		"scores": scores_v,
+		"turn_visual_seat": turn_vs,
+		"is_riichi": riichi_v,
+		"opp_hand_counts": counts_v,
+		"discards": discards_v,
+		"melds": melds_v,
+		"last_discard_visual_seat": engine.last_discard_seat,
+		"last_discard_tile_id": engine.last_discard_tile_id,
+		"aka_dora_enabled": engine.rules.aka_dora_enabled,
+	})
 
 func _refresh_seat_huds() -> void:
 	var any_other_riichi := [false, false, false, false]
@@ -923,148 +808,6 @@ func _refresh_seat_huds() -> void:
 			expr = "sweat"
 		_seat_exprs[s] = expr
 		_seat_avatars[s].set_expression(expr)
-
-func _refresh_opponent_hands() -> void:
-	for c in _opp_hand_layer.get_children():
-		c.queue_free()
-	var back_tex := TileAtlas.get_table_tex_by_code("back")
-
-	# Top (Seat 2) — seated cleanly inside top green felt below top HUD
-	var cnt2: int = engine.hands[2].size()
-	var start_x2 := 480.0 - (cnt2 * 20.0) / 2.0
-	for i in range(cnt2):
-		_add_felt_tile(_opp_hand_layer, back_tex, Vector2(start_x2 + i * 20.0, 62.0), Vector2(20, 28), 0.0)
-
-	# Left (Seat 3) — subtle perspective follow cleanly inside left neon felt edge
-	var cnt3: int = engine.hands[3].size()
-	var start_y3 := 238.0 - (cnt3 * 18.0) / 2.0
-	for i in range(cnt3):
-		var ty := start_y3 + i * 18.0
-		var slant_x := 178.0 - ((ty - 100.0) / 300.0) * 34.0
-		_add_felt_tile(_opp_hand_layer, back_tex, Vector2(slant_x, ty), Vector2(18, 26), 90.0)
-
-	# Right (Seat 1) — mirrored perspective cleanly inside right neon felt edge
-	var cnt1: int = engine.hands[1].size()
-	var start_y1 := 238.0 - (cnt1 * 18.0) / 2.0
-	for i in range(cnt1):
-		var ty := start_y1 + i * 18.0
-		var slant_x := 764.0 + ((ty - 100.0) / 300.0) * 34.0
-		_add_felt_tile(_opp_hand_layer, back_tex, Vector2(slant_x, ty), Vector2(18, 26), -90.0)
-
-func _refresh_rivers() -> void:
-	for c in _river_layer.get_children():
-		c.queue_free()
-
-	# Compass spans x: 382..578 (w=196), y: 176..296 (h=120), center = (480, 236)
-	var tw := 24.0
-	var th := 32.0
-
-	for s in range(4):
-		var riv: Array = engine.discards[s]
-		var visual_idx := 0
-		for d in riv:
-			if bool(d["called"]):
-				continue
-			var row := visual_idx / 6
-			var col := visual_idx % 6
-			visual_idx += 1
-
-			var tid: int = d["tile_id"]
-			var is_r: bool = bool(d["is_riichi_tile"])
-			var tex := TileAtlas.get_table_tex(tid, engine.rules.aka_dora_enabled)
-			var center_pos := Vector2.ZERO
-			var rot := 0.0
-
-			match s:
-				0: # Bottom river: 6 cols left->right, rows top->bottom below compass (y=318+)
-					center_pos = Vector2(420.0 + col * 24.0, 318.0 + row * 33.0)
-					rot = 90.0 if is_r else 0.0
-				2: # Top river: 6 cols right->left, rows bottom->top above compass (y=154-)
-					center_pos = Vector2(540.0 - col * 24.0, 154.0 - row * 33.0)
-					rot = -90.0 if is_r else 180.0
-				1: # Right river: 6 cols bottom->top, rows left->right beside compass (x=602+)
-					center_pos = Vector2(602.0 + row * 33.0, 286.0 - col * 24.0)
-					rot = 0.0 if is_r else -90.0
-				3: # Left river: 6 cols top->bottom, rows right->left beside compass (x=358-)
-					center_pos = Vector2(358.0 - row * 33.0, 186.0 + col * 24.0)
-					rot = 180.0 if is_r else 90.0
-
-			var top_left := center_pos - Vector2(tw * 0.5, th * 0.5)
-			var tr := _add_felt_tile(_river_layer, tex, top_left, Vector2(tw, th), rot)
-			if tid == engine.last_discard_tile_id and s == engine.last_discard_seat:
-				tr.modulate = Color(1.16, 1.16, 0.96, 1.0)
-
-func _refresh_melds() -> void:
-	for c in _meld_layer.get_children():
-		c.queue_free()
-
-	var tw := 22.0
-	var th := 30.0
-	var back_tex := TileAtlas.get_table_tex_by_code("back")
-
-	# Seat 0 melds (bottom-right inside felt)
-	var x0 := 838.0
-	for m in engine.melds[0]:
-		var tiles: Array = m["tiles"]
-		for i in range(tiles.size()):
-			var tex := back_tex if (m["type"] == "ankan" and (i == 0 or i == 3)) else TileAtlas.get_table_tex(int(tiles[i]), engine.rules.aka_dora_enabled)
-			x0 -= tw
-			_add_felt_tile(_meld_layer, tex, Vector2(x0, 404.0), Vector2(tw, th), 0.0)
-		x0 -= 6.0
-
-	# Seat 2 melds (top-left inside felt)
-	var x2 := 188.0
-	for m in engine.melds[2]:
-		var tiles: Array = m["tiles"]
-		for i in range(tiles.size()):
-			var tex := back_tex if (m["type"] == "ankan" and (i == 0 or i == 3)) else TileAtlas.get_table_tex(int(tiles[i]), engine.rules.aka_dora_enabled)
-			_add_felt_tile(_meld_layer, tex, Vector2(x2, 54.0), Vector2(tw, th), 0.0)
-			x2 += tw
-		x2 += 6.0
-
-	# Seat 1 melds (right-top inside felt)
-	var y1 := 86.0
-	for m in engine.melds[1]:
-		var tiles: Array = m["tiles"]
-		for i in range(tiles.size()):
-			var tex := back_tex if (m["type"] == "ankan" and (i == 0 or i == 3)) else TileAtlas.get_table_tex(int(tiles[i]), engine.rules.aka_dora_enabled)
-			_add_felt_tile(_meld_layer, tex, Vector2(790.0, y1), Vector2(tw, th), -90.0)
-			y1 += tw
-		y1 += 6.0
-
-	# Seat 3 melds (left-bottom inside felt)
-	var y3 := 390.0
-	for m in engine.melds[3]:
-		var tiles: Array = m["tiles"]
-		for i in range(tiles.size()):
-			var tex := back_tex if (m["type"] == "ankan" and (i == 0 or i == 3)) else TileAtlas.get_table_tex(int(tiles[i]), engine.rules.aka_dora_enabled)
-			y3 -= tw
-			_add_felt_tile(_meld_layer, tex, Vector2(142.0, y3), Vector2(tw, th), 90.0)
-		y3 -= 6.0
-
-func _add_felt_tile(parent: Control, tex: Texture2D, pos: Vector2, sz: Vector2, rot_deg: float) -> TextureRect:
-	# Soft pixel drop shadow seated on the green felt
-	var sh := ColorRect.new()
-	sh.color = Color(0.0, 0.0, 0.0, 0.36)
-	sh.position = pos + Vector2(2, 3)
-	sh.size = sz
-	sh.pivot_offset = sz * 0.5
-	sh.rotation_degrees = rot_deg
-	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(sh)
-
-	var tr := TextureRect.new()
-	tr.texture = tex
-	tr.position = pos
-	tr.size = sz
-	tr.pivot_offset = sz * 0.5
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	tr.rotation_degrees = rot_deg
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(tr)
-	return tr
 
 func _refresh_player_hand() -> void:
 	for c in _player_hand_layer.get_children():
@@ -1109,6 +852,7 @@ func _refresh_player_hand() -> void:
 		var btn := TextureButton.new()
 		btn.texture_normal = TileAtlas.get_hand_tex(tid, engine.rules.aka_dora_enabled)
 		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		btn.modulate = Color(1.06, 1.055, 1.045)
 		btn.position = Vector2(x, 8.0)
 		btn.size = Vector2(44, 62)
 		btn.focus_mode = Control.FOCUS_NONE
@@ -1136,10 +880,12 @@ func _refresh_player_hand() -> void:
 		var cap_click := clickable
 
 		btn.mouse_entered.connect(func():
-			if not cap_click:
-				return
 			_hovered_tile_id = cap_tid
 			cap_mat.set_shader_parameter("is_hovered", true)
+			if _table_3d != null:
+				_table_3d.highlight_tile_type(cap_tid >> 2)
+			if not cap_click:
+				return
 			var tw := create_tween()
 			tw.tween_property(cap_btn, "position:y", 0.0, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			_update_wait_helper(cap_tid)
@@ -1147,6 +893,8 @@ func _refresh_player_hand() -> void:
 		btn.mouse_exited.connect(func():
 			if _hovered_tile_id == cap_tid:
 				_hovered_tile_id = -1
+				if _table_3d != null:
+					_table_3d.highlight_tile_type(-1)
 			cap_mat.set_shader_parameter("is_hovered", false)
 			var tw := create_tween()
 			tw.tween_property(cap_btn, "position:y", 8.0, 0.07)
@@ -1155,6 +903,8 @@ func _refresh_player_hand() -> void:
 		btn.pressed.connect(func():
 			if not cap_click:
 				return
+			if _table_3d != null:
+				_table_3d.highlight_tile_type(-1)
 			_execute_discard_with_fx(0, cap_tid, _riichi_arm_mode)
 		)
 
@@ -1194,8 +944,8 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 2)
 		var icon := TextureRect.new()
-		icon.texture = TileAtlas.get_table_tex_by_code(MahjongTile.type_code(wt))
-		icon.custom_minimum_size = Vector2(22, 30)
+		icon.texture = TileAtlas.get_hand_tex_by_code(MahjongTile.type_code(wt))
+		icon.custom_minimum_size = Vector2(24, 34)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1345,8 +1095,8 @@ func _show_chi_picker(combos: Array) -> void:
 		btn.add_child(hb)
 		for tid in combo:
 			var tr := TextureRect.new()
-			tr.texture = TileAtlas.get_table_tex(int(tid), engine.rules.aka_dora_enabled)
-			tr.custom_minimum_size = Vector2(24, 32)
+			tr.texture = TileAtlas.get_hand_tex(int(tid), engine.rules.aka_dora_enabled)
+			tr.custom_minimum_size = Vector2(26, 36)
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1650,9 +1400,9 @@ func _show_match_end() -> void:
 
 	_result_overlay.visible = true
 
-func _make_result_tile(tid: int, sz: Vector2 = Vector2(28, 38)) -> TextureRect:
+func _make_result_tile(tid: int, sz: Vector2 = Vector2(30, 42)) -> TextureRect:
 	var tr := TextureRect.new()
-	tr.texture = TileAtlas.get_table_tex(tid, engine.rules.aka_dora_enabled)
+	tr.texture = TileAtlas.get_hand_tex(tid, engine.rules.aka_dora_enabled)
 	tr.custom_minimum_size = sz
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

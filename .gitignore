@@ -1,5 +1,11 @@
 .godot/
 dist/
 tools/vendor/
+__pycache__/
+/*.png
+/*.png.import
+/*.jpg
+/*.jpg.import
+修改/
 *.tmp
 .DS_Store

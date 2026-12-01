@@ -1,20 +1,143 @@
 class_name TileAtlas
 extends RefCounted
-## Cached loader for Hi-Bit pixel mahjong tile textures (hand 44x62, table 28x38, riichi stick).
+## Cached loader for Hi-Bit pixel mahjong tile textures (hand 44x62, table 28x38, 3D HD 480x660, riichi stick)
+## with instant runtime palette remapping for selectable tile back colors: green, blue, yellow, pink.
 
-static var _hand_cache: Dictionary = {}
-static var _table_cache: Dictionary = {}
+static var _raw_hand_cache: Dictionary = {}   # code -> Texture2D (original green)
+static var _hand_cache: Dictionary = {}       # "color:code" -> Texture2D
+static var _table_cache: Dictionary = {}      # code -> Texture2D
+static var _hd_cache: Dictionary = {}         # code -> Texture2D
+static var _hd_back_cache: Dictionary = {}    # color -> Texture2D (480x660 mipmapped)
 static var _riichi_stick: Texture2D = null
+
+const COLOR_ACCENTS := {
+	"green": Color("#28d99a"),
+	"blue": Color("#38b6ff"),
+	"yellow": Color("#ffca3a"),
+	"pink": Color("#ff7eb3"),
+}
+
+const SIDE_3D_COLORS := {
+	"green": Color("#157d5b"),
+	"blue": Color("#16599c"),
+	"yellow": Color("#b87f16"),
+	"pink": Color("#bd4978"),
+}
+
+# Exact palette remap from build_pixel_tiles.py emerald hexes -> blue / yellow / pink
+const PALETTE_MAPS := {
+	"blue": {
+		"1e9b71": Color("#1e6db8"),
+		"38d49c": Color("#54bdff"),
+		"136e52": Color("#124b87"),
+		"1c8c68": Color("#1b62a6"),
+		"178f68": Color("#1862ab"),
+		"0f694d": Color("#0e447a"),
+		"1ea377": Color("#2276c7"),
+		"0c523c": Color("#0b3561"),
+	},
+	"yellow": {
+		"1e9b71": Color("#cf941d"),
+		"38d49c": Color("#ffd766"),
+		"136e52": Color("#99670d"),
+		"1c8c68": Color("#b88014"),
+		"178f68": Color("#c28817"),
+		"0f694d": Color("#875a0a"),
+		"1ea377": Color("#d99e26"),
+		"0c523c": Color("#6e4807"),
+	},
+	"pink": {
+		"1e9b71": Color("#d65d8c"),
+		"38d49c": Color("#ffa3c6"),
+		"136e52": Color("#a13a63"),
+		"1c8c68": Color("#bf4e7a"),
+		"178f68": Color("#c9507f"),
+		"0f694d": Color("#8f3056"),
+		"1ea377": Color("#de6897"),
+		"0c523c": Color("#732343"),
+	},
+}
+
+static func _active_color() -> String:
+	return Settings.tile_back_color if Settings != null else "green"
+
+static func get_color_accent(color_id: String) -> Color:
+	return COLOR_ACCENTS.get(color_id, COLOR_ACCENTS["green"])
+
+static func get_3d_side_color(color_id: String = "") -> Color:
+	var cid := _active_color() if color_id == "" else color_id
+	return SIDE_3D_COLORS.get(cid, SIDE_3D_COLORS["green"])
 
 static func get_hand_tex(tile_id: int, aka_enabled: bool = true) -> Texture2D:
 	var code := MahjongTile.code_of(tile_id, aka_enabled)
 	return get_hand_tex_by_code(code)
 
-static func get_hand_tex_by_code(code: String) -> Texture2D:
-	if _hand_cache.has(code):
-		return _hand_cache[code]
+static func get_hand_tex_by_code(code: String, color_id: String = "") -> Texture2D:
+	var cid := _active_color() if color_id == "" else color_id
+	var key := "%s:%s" % [cid, code]
+	if _hand_cache.has(key):
+		return _hand_cache[key]
+
+	var base_tex := _get_raw_hand_tex(code)
+	if base_tex == null or cid == "green" or not PALETTE_MAPS.has(cid):
+		_hand_cache[key] = base_tex
+		return base_tex
+
+	var img := base_tex.get_image()
+	if img == null:
+		return base_tex
+	img = img.duplicate()
+	var pmap: Dictionary = PALETTE_MAPS[cid]
+	var w := img.get_width()
+	var h := img.get_height()
+	var is_back := (code == "back")
+
+	for y in range(h):
+		for x in range(w):
+			# On front tiles, ONLY recolor the 3D back-depth border (top y<=5, right x>=41)
+			# so green bamboo/hatsu glyphs inside the ivory front face are NEVER altered!
+			if (not is_back) and (y > 5 and x < w - 3):
+				continue
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			var hex := c.to_html(false).to_lower()
+			if pmap.has(hex):
+				var nc: Color = pmap[hex]
+				img.set_pixel(x, y, Color(nc.r, nc.g, nc.b, c.a))
+
+	var out_tex := ImageTexture.create_from_image(img)
+	_hand_cache[key] = out_tex
+	return out_tex
+
+static func get_hd_back_tex(color_id: String = "") -> Texture2D:
+	var cid := _active_color() if color_id == "" else color_id
+	if _hd_back_cache.has(cid):
+		return _hd_back_cache[cid]
+	if cid == "green":
+		var base := get_hd_tex_by_code("back")
+		_hd_back_cache[cid] = base
+		return base
+
+	# Build razor-sharp 480x660 mipmapped 3D back texture directly from recolored 40x55 hand/back face (<1ms!)
+	var hand_back := get_hand_tex_by_code("back", cid)
+	if hand_back == null:
+		return get_hd_tex_by_code("back")
+	var src_img := hand_back.get_image()
+	if src_img == null:
+		return get_hd_tex_by_code("back")
+	var face_img := src_img.get_region(Rect2i(1, 6, 40, 55))
+	face_img.resize(480, 660, Image.INTERPOLATE_NEAREST)
+	face_img.generate_mipmaps()
+	var out_tex := ImageTexture.create_from_image(face_img)
+	_hd_back_cache[cid] = out_tex
+	return out_tex
+
+static func _get_raw_hand_tex(code: String) -> Texture2D:
+	if _raw_hand_cache.has(code):
+		return _raw_hand_cache[code]
 	var tex := _load_tex("res://assets/tiles/hand/%s.png" % code)
-	_hand_cache[code] = tex
+	_raw_hand_cache[code] = tex
 	return tex
 
 static func get_table_tex(tile_id: int, aka_enabled: bool = true) -> Texture2D:
@@ -26,6 +149,15 @@ static func get_table_tex_by_code(code: String) -> Texture2D:
 		return _table_cache[code]
 	var tex := _load_tex("res://assets/tiles/table/%s.png" % code)
 	_table_cache[code] = tex
+	return tex
+
+static func get_hd_tex_by_code(code: String) -> Texture2D:
+	if _hd_cache.has(code):
+		return _hd_cache[code]
+	var tex := _load_tex("res://assets/tiles/hd/%s.png" % code)
+	if tex == null:
+		tex = get_hand_tex_by_code(code)
+	_hd_cache[code] = tex
 	return tex
 
 static func get_riichi_stick_tex() -> Texture2D:

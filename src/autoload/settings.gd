@@ -1,11 +1,13 @@
 extends Node
 ## Persistent game settings: default Maximized window, Fullscreen <-> Windowed
-## state memory (preserving Maximized state across fullscreen toggles),
-## locale, helper, SFX, BGM, voice, and discard shake (default OFF).
+## state memory, locale, solo match rules (4P/3P East/South, AI diff, Aka/Kuitan),
+## character choice, player nickname, helper, SFX, BGM, voice, and discard shake.
 
 signal settings_changed
+signal tile_back_color_changed(color_id: String)
 
 const CFG_PATH := "user://settings.cfg"
+const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink"]
 
 var fullscreen: bool = false
 var was_maximized: bool = true
@@ -16,6 +18,15 @@ var bgm_enabled: bool = true
 var voice_enabled: bool = true
 var discard_shake_enabled: bool = false
 var ai_speed_fast: bool = false
+var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
+
+# Solo match rule defaults (configurable inside Settings modal)
+var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south"
+var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
+var aka_dora_enabled: bool = true
+var kuitan_allowed: bool = true
+var player_character_id: String = "tsumugi"
+var player_nickname: String = ""
 
 func _ready() -> void:
 	load_settings()
@@ -36,6 +47,15 @@ func load_settings() -> void:
 	voice_enabled = bool(cfg.get_value("audio", "voice_enabled", true))
 	discard_shake_enabled = bool(cfg.get_value("gameplay", "discard_shake_enabled", false))
 	ai_speed_fast = bool(cfg.get_value("gameplay", "ai_speed_fast", false))
+	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
+	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
+
+	match_mode = normalize_match_mode(str(cfg.get_value("rules", "match_mode", "4p_east")))
+	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
+	aka_dora_enabled = bool(cfg.get_value("rules", "aka_dora_enabled", true))
+	kuitan_allowed = bool(cfg.get_value("rules", "kuitan_allowed", true))
+	player_character_id = str(cfg.get_value("profile", "character_id", "tsumugi"))
+	player_nickname = str(cfg.get_value("profile", "nickname", ""))
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -48,15 +68,32 @@ func save_settings() -> void:
 	cfg.set_value("audio", "voice_enabled", voice_enabled)
 	cfg.set_value("gameplay", "discard_shake_enabled", discard_shake_enabled)
 	cfg.set_value("gameplay", "ai_speed_fast", ai_speed_fast)
+	cfg.set_value("visual", "tile_back_color", tile_back_color)
+
+	cfg.set_value("rules", "match_mode", match_mode)
+	cfg.set_value("rules", "ai_difficulty", ai_difficulty)
+	cfg.set_value("rules", "aka_dora_enabled", aka_dora_enabled)
+	cfg.set_value("rules", "kuitan_allowed", kuitan_allowed)
+	cfg.set_value("profile", "character_id", player_character_id)
+	cfg.set_value("profile", "nickname", player_nickname)
 	cfg.save(CFG_PATH)
 	settings_changed.emit()
+
+static func normalize_match_mode(raw: String) -> String:
+	match raw:
+		"tonpuu", "4p_east": return "4p_east"
+		"hanchan", "4p_south": return "4p_south"
+		"3p_east": return "3p_east"
+		"3p_south": return "3p_south"
+		"single", "4p_single": return "4p_single"
+		"3p_single": return "3p_single"
+		_: return "4p_east"
 
 func apply_display() -> void:
 	var root_win := get_tree().root
 	if root_win == null:
 		return
-	# Automatically renders & adapts crisp 960x540 viewport to any window/screen size
-	root_win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	root_win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	root_win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	root_win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 
@@ -70,7 +107,6 @@ func apply_display() -> void:
 		)
 		if was_maximized:
 			if leaving_fs:
-				# Two-step restore ensures Wayland/KWin & X11 reliably re-maximize after leaving fullscreen
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 				_restore_maximized_deferred.call_deferred()
 			elif cur_mode != DisplayServer.WINDOW_MODE_MAXIMIZED:
@@ -84,11 +120,19 @@ func _restore_maximized_deferred() -> void:
 	if not fullscreen and was_maximized:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
+func set_tile_back_color(color_id: String) -> void:
+	if color_id not in TILE_BACK_COLORS:
+		return
+	if tile_back_color == color_id:
+		return
+	tile_back_color = color_id
+	save_settings()
+	tile_back_color_changed.emit(tile_back_color)
+
 func set_fullscreen(enabled: bool) -> void:
 	if fullscreen == enabled:
 		return
 	if enabled:
-		# Remember whether user was maximized right before entering fullscreen
 		var cur_mode := DisplayServer.window_get_mode()
 		if cur_mode == DisplayServer.WINDOW_MODE_MAXIMIZED:
 			was_maximized = true

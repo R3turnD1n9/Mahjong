@@ -7,10 +7,10 @@ signal locale_changed(locale_code: String)
 const SUPPORTED_LOCALES: Array[String] = ["zh_CN", "zh_TW", "en", "ja"]
 
 const FONT_PATHS := {
-	"zh_CN": "res://assets/fonts/ark-pixel-12px-proportional-zh_hans.ttf",
-	"en": "res://assets/fonts/ark-pixel-12px-proportional-latin.ttf",
-	"ja": "res://assets/fonts/ark-pixel-12px-proportional-ja.ttf",
-	"zh_TW": "res://assets/fonts/ark-pixel-12px-proportional-zh_tw.ttf",
+	"zh_CN": "res://assets/fonts/fusion-pixel-12px-proportional-zh_hans.ttf",
+	"en": "res://assets/fonts/fusion-pixel-12px-proportional-latin.ttf",
+	"ja": "res://assets/fonts/fusion-pixel-12px-proportional-ja.ttf",
+	"zh_TW": "res://assets/fonts/fusion-pixel-12px-proportional-zh_tw.ttf",
 }
 
 var current_locale: String = "zh_CN"

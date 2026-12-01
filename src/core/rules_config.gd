@@ -16,7 +16,9 @@ static func from_mode(mode: String) -> RulesConfig:
 
 func max_round_wind() -> int:
 	# 0 = East only, 1 = East + South
-	return 1 if match_mode == "hanchan" else 0
+	return 1 if (match_mode == "hanchan" or match_mode == "4p_south" or match_mode == "3p_south") else 0
 
 func max_rounds_in_wind() -> int:
-	return 1 if match_mode == "single" else 4
+	if match_mode == "single" or match_mode == "4p_single" or match_mode == "3p_single":
+		return 1
+	return 3 if match_mode.begins_with("3p_") else 4

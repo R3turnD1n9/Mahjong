@@ -1,463 +1,388 @@
 extends Control
-## Neon Mahjong Parlor Title & Match Setup Screen (960x540 Hi-Bit Pixel Art).
-## M2 Upgrades:
-##   - Language order: 简体中文 / 繁體中文 / English / 日本語
-##   - Background music (CC0 Chill Lofi Neon Parlor) + BGM & Voice toggles
-##   - Character breathing idle animation + voice preview + themed particle burst on select
-##   - Match Stats & 45-Yaku Collection Encyclopedia modal
+## Neon Mahjong Parlor Title Screen (v0.2.0 — Vintage Tavern Pixel Art + Clean Centered Menu).
+## Matches 1.png layout:
+##   - Top centered 3-tile emblem (1m / 7z / 6z), title, subtitle
+##   - Centered menu cards: Solo Mode (SOLO), LAN Multiplayer (LAN),
+##     Character Select (bottom-left), Settings (bottom-right)
+##   - Top-right utility buttons: Game Guide & Stats/Yaku Gallery; bottom-right Quit
+##   - Dedicated modals: CharacterSelectModal, SettingsModal, GuideModal, Stats/Yaku Gallery
 
-var _selected_char_id: String = "tsumugi"
-var _selected_diff: String = "normal"
-var _selected_mode: String = "tonpuu"
+var _bg_tex: Texture2D = null
+var _bg_time: float = 0.0
+var _emblem_rects: Array[Dictionary] = []
 
 var _title_lbl: Label
 var _subtitle_lbl: Label
-var _char_section_lbl: Label
-var _portrait_rect: AnimatedPortrait
-var _char_name_lbl: Label
+var _solo_btn: Button
+var _solo_title_lbl: Label
+var _solo_sub_lbl: Label
+var _solo_badge_lbl: Label
+var _lan_btn: Button
+var _lan_title_lbl: Label
+var _lan_sub_lbl: Label
+var _lan_badge_lbl: Label
+var _char_btn: Button
 var _char_title_lbl: Label
-var _char_bio_lbl: Label
-var _char_cards_box: HBoxContainer
-var _char_buttons: Dictionary = {}
-var _portrait_frame: PanelContainer
+var _char_sub_lbl: Label
+var _settings_btn: Button
+var _settings_title_lbl: Label
+var _settings_sub_lbl: Label
 
-var _diff_lbl: Label
-var _diff_buttons: Dictionary = {}
-var _mode_lbl: Label
-var _mode_buttons: Dictionary = {}
-var _lang_lbl: Label
-var _lang_buttons: Dictionary = {}
-var _res_lbl: Label
-var _win_mode_btn: Button
-var _full_mode_btn: Button
-var _helper_btn: Button
-var _sound_btn: Button
-var _bgm_btn: Button
-var _voice_btn: Button
-var _shake_btn: Button
 var _guide_btn: Button
 var _stats_btn: Button
-var _start_btn: Button
 var _quit_btn: Button
 
 var _vfx: VfxOverlay
+var _char_modal: CharacterSelectModal
+var _settings_modal: SettingsModal
 var _guide_modal: GuideModal
 var _stats_overlay: Control
 var _stats_panel: PanelContainer
-var _bg_time: float = 0.0
 
 func _ready() -> void:
-	_selected_char_id = GameSession.player_character_id
-	_selected_diff = GameSession.ai_difficulty
-	_selected_mode = GameSession.match_mode
-
+	GameSession.sync_from_settings_for_solo()
 	theme = I18n.get_theme()
 	I18n.locale_changed.connect(_on_locale_changed)
+	if not Settings.tile_back_color_changed.is_connected(_refresh_emblem_tiles):
+		Settings.tile_back_color_changed.connect(_refresh_emblem_tiles)
 	BgmManager.play_track("title", 0.5)
+	_bg_tex = _load_tex("res://assets/ui/title_bg_elegant.png")
 	_build_ui()
 	_refresh_texts()
-	_refresh_selection_visuals()
+
+func _exit_tree() -> void:
+	if Settings != null and Settings.tile_back_color_changed.is_connected(_refresh_emblem_tiles):
+		Settings.tile_back_color_changed.disconnect(_refresh_emblem_tiles)
+
+func _refresh_emblem_tiles(_color_id: String = "") -> void:
+	for item in _emblem_rects:
+		var r: TextureRect = item["rect"]
+		if is_instance_valid(r):
+			r.texture = TileAtlas.get_hand_tex_by_code(str(item["code"]))
+
+func _load_tex(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var r = load(path)
+		if r is Texture2D:
+			return r
+	var abs_p := ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(abs_p):
+		var img := Image.load_from_file(abs_p)
+		if img != null:
+			return ImageTexture.create_from_image(img)
+	return null
 
 func _process(delta: float) -> void:
 	_bg_time += delta
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 960, 540), Color("#0a0f1c"))
+	# 1. Refined vintage jazz tavern pixel-art backdrop
+	if _bg_tex != null:
+		draw_texture_rect(_bg_tex, Rect2(0, 0, 960, 540), false)
+	else:
+		draw_rect(Rect2(0, 0, 960, 540), Color("#080c16"))
 
-	# Smoothly scrolling neon pixel grid (diagonal parlor drift!)
-	var grid_col := Color(0.14, 0.27, 0.40, 0.22)
-	var ox := fmod(_bg_time * 16.0, 32.0)
-	var oy := fmod(_bg_time * 10.0, 32.0)
-	var x := -32.0 + ox
-	while x <= 960.0:
-		draw_line(Vector2(floorf(x), 0), Vector2(floorf(x), 540), grid_col, 1.0)
-		x += 32.0
-	var y := -32.0 + oy
-	while y <= 540.0:
-		draw_line(Vector2(0, floorf(y)), Vector2(960, floorf(y)), grid_col, 1.0)
-		y += 32.0
+	# 2. Gentle atmospheric warm streetlamp glow pulse & floating tavern golden dust + light rain
+	var lamp_pulse := 0.85 + 0.15 * sin(_bg_time * 1.9)
+	draw_circle(Vector2(95, 192), 54.0, Color(1.0, 0.72, 0.28, 0.08 * lamp_pulse))
+	draw_circle(Vector2(865, 192), 54.0, Color(1.0, 0.72, 0.28, 0.08 * lamp_pulse))
+	draw_circle(Vector2(202, 232), 34.0, Color(1.0, 0.70, 0.26, 0.07 * lamp_pulse))
+	draw_circle(Vector2(758, 232), 34.0, Color(1.0, 0.70, 0.26, 0.07 * lamp_pulse))
 
-	# Subtle drifting neon parlor bokeh motes
-	for i in range(18):
+	# Soft floating warm dust motes (slow vertical drift, quiet & classy indoors)
+	for i in range(16):
 		var fi := float(i)
-		var mx := fmod(fi * 67.0 + _bg_time * (8.0 + fmod(fi * 3.7, 10.0)), 960.0)
-		var my := fmod(fi * 43.0 + _bg_time * (5.0 + fmod(fi * 2.9, 7.0)), 540.0)
-		var ma := 0.14 + 0.10 * sin(_bg_time * 1.8 + fi)
-		var mc := NeonStyle.NEON_CYAN if (i % 3 == 0) else (NeonStyle.NEON_AMBER if (i % 3 == 1) else NeonStyle.NEON_MAGENTA)
-		mc.a = ma
-		draw_rect(Rect2(floorf(mx), floorf(my), 2.0, 2.0), mc)
+		var mx := fmod(fi * 61.3 + sin(_bg_time * 0.45 + fi) * 14.0, 960.0)
+		var my := fmod(540.0 - fmod(_bg_time * (5.5 + fmod(fi * 2.1, 6.0)) + fi * 37.0, 540.0), 540.0)
+		var ma := 0.16 + 0.14 * sin(_bg_time * 1.6 + fi * 1.3)
+		var col := Color(1.0, 0.80, 0.42, ma) if (i % 3 != 0) else Color(0.45, 0.86, 0.96, ma * 0.75)
+		draw_rect(Rect2(floorf(mx), floorf(my), 2.0, 2.0), col)
 
-	var pulse := 0.80 + 0.20 * sin(_bg_time * 2.2)
-	var cyan := Color(0.22, 0.91, 1.0, 0.88 * pulse)
-	var amber := Color(1.0, 0.72, 0.30, 0.88 * pulse)
-	var magenta := Color(1.0, 0.38, 0.78, 0.78 * pulse)
-
-	draw_rect(Rect2(14, 10, 932, 6), Color(cyan.r, cyan.g, cyan.b, 0.16 * pulse))
-	draw_rect(Rect2(16, 12, 928, 2), cyan)
-	draw_rect(Rect2(14, 524, 932, 6), Color(amber.r, amber.g, amber.b, 0.16 * pulse))
-	draw_rect(Rect2(16, 526, 928, 2), amber)
-	draw_rect(Rect2(16, 12, 2, 516), cyan)
-	draw_rect(Rect2(942, 12, 2, 516), magenta)
+func _make_menu_card(accent: Color, bg_fill: Color, sz: Vector2, border_w: int = 2) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = sz
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	var normal_sb := NeonStyle.panel(accent, bg_fill, border_w, 10)
+	var hover_sb := NeonStyle.panel(accent.lightened(0.28), bg_fill.lightened(0.10), border_w, 10)
+	var press_sb := NeonStyle.panel(accent, bg_fill.darkened(0.12), border_w, 10)
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", press_sb)
+	return btn
 
 func _build_ui() -> void:
-	var header := VBoxContainer.new()
-	header.position = Vector2(28, 18)
-	header.size = Vector2(904, 54)
-	header.add_theme_constant_override("separation", 4)
-	add_child(header)
-
-	_title_lbl = Label.new()
-	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_title_lbl, 24, NeonStyle.NEON_AMBER)
-	header.add_child(_title_lbl)
-
-	_subtitle_lbl = Label.new()
-	_subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_subtitle_lbl, 12, NeonStyle.NEON_CYAN)
-	header.add_child(_subtitle_lbl)
-
-	# Game Guide button placed cleanly to the left of Stats & Yaku Gallery (matching size!)
-	_guide_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(118, 28), 12)
-	_guide_btn.position = Vector2(686, 24)
+	# Top-right utility shortcuts (Game Guide + Stats & Yaku)
+	_guide_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(112, 28), 12)
+	_guide_btn.position = Vector2(704, 18)
 	_guide_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_guide_modal.open_guide(0)
 	)
 	add_child(_guide_btn)
 
-	# Stats & Yaku Gallery shortcut button in top-right header
-	_stats_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(118, 28), 12)
-	_stats_btn.position = Vector2(812, 24)
+	_stats_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(112, 28), 12)
+	_stats_btn.position = Vector2(824, 18)
 	_stats_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_open_stats_modal()
 	)
 	add_child(_stats_btn)
 
-	var main_row := HBoxContainer.new()
-	main_row.position = Vector2(28, 82)
-	main_row.size = Vector2(904, 432)
-	main_row.add_theme_constant_override("separation", 14)
-	add_child(main_row)
+	# Bottom-right clean Quit button (24px crisp pixel font!)
+	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(132, 36), 24)
+	_quit_btn.position = Vector2(806, 486)
+	_quit_btn.pressed.connect(func(): get_tree().quit())
+	add_child(_quit_btn)
 
-	# === LEFT PANEL: Extensible Character Selector ===
-	var left_panel := PanelContainer.new()
-	left_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_panel.size_flags_stretch_ratio = 1.15
-	left_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0f1729", 0.96), 2, 10))
-	main_row.add_child(left_panel)
+	# === CENTERED ELEGANT STACK (1.png layout) ===
+	# 1. Three-tile Mahjong emblem (1m / 7z elevated / 6z)
+	var emblem := Control.new()
+	emblem.position = Vector2(422, 46)
+	emblem.size = Vector2(116, 56)
+	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(emblem)
 
-	var left_vbox := VBoxContainer.new()
-	left_vbox.add_theme_constant_override("separation", 8)
-	left_panel.add_child(left_vbox)
-
-	_char_section_lbl = Label.new()
-	NeonStyle.apply_label(_char_section_lbl, 12, NeonStyle.NEON_CYAN)
-	left_vbox.add_child(_char_section_lbl)
-
-	var detail_row := HBoxContainer.new()
-	detail_row.add_theme_constant_override("separation", 12)
-	detail_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_vbox.add_child(detail_row)
-
-	# Exact aspect-matched portrait frame (148:256 -> 166x286 interior) so zero black gap!
-	_portrait_frame = PanelContainer.new()
-	_portrait_frame.custom_minimum_size = Vector2(174, 294)
-	_portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_portrait_frame.clip_contents = true
-	_portrait_frame.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#0b101d"), 2, 4))
-	detail_row.add_child(_portrait_frame)
-
-	_portrait_rect = AnimatedPortrait.new()
-	_portrait_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_portrait_rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_portrait_frame.add_child(_portrait_rect)
-
-	var bio_col := VBoxContainer.new()
-	bio_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bio_col.add_theme_constant_override("separation", 8)
-	detail_row.add_child(bio_col)
-
-	_char_name_lbl = Label.new()
-	NeonStyle.apply_label(_char_name_lbl, 24, Color.WHITE)
-	bio_col.add_child(_char_name_lbl)
-
-	_char_title_lbl = Label.new()
-	_char_title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	NeonStyle.apply_label(_char_title_lbl, 12, NeonStyle.NEON_AMBER)
-	bio_col.add_child(_char_title_lbl)
-
-	var sep := ColorRect.new()
-	sep.custom_minimum_size = Vector2(0, 1)
-	sep.color = Color("#283b59")
-	bio_col.add_child(sep)
-
-	_char_bio_lbl = Label.new()
-	_char_bio_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_char_bio_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	NeonStyle.apply_label(_char_bio_lbl, 12, NeonStyle.TEXT_MAIN)
-	bio_col.add_child(_char_bio_lbl)
-
-	var tile_strip := HBoxContainer.new()
-	tile_strip.add_theme_constant_override("separation", 4)
-	for code in ["0m", "0p", "0s", "1z", "6z", "7z"]:
+	var emblem_tiles := [
+		{"code": "1m", "pos": Vector2(0, 8), "sz": Vector2(32, 44)},
+		{"code": "7z", "pos": Vector2(40, 0), "sz": Vector2(36, 50)},
+		{"code": "6z", "pos": Vector2(84, 8), "sz": Vector2(32, 44)},
+	]
+	for td in emblem_tiles:
+		var sh := ColorRect.new()
+		sh.color = Color(0.0, 0.0, 0.0, 0.50)
+		sh.position = td["pos"] + Vector2(2, 3)
+		sh.size = td["sz"]
+		emblem.add_child(sh)
 		var tr := TextureRect.new()
-		tr.texture = TileAtlas.get_table_tex_by_code(code)
-		tr.custom_minimum_size = Vector2(28, 38)
+		tr.texture = TileAtlas.get_hand_tex_by_code(td["code"])
+		tr.position = td["pos"]
+		tr.size = td["sz"]
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tile_strip.add_child(tr)
-	bio_col.add_child(tile_strip)
+		emblem.add_child(tr)
+		_emblem_rects.append({"rect": tr, "code": td["code"]})
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 88)
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_vbox.add_child(scroll)
+	# 2. Title & Subtitle
+	_title_lbl = Label.new()
+	_title_lbl.position = Vector2(180, 108)
+	_title_lbl.size = Vector2(600, 40)
+	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(_title_lbl, 36, NeonStyle.NEON_AMBER)
+	add_child(_title_lbl)
 
-	_char_cards_box = HBoxContainer.new()
-	_char_cards_box.add_theme_constant_override("separation", 8)
-	scroll.add_child(_char_cards_box)
+	_subtitle_lbl = Label.new()
+	_subtitle_lbl.position = Vector2(180, 152)
+	_subtitle_lbl.size = Vector2(600, 18)
+	_subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(_subtitle_lbl, 12, NeonStyle.NEON_CYAN)
+	add_child(_subtitle_lbl)
 
-	for prof in CharacterRegistry.get_all_characters():
-		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(100, 80)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var vb := VBoxContainer.new()
-		vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		vb.set_anchors_preset(Control.PRESET_FULL_RECT)
-		vb.add_theme_constant_override("separation", 2)
-		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		btn.add_child(vb)
+	# 3. Centered Menu Card Stack (416px wide at x=272, y=194)
+	var menu_vb := VBoxContainer.new()
+	menu_vb.position = Vector2(272, 192)
+	menu_vb.size = Vector2(416, 250)
+	menu_vb.add_theme_constant_override("separation", 12)
+	add_child(menu_vb)
 
-		var av := TextureRect.new()
-		av.texture = prof.get_avatar("neutral")
-		av.custom_minimum_size = Vector2(52, 52)
-		av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		av.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		av.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vb.add_child(av)
+	# Card 1: SOLO MODE (Amber)
+	_solo_btn = _make_menu_card(NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), Vector2(416, 72))
+	_solo_btn.pressed.connect(_on_solo_pressed)
+	menu_vb.add_child(_solo_btn)
 
-		var nlbl := Label.new()
-		nlbl.name = "NameLbl"
-		nlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nlbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		NeonStyle.apply_label(nlbl, 12, Color.WHITE)
-		vb.add_child(nlbl)
+	var solo_hb := HBoxContainer.new()
+	solo_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	solo_hb.add_theme_constant_override("separation", 12)
+	solo_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_solo_btn.add_child(solo_hb)
 
-		var cid := prof.id
-		btn.pressed.connect(func():
-			SfxManager.play("clack")
-			_selected_char_id = cid
-			_refresh_selection_visuals()
-			_play_character_select_fx(cid)
-		)
-		_char_cards_box.add_child(btn)
-		_char_buttons[cid] = btn
+	var solo_pad_l := Control.new()
+	solo_pad_l.custom_minimum_size = Vector2(6, 0)
+	solo_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	solo_hb.add_child(solo_pad_l)
 
-	# === RIGHT PANEL: Match Settings, 简/繁/EN/日, Audio & Start ===
-	var right_panel := PanelContainer.new()
-	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_stretch_ratio = 0.85
-	right_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0f1729", 0.96), 2, 10))
-	main_row.add_child(right_panel)
+	var solo_icon := Label.new()
+	solo_icon.text = "▶"
+	solo_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	solo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(solo_icon, 12, NeonStyle.NEON_AMBER)
+	solo_hb.add_child(solo_icon)
 
-	var rbox := VBoxContainer.new()
-	rbox.add_theme_constant_override("separation", 7)
-	right_panel.add_child(rbox)
+	var solo_mid := VBoxContainer.new()
+	solo_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	solo_mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	solo_mid.add_theme_constant_override("separation", 4)
+	solo_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	solo_hb.add_child(solo_mid)
 
-	# Difficulty
-	_diff_lbl = Label.new()
-	NeonStyle.apply_label(_diff_lbl, 12, NeonStyle.NEON_AMBER)
-	rbox.add_child(_diff_lbl)
-	var diff_row := HBoxContainer.new()
-	diff_row.add_theme_constant_override("separation", 6)
-	rbox.add_child(diff_row)
-	for d_id: String in ["easy", "normal", "hard"]:
-		var b := NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 26), 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap: String = d_id
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			_selected_diff = cap
-			_refresh_selection_visuals()
-		)
-		diff_row.add_child(b)
-		_diff_buttons[d_id] = b
+	_solo_title_lbl = Label.new()
+	_solo_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_solo_title_lbl, 24, Color.WHITE)
+	solo_mid.add_child(_solo_title_lbl)
 
-	# Match Mode
-	_mode_lbl = Label.new()
-	NeonStyle.apply_label(_mode_lbl, 12, NeonStyle.NEON_CYAN)
-	rbox.add_child(_mode_lbl)
-	var mode_row := HBoxContainer.new()
-	mode_row.add_theme_constant_override("separation", 6)
-	rbox.add_child(mode_row)
-	for m_id: String in ["single", "tonpuu", "hanchan"]:
-		var b := NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap: String = m_id
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			_selected_mode = cap
-			_refresh_selection_visuals()
-		)
-		mode_row.add_child(b)
-		_mode_buttons[m_id] = b
+	_solo_sub_lbl = Label.new()
+	_solo_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_solo_sub_lbl, 12, Color("#d4b483"))
+	solo_mid.add_child(_solo_sub_lbl)
 
-	# Language Switcher — strictly ordered: 简体中文 / 繁體中文 / English / 日本語
-	_lang_lbl = Label.new()
-	NeonStyle.apply_label(_lang_lbl, 12, NeonStyle.NEON_GREEN)
-	rbox.add_child(_lang_lbl)
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 4)
-	rbox.add_child(lang_row)
-	var lang_labels := {"zh_CN": "简体中文", "zh_TW": "繁體中文", "en": "English", "ja": "日本語"}
-	for code in I18n.SUPPORTED_LOCALES:
-		var b := NeonStyle.make_button(lang_labels[code], NeonStyle.NEON_GREEN, Vector2(0, 26), 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap: String = code
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			I18n.set_locale(cap)
-			Settings.locale = cap
-			Settings.save_settings()
-		)
-		lang_row.add_child(b)
-		_lang_buttons[code] = b
+	_solo_badge_lbl = Label.new()
+	_solo_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_solo_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_solo_badge_lbl, 12, NeonStyle.NEON_AMBER)
+	solo_hb.add_child(_solo_badge_lbl)
 
-	# Display Mode (Windowed / Fullscreen — auto-renders to any window size!)
-	_res_lbl = Label.new()
-	NeonStyle.apply_label(_res_lbl, 12, NeonStyle.NEON_MAGENTA)
-	rbox.add_child(_res_lbl)
-	var disp_row := HBoxContainer.new()
-	disp_row.add_theme_constant_override("separation", 6)
-	rbox.add_child(disp_row)
+	var solo_pad_r := Control.new()
+	solo_pad_r.custom_minimum_size = Vector2(8, 0)
+	solo_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	solo_hb.add_child(solo_pad_r)
 
-	_win_mode_btn = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(0, 26), 12)
-	_win_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_win_mode_btn.pressed.connect(func():
+	# Card 2: LAN MULTIPLAYER (Cyan)
+	_lan_btn = _make_menu_card(NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), Vector2(416, 72))
+	_lan_btn.pressed.connect(_on_lan_pressed)
+	menu_vb.add_child(_lan_btn)
+
+	var lan_hb := HBoxContainer.new()
+	lan_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lan_hb.add_theme_constant_override("separation", 12)
+	lan_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lan_btn.add_child(lan_hb)
+
+	var lan_pad_l := Control.new()
+	lan_pad_l.custom_minimum_size = Vector2(6, 0)
+	lan_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lan_hb.add_child(lan_pad_l)
+
+	var lan_icon := Label.new()
+	lan_icon.text = "◈"
+	lan_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lan_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(lan_icon, 12, NeonStyle.NEON_CYAN)
+	lan_hb.add_child(lan_icon)
+
+	var lan_mid := VBoxContainer.new()
+	lan_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lan_mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	lan_mid.add_theme_constant_override("separation", 4)
+	lan_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lan_hb.add_child(lan_mid)
+
+	_lan_title_lbl = Label.new()
+	_lan_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_lan_title_lbl, 24, Color.WHITE)
+	lan_mid.add_child(_lan_title_lbl)
+
+	_lan_sub_lbl = Label.new()
+	_lan_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_lan_sub_lbl, 12, Color("#88c4dc"))
+	lan_mid.add_child(_lan_sub_lbl)
+
+	_lan_badge_lbl = Label.new()
+	_lan_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lan_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_lan_badge_lbl, 12, NeonStyle.NEON_CYAN)
+	lan_hb.add_child(_lan_badge_lbl)
+
+	var lan_pad_r := Control.new()
+	lan_pad_r.custom_minimum_size = Vector2(8, 0)
+	lan_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lan_hb.add_child(lan_pad_r)
+
+	# Row 3: Character Select (left) + Settings (right)
+	var bottom_row := HBoxContainer.new()
+	bottom_row.add_theme_constant_override("separation", 12)
+	menu_vb.add_child(bottom_row)
+
+	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#1f0f24", 0.88), Vector2(202, 70))
+	_char_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_btn.pressed.connect(func():
 		SfxManager.play("hover")
-		Settings.set_fullscreen(false)
-		_refresh_selection_visuals()
+		_char_modal.open_modal(Settings.player_character_id)
 	)
-	disp_row.add_child(_win_mode_btn)
+	bottom_row.add_child(_char_btn)
 
-	_full_mode_btn = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(0, 26), 12)
-	_full_mode_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_full_mode_btn.pressed.connect(func():
+	var char_vb := VBoxContainer.new()
+	char_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	char_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	char_vb.add_theme_constant_override("separation", 4)
+	char_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_char_btn.add_child(char_vb)
+
+	_char_title_lbl = Label.new()
+	_char_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_char_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_char_title_lbl, 24, Color.WHITE)
+	char_vb.add_child(_char_title_lbl)
+
+	_char_sub_lbl = Label.new()
+	_char_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_char_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_char_sub_lbl, 12, Color("#d49fc8"))
+	char_vb.add_child(_char_sub_lbl)
+
+	_settings_btn = _make_menu_card(NeonStyle.NEON_GREEN, Color("#0c221a", 0.88), Vector2(202, 70))
+	_settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_btn.pressed.connect(func():
 		SfxManager.play("hover")
-		Settings.set_fullscreen(true)
-		_refresh_selection_visuals()
+		_settings_modal.open_modal()
 	)
-	disp_row.add_child(_full_mode_btn)
+	bottom_row.add_child(_settings_btn)
 
-	# Audio & Gameplay Pixel Toggle Grid
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
-	rbox.add_child(row1)
-	_bgm_btn = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(0, 26), 12)
-	_bgm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bgm_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.bgm_enabled = not Settings.bgm_enabled
-		Settings.save_settings()
-		_refresh_selection_visuals()
-	)
-	row1.add_child(_bgm_btn)
+	var set_vb := VBoxContainer.new()
+	set_vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	set_vb.add_theme_constant_override("separation", 4)
+	set_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_settings_btn.add_child(set_vb)
 
-	_voice_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 26), 12)
-	_voice_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_voice_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.voice_enabled = not Settings.voice_enabled
-		Settings.save_settings()
-		_refresh_selection_visuals()
-	)
-	row1.add_child(_voice_btn)
+	_settings_title_lbl = Label.new()
+	_settings_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_settings_title_lbl, 24, Color.WHITE)
+	set_vb.add_child(_settings_title_lbl)
 
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 6)
-	rbox.add_child(row2)
-	_sound_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 26), 12)
-	_sound_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_sound_btn.pressed.connect(func():
-		Settings.sound_enabled = not Settings.sound_enabled
-		Settings.save_settings()
-		SfxManager.play("hover")
-		_refresh_selection_visuals()
-	)
-	row2.add_child(_sound_btn)
+	_settings_sub_lbl = Label.new()
+	_settings_sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_settings_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_settings_sub_lbl, 12, Color("#88d4b4"))
+	set_vb.add_child(_settings_sub_lbl)
 
-	_helper_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
-	_helper_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_helper_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.helper_enabled = not Settings.helper_enabled
-		Settings.save_settings()
-		_refresh_selection_visuals()
-	)
-	row2.add_child(_helper_btn)
-
-	_shake_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 26), 12)
-	_shake_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.discard_shake_enabled = not Settings.discard_shake_enabled
-		Settings.save_settings()
-		_refresh_selection_visuals()
-	)
-	rbox.add_child(_shake_btn)
-
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rbox.add_child(spacer)
-
-	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 8)
-	rbox.add_child(action_row)
-
-	_start_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 42), 24)
-	_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_start_btn.size_flags_stretch_ratio = 1.55
-	_start_btn.pressed.connect(_on_start_pressed)
-	action_row.add_child(_start_btn)
-
-	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(0, 42), 24)
-	_quit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quit_btn.pressed.connect(func(): get_tree().quit())
-	action_row.add_child(_quit_btn)
-
-	# VFX overlay for character selection sparkle bursts
+	# === MODALS & VFX OVERLAY ===
 	_vfx = VfxOverlay.new()
 	add_child(_vfx)
 
-	# Stats & Yaku Collection Modal
+	_char_modal = CharacterSelectModal.new()
+	_char_modal.set_vfx_overlay(_vfx)
+	_char_modal.character_confirmed.connect(func(cid: String):
+		Settings.player_character_id = cid
+		Settings.save_settings()
+		GameSession.player_character_id = cid
+		_refresh_texts()
+	)
+	add_child(_char_modal)
+
+	_settings_modal = SettingsModal.new()
+	_settings_modal.settings_updated.connect(func():
+		GameSession.sync_from_settings_for_solo()
+		_refresh_texts()
+	)
+	add_child(_settings_modal)
+
+	_guide_modal = GuideModal.new()
+	add_child(_guide_modal)
+
 	_stats_overlay = ColorRect.new()
-	_stats_overlay.color = Color(0.03, 0.05, 0.10, 0.80)
+	_stats_overlay.color = Color(0.03, 0.05, 0.10, 0.82)
 	_stats_overlay.size = Vector2(960, 540)
 	_stats_overlay.visible = false
 	add_child(_stats_overlay)
 
 	_stats_panel = PanelContainer.new()
-	_stats_panel.position = Vector2(90, 44)
-	_stats_panel.size = Vector2(780, 452)
-	_stats_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0e1628", 0.98), 2, 12))
+	_stats_panel.position = Vector2(88, 36)
+	_stats_panel.size = Vector2(784, 468)
+	_stats_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0d1526", 0.98), 2, 12))
 	_stats_overlay.add_child(_stats_panel)
-
-	# Illustrated 6-Page Riichi Mahjong Game Guide Modal
-	_guide_modal = GuideModal.new()
-	add_child(_guide_modal)
-
-func _play_character_select_fx(cid: String) -> void:
-	var prof := CharacterRegistry.get_character(cid)
-	if prof == null:
-		return
-	# Trigger character's real signature action (e.g. Rin glasses push + glint!) + themed sparkles + voice!
-	_portrait_rect.trigger_action()
-	_vfx.spawn_themed_burst(Vector2(126, 250), prof.vfx_theme, prof.accent_color, prof.secondary_color, 26, 145.0)
-	SfxManager.play_voice(prof, "riichi")
 
 func _open_stats_modal() -> void:
 	for c in _stats_panel.get_children():
@@ -467,16 +392,16 @@ func _open_stats_modal() -> void:
 	vb.add_theme_constant_override("separation", 8)
 	_stats_panel.add_child(vb)
 
-	var title := Label.new()
-	title.text = I18n.t("stats_title")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(title, 24, NeonStyle.NEON_CYAN)
-	vb.add_child(title)
+	var head := Label.new()
+	head.text = I18n.t("stats_title")
+	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(head, 24, NeonStyle.NEON_CYAN)
+	vb.add_child(head)
 
-	# Summary row
 	var sum_row := HBoxContainer.new()
-	sum_row.add_theme_constant_override("separation", 8)
+	sum_row.add_theme_constant_override("separation", 10)
 	vb.add_child(sum_row)
+
 	var metrics := [
 		{"txt": I18n.t("stats_matches", {"n": StatsManager.matches_played}), "col": NeonStyle.NEON_CYAN},
 		{"txt": I18n.t("stats_first", {"n": StatsManager.first_place_count}), "col": NeonStyle.NEON_AMBER},
@@ -548,100 +473,53 @@ func _open_stats_modal() -> void:
 func _on_locale_changed(_code: String) -> void:
 	theme = I18n.get_theme()
 	_refresh_texts()
-	_refresh_selection_visuals()
 	if _stats_overlay.visible:
 		_open_stats_modal()
 	if _guide_modal != null and _guide_modal.visible:
 		_guide_modal.refresh()
+	if _char_modal != null and _char_modal.visible:
+		_char_modal.refresh()
+	if _settings_modal != null and _settings_modal.visible:
+		_settings_modal.refresh()
 
 func _refresh_texts() -> void:
-	_title_lbl.text = I18n.t("game_title")
-	_subtitle_lbl.text = I18n.t("game_subtitle")
+	_title_lbl.text = I18n.t("title_main_short")
+	_subtitle_lbl.text = I18n.t("title_sub_elegant")
 	_guide_btn.text = I18n.t("menu_guide")
 	_stats_btn.text = I18n.t("menu_stats")
-	_char_section_lbl.text = I18n.t("menu_character")
-	_diff_lbl.text = I18n.t("menu_difficulty")
-	_mode_lbl.text = I18n.t("menu_match_type")
-	_lang_lbl.text = I18n.t("menu_language")
-	_res_lbl.text = I18n.t("menu_resolution")
-	_start_btn.text = I18n.t("menu_start")
 	_quit_btn.text = I18n.t("menu_quit")
 
-	_diff_buttons["easy"].text = I18n.t("diff_easy")
-	_diff_buttons["normal"].text = I18n.t("diff_normal")
-	_diff_buttons["hard"].text = I18n.t("diff_hard")
-	_mode_buttons["single"].text = I18n.t("mode_single")
-	_mode_buttons["tonpuu"].text = I18n.t("mode_tonpuu")
-	_mode_buttons["hanchan"].text = I18n.t("mode_hanchan")
+	var norm_mode := Settings.normalize_match_mode(Settings.match_mode)
+	var mode_full_key := "mode_" + norm_mode + "_full"
+	var mode_str := I18n.t(mode_full_key)
+	if mode_str == mode_full_key:
+		mode_str = I18n.t("mode_" + norm_mode)
+	var diff_str := I18n.t("diff_" + Settings.ai_difficulty)
 
-	_win_mode_btn.text = I18n.t("res_windowed")
-	_full_mode_btn.text = I18n.t("res_fullscreen")
+	_solo_title_lbl.text = I18n.t("home_solo")
+	_solo_sub_lbl.text = I18n.t("home_solo_sub_fmt", {"mode": mode_str, "diff": diff_str})
+	_solo_badge_lbl.text = I18n.t("home_solo_badge")
 
-	for cid in _char_buttons.keys():
-		var prof := CharacterRegistry.get_character(cid)
-		if prof != null:
-			var nlbl: Label = _char_buttons[cid].find_child("NameLbl", true, false)
-			if nlbl != null:
-				nlbl.text = prof.get_display_name()
+	_lan_title_lbl.text = I18n.t("home_lan")
+	_lan_sub_lbl.text = I18n.t("home_lan_sub")
+	_lan_badge_lbl.text = I18n.t("home_lan_badge")
 
-func _refresh_selection_visuals() -> void:
-	var prof := CharacterRegistry.get_character(_selected_char_id)
+	var prof := CharacterRegistry.get_character(Settings.player_character_id)
 	if prof == null:
 		prof = CharacterRegistry.get_default_character()
-	if prof != null:
-		var changed := (_portrait_rect.profile != prof)
-		_selected_char_id = prof.id
-		if changed:
-			_portrait_rect.setup(prof, "half")
-		_portrait_frame.add_theme_stylebox_override("panel", NeonStyle.panel(prof.accent_color, Color("#0b101d"), 2, 4))
-		_char_name_lbl.text = prof.get_display_name()
-		_char_name_lbl.add_theme_color_override("font_color", prof.accent_color)
-		_char_title_lbl.text = prof.get_title()
-		_char_bio_lbl.text = prof.get_bio()
+	_char_title_lbl.text = I18n.t("home_char")
+	_char_sub_lbl.text = prof.get_display_name() if prof != null else ""
 
-	for cid in _char_buttons.keys():
-		var cp := CharacterRegistry.get_character(cid)
-		var col := cp.accent_color if cp != null else NeonStyle.NEON_CYAN
-		var active: bool = (cid == _selected_char_id)
-		var btn: Button = _char_buttons[cid]
-		btn.add_theme_stylebox_override(
-			"normal",
-			NeonStyle.panel(col if active else Color("#2b3854"), Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, 0.9) if active else Color("#121a2d"), 2 if active else 1, 2)
-		)
+	_settings_title_lbl.text = I18n.t("home_settings")
+	_settings_sub_lbl.text = I18n.t("home_settings_sub")
 
-	for d_id in _diff_buttons.keys():
-		var active: bool = (d_id == _selected_diff)
-		NeonStyle.apply_button_style(_diff_buttons[d_id], NeonStyle.NEON_AMBER if active else Color("#3c4b66"), 12)
-	for m_id in _mode_buttons.keys():
-		var active: bool = (m_id == _selected_mode)
-		NeonStyle.apply_button_style(_mode_buttons[m_id], NeonStyle.NEON_CYAN if active else Color("#3c4b66"), 12)
-	for code in _lang_buttons.keys():
-		var active: bool = (code == I18n.current_locale)
-		NeonStyle.apply_button_style(_lang_buttons[code], NeonStyle.NEON_GREEN if active else Color("#3c4b66"), 12)
-
-	NeonStyle.apply_button_style(_win_mode_btn, NeonStyle.NEON_MAGENTA if not Settings.fullscreen else Color("#3c4b66"), 12)
-	NeonStyle.apply_button_style(_full_mode_btn, NeonStyle.NEON_MAGENTA if Settings.fullscreen else Color("#3c4b66"), 12)
-
-	_bgm_btn.text = "%s: %s" % [I18n.t("opt_bgm"), "ON" if Settings.bgm_enabled else "OFF"]
-	NeonStyle.apply_button_style(_bgm_btn, NeonStyle.NEON_MAGENTA if Settings.bgm_enabled else Color("#3c4b66"), 12)
-
-	_voice_btn.text = "%s: %s" % [I18n.t("opt_voice"), "ON" if Settings.voice_enabled else "OFF"]
-	NeonStyle.apply_button_style(_voice_btn, NeonStyle.NEON_AMBER if Settings.voice_enabled else Color("#3c4b66"), 12)
-
-	_sound_btn.text = "%s: %s" % [I18n.t("opt_sound"), "ON" if Settings.sound_enabled else "OFF"]
-	NeonStyle.apply_button_style(_sound_btn, NeonStyle.NEON_GREEN if Settings.sound_enabled else Color("#3c4b66"), 12)
-
-	_helper_btn.text = "%s: %s" % [I18n.t("opt_helper"), "ON" if Settings.helper_enabled else "OFF"]
-	NeonStyle.apply_button_style(_helper_btn, NeonStyle.NEON_CYAN if Settings.helper_enabled else Color("#3c4b66"), 12)
-
-	_shake_btn.text = "%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"]
-	NeonStyle.apply_button_style(_shake_btn, NeonStyle.NEON_AMBER if Settings.discard_shake_enabled else Color("#3c4b66"), 12)
-
-func _on_start_pressed() -> void:
+func _on_solo_pressed() -> void:
 	SfxManager.play("riichi")
-	GameSession.player_character_id = _selected_char_id
-	GameSession.ai_difficulty = _selected_diff
-	GameSession.match_mode = _selected_mode
-	var prof := CharacterRegistry.get_character(_selected_char_id)
+	GameSession.sync_from_settings_for_solo()
+	var prof := CharacterRegistry.get_character(GameSession.player_character_id)
 	var accent := prof.accent_color if prof != null else NeonStyle.NEON_AMBER
 	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)
+
+func _on_lan_pressed() -> void:
+	SfxManager.play("clack")
+	SceneTransition.transition_to("res://src/scenes/lan_lobby.tscn", NeonStyle.NEON_CYAN)

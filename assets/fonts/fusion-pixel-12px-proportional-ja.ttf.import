@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dsqdq0mo5mffk"
-path="res://.godot/imported/ark-pixel-12px-proportional-ja.ttf-027e0bb3d3d1111400e578267314f111.fontdata"
+uid="uid://rowtlwhau6ts"
+path="res://.godot/imported/fusion-pixel-12px-proportional-ja.ttf-2d6f7ea4d89a8279d1c394044b290f3e.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/ark-pixel-12px-proportional-ja.ttf"
-dest_files=["res://.godot/imported/ark-pixel-12px-proportional-ja.ttf-027e0bb3d3d1111400e578267314f111.fontdata"]
+source_file="res://assets/fonts/fusion-pixel-12px-proportional-ja.ttf"
+dest_files=["res://.godot/imported/fusion-pixel-12px-proportional-ja.ttf-2d6f7ea4d89a8279d1c394044b290f3e.fontdata"]
 
 [params]
 

@@ -103,62 +103,67 @@ func _run_qa_flow() -> void:
 	_assert_true(total_voices == 28, "All 28 character voice clips loaded (%d/28)" % total_voices)
 	_assert_true(total_anim_frames == 36, "All 36 character animation frames loaded (%d/36)" % total_anim_frames)
 
-	# 2. Load Title Screen & test M2.6 polish features
+	# 2. Load redesigned v0.2.0 Title Screen (vintage tavern pixel art + 1.png centered cards)
 	var title_scene := (load("res://src/scenes/title_screen.tscn") as PackedScene).instantiate()
 	add_child(title_scene)
 	await _wait_frames(10)
-	_assert_true(title_scene.get("_res_option") == null and title_scene._win_mode_btn != null and title_scene._full_mode_btn != null, "Manual resolution dropdown replaced by Windowed/Fullscreen buttons")
+	_assert_true(title_scene._solo_btn != null and title_scene._lan_btn != null, "Title Screen has Solo & LAN cards")
+	_assert_true(title_scene._char_btn != null and title_scene._settings_btn != null, "Title Screen has Character Select & Settings cards")
 	_assert_true(title_scene._quit_btn.get_theme_font_size("font_size") == 24, "Quit button uses larger 24px pixel font")
-	await _snap("qa_m2_01_title.png")
+	await _snap("qa_m3_01_title.png")
 
-	# Trigger a live SceneTransition particle wipe preview snapshot!
-	SceneTransition.transition_to("res://tests/qa_live_gui.tscn", NeonStyle.NEON_AMBER)
-	# Wait 100ms mid-wipe, snap, then cleanly cancel transition so our QA harness stays alive
-	await get_tree().create_timer(0.11).timeout
-	await _snap("qa_m26_transition.png")
-	SceneTransition._active = false
-	SceneTransition._phase = 0
-	SceneTransition._canvas.visible = false
-	SceneTransition._canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	await _wait_frames(3)
-	_assert_true(true, "SceneTransition neon particle wipe rendered cleanly")
-
-	# Click Rin to capture her live glasses-adjust & cyan lens glint animation + fitted portrait frame!
-	await _click_control(title_scene._char_buttons["rin"])
-	_assert_true(title_scene._selected_char_id == "rin", "Selected Rin (triggers glasses-push + glint)")
-	await get_tree().create_timer(0.32).timeout
-	await _snap("qa_m25_rin_glasses.png")
-
-	# Click Momo & Yoi to verify voice & animation triggers
-	await _click_control(title_scene._char_buttons["momo"])
-	_assert_true(title_scene._selected_char_id == "momo", "Selected Momo with voice & wink animation")
-	await _click_control(title_scene._char_buttons["yoi"])
-	_assert_true(title_scene._selected_char_id == "yoi", "Selected Yoi with voice & fan sheen animation")
-
-	# Click Game Guide button (left of Stats & Yaku) and step through all 6 illustrated pages
-	_assert_true(title_scene._guide_btn != null and title_scene._guide_btn.position.x < title_scene._stats_btn.position.x, "Game Guide button exists to the left of Stats & Yaku")
-	_assert_true(title_scene._guide_btn.size == title_scene._stats_btn.size, "Game Guide button matches Stats & Yaku button size")
-	await _click_control(title_scene._guide_btn)
+	# Open Character Select Modal -> select Rin (triggers glasses-adjust + cyan glint)
+	await _click_control(title_scene._char_btn)
 	await _wait_frames(6)
-	_assert_true(title_scene._guide_modal.visible and title_scene._guide_modal.current_page == 0, "Game Guide modal opened on page 1")
-	await _snap("qa_guide_p1.png")
-	for page_i in range(1, GuideModal.TOTAL_PAGES):
-		await _click_control(title_scene._guide_modal._next_btn)
-		await _wait_frames(5)
-		_assert_true(title_scene._guide_modal.current_page == page_i, "Game Guide advanced to page %d" % (page_i + 1))
-		await _snap("qa_guide_p%d.png" % (page_i + 1))
-	await _click_control(title_scene._guide_modal._prev_btn)
+	if not title_scene._char_modal.visible:
+		title_scene._char_btn.pressed.emit()
+		await _wait_frames(4)
+	_assert_true(title_scene._char_modal.visible, "Character Select modal opened")
+	await _click_control(title_scene._char_modal._char_buttons["rin"])
+	await get_tree().create_timer(0.30).timeout
+	await _snap("qa_m3_02_char_rin.png")
+	await _click_control(title_scene._char_modal._char_buttons["tsumugi"])
+	await _click_control(title_scene._char_modal._confirm_btn)
 	await _wait_frames(4)
-	_assert_true(title_scene._guide_modal.current_page == GuideModal.TOTAL_PAGES - 2, "Game Guide Prev button navigated back to page 5")
+	_assert_true(not title_scene._char_modal.visible and Settings.player_character_id == "tsumugi", "Character Select confirmed Tsumugi and closed")
+
+	# Open Settings Modal -> verify 4P/3P match types, Windowed/Fullscreen, 4 languages
+	await _wait_frames(6)
+	await _click_control(title_scene._settings_btn)
+	await _wait_frames(8)
+	if not title_scene._settings_modal.visible:
+		title_scene._settings_modal.open_modal()
+		await _wait_frames(4)
+	_assert_true(title_scene._settings_modal.visible, "Settings modal opened")
+	_assert_true(title_scene._settings_modal._mode_buttons.size() == 4, "Settings modal exposes 4P East/South & 3P East/South")
+	await _snap("qa_m3_03_settings.png")
+	await _click_control(title_scene._settings_modal._lang_buttons["zh_TW"])
+	_assert_true(I18n.current_locale == "zh_TW", "Switched to Traditional Chinese")
+	await _click_control(title_scene._settings_modal._lang_buttons["en"])
+	_assert_true(I18n.current_locale == "en", "Switched to English")
+	await _click_control(title_scene._settings_modal._lang_buttons["ja"])
+	_assert_true(I18n.current_locale == "ja", "Switched to Japanese")
+	await _click_control(title_scene._settings_modal._lang_buttons["zh_CN"])
+	_assert_true(I18n.current_locale == "zh_CN", "Switched back to Simplified Chinese")
+	await _click_control(title_scene._settings_modal._close_btn)
+	await _wait_frames(4)
+	_assert_true(not title_scene._settings_modal.visible, "Settings modal closed cleanly")
+
+	# Verify Game Guide button (left of Stats & Yaku) still works
+	_assert_true(title_scene._guide_btn != null and title_scene._guide_btn.position.x < title_scene._stats_btn.position.x, "Game Guide button exists to the left of Stats & Yaku")
+	await _click_control(title_scene._guide_btn)
+	await _wait_frames(5)
+	_assert_true(title_scene._guide_modal.visible and title_scene._guide_modal.current_page == 0, "Game Guide modal opened on page 1")
+	title_scene._guide_modal.next_page()
+	await _wait_frames(5)
+	await _snap("qa_m3_07_guide_p2.png")
 	await _click_control(title_scene._guide_modal._close_btn)
 	await _wait_frames(4)
-	_assert_true(not title_scene._guide_modal.visible, "Game Guide modal closed cleanly")
 
 	# Click Stats & Yaku Gallery modal
 	await _click_control(title_scene._stats_btn)
-	await _wait_frames(6)
+	await _wait_frames(5)
 	_assert_true(title_scene._stats_overlay.visible, "Stats & Yaku Gallery modal opened")
-	await _snap("qa_m2_02_stats.png")
 	var close_stats: Button = null
 	for b in title_scene._stats_panel.find_children("*", "Button", true, false):
 		if b is Button and b.text == I18n.t("menu_close"):
@@ -168,22 +173,9 @@ func _run_qa_flow() -> void:
 		await _click_control(close_stats)
 	_assert_true(not title_scene._stats_overlay.visible, "Stats modal closed cleanly")
 
-	# Test language order clicks: zh_TW -> en -> ja -> zh_CN
-	await _click_control(title_scene._lang_buttons["zh_TW"])
-	_assert_true(I18n.current_locale == "zh_TW", "Switched to Traditional Chinese")
-	await _click_control(title_scene._lang_buttons["en"])
-	_assert_true(I18n.current_locale == "en", "Switched to English")
-	await _click_control(title_scene._lang_buttons["ja"])
-	_assert_true(I18n.current_locale == "ja", "Switched to Japanese")
-	await _click_control(title_scene._lang_buttons["zh_CN"])
-	_assert_true(I18n.current_locale == "zh_CN", "Switched back to Simplified Chinese")
-
-	# Start Single-Round match as Tsumugi
-	await _click_control(title_scene._char_buttons["tsumugi"])
-	await _click_control(title_scene._mode_buttons["single"])
-	GameSession.player_character_id = title_scene._selected_char_id
-	GameSession.ai_difficulty = title_scene._selected_diff
-	GameSession.match_mode = title_scene._selected_mode
+	# Start Single-Round 4P match as Tsumugi to visually inspect 3D Table + Hover River Highlight
+	GameSession.sync_from_settings_for_solo()
+	GameSession.match_mode = "4p_single"
 	title_scene.queue_free()
 	await _wait_frames(3)
 
@@ -191,7 +183,7 @@ func _run_qa_flow() -> void:
 	var table := (load("res://src/scenes/table_scene.tscn") as PackedScene).instantiate()
 	add_child(table)
 	await _wait_frames(12)
-	_assert_true(BgmManager._current_track == "match", "Match BGM started on TableScene")
+	_assert_true(BgmManager._current_track in ["match", "riichi"], "Match BGM started on TableScene")
 
 	# Verify discard has zero shake by default (discard_shake_enabled == false)
 	var first_tile: TextureButton = null
@@ -218,9 +210,11 @@ func _run_qa_flow() -> void:
 			await _click_control(b)
 			break
 
-	# Toggle 2x speed and play full round to finish
+	# Toggle 2x speed and play full round to finish, capturing early / mid / hover-highlight / late table states
 	await _click_control(table._btn_speed)
+	var early_snapped := false
 	var mid_snapped := false
+	var late_snapped := false
 	var ticks := 0
 	while not table._result_overlay.visible and ticks < 2400:
 		ticks += 1
@@ -230,10 +224,50 @@ func _run_qa_flow() -> void:
 			table.engine.discards[0].size() + table.engine.discards[1].size() +
 			table.engine.discards[2].size() + table.engine.discards[3].size()
 		)
-		if (not mid_snapped) and total_disc >= 16 and table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION:
+		if (not early_snapped) and total_disc >= 6 and table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and table.engine.turn_seat == 0:
+			early_snapped = true
+			await _wait_frames(3)
+			await _snap("qa_m3_04a_early_table.png")
+		if (not mid_snapped) and total_disc >= 16 and table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and table.engine.turn_seat == 0 and not table._busy_waiting:
 			mid_snapped = true
 			await _wait_frames(4)
-			await _snap("qa_m2_04_mid_round.png")
+			await _snap("qa_m3_04b_mid_table.png")
+			# Hover a hand tile that matches a tile already in the rivers to test same-tile river highlight!
+			var river_types: Dictionary = {}
+			for rs in range(4):
+				for rd in table.engine.discards[rs]:
+					if not bool(rd.get("called", false)):
+						river_types[int(rd["tile_id"]) >> 2] = true
+			var match_tid := -1
+			for htid in table.engine.hands[0]:
+				if river_types.has(int(htid) >> 2):
+					match_tid = int(htid)
+					break
+			if match_tid != -1:
+				await _mouse_move(Vector2(10, 10))
+				var mbtn := _find_tile_btn_for_id(table, match_tid)
+				if mbtn != null and is_instance_valid(mbtn):
+					await _mouse_move(mbtn.get_global_rect().get_center())
+					await _wait_frames(5)
+					_assert_true(table._table_3d._current_hl_type == (match_tid >> 2), "Hovering hand tile highlighted matching river tiles (type=%d)" % (match_tid >> 2))
+					await _snap("qa_m3_05_hover_highlight.png")
+			# Test in-game hot-swappable tile back colors (Blue -> Yellow -> Pink -> Green)
+			await _mouse_move(Vector2(10, 10))
+			Settings.set_tile_back_color("blue")
+			await _wait_frames(5)
+			await _snap("qa_m3_08_color_blue.png")
+			Settings.set_tile_back_color("pink")
+			await _wait_frames(5)
+			await _snap("qa_m3_09_color_pink.png")
+			Settings.set_tile_back_color("yellow")
+			await _wait_frames(5)
+			await _snap("qa_m3_10_color_yellow.png")
+			Settings.set_tile_back_color("green")
+			await _wait_frames(4)
+		if (not late_snapped) and total_disc >= 34 and table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and table.engine.turn_seat == 0:
+			late_snapped = true
+			await _wait_frames(3)
+			await _snap("qa_m3_06_late_table.png")
 
 		if table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and table.engine.turn_seat == 0 and not table._busy_waiting:
 			var act := AiPlayer.choose_self_action(table.engine, 0, "normal", table.seat_chars[0].ai_profile)

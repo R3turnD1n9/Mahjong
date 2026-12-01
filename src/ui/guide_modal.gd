@@ -197,9 +197,9 @@ func refresh() -> void:
 		4: _build_visual_p5_yaku()
 		5: _build_visual_p6_dora_result()
 
-func _make_tile(code: String, sz: Vector2 = Vector2(26, 36), rot_deg: float = 0.0) -> Control:
+func _make_tile(code: String, sz: Vector2 = Vector2(28, 39), rot_deg: float = 0.0) -> Control:
 	var tr := TextureRect.new()
-	tr.texture = TileAtlas.get_table_tex_by_code(code)
+	tr.texture = TileAtlas.get_hand_tex_by_code(code)
 	tr.custom_minimum_size = sz
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

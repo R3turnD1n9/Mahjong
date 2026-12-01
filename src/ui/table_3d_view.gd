@@ -1,0 +1,1109 @@
+class_name Table3DView
+extends TextureRect
+## True Native-Resolution (up to 4K 3576x2012 MSAA 4X + 16X Anisotropic + 512x704 Vector Tiles)
+## 3D Perspective Mahjong Table styled after 3.jpg.
+## Uses TextureRect + standalone SubViewport (NOT SubViewportContainer stretch=true, which forces 960x540!).
+
+const TILE_W := 0.42
+const TILE_D := 0.58
+const TILE_H := 0.24
+
+var _viewport: SubViewport
+var _world: Node3D
+var _camera: Camera3D
+
+var _compass_vp: SubViewport
+var _compass_round_lbl: Label
+var _compass_rem_lbl: Label
+var _compass_honba_lbl: Label
+var _compass_score_lbls: Array[Label] = []
+var _compass_arrows: Array[Label] = []
+var _compass_active_bars: Array[ColorRect] = []
+var _compass_riichi_sticks: Array[MeshInstance3D] = []
+
+var _river_root: Node3D
+var _meld_root: Node3D
+var _opp_hand_root: Node3D
+var _wall_root: Node3D
+var _hl_collar_root: Node3D
+var _neon_tube_mat: StandardMaterial3D
+
+var _tile_mesh: ArrayMesh
+var _hl_collar_mesh: ArrayMesh
+var _mat_ivory: StandardMaterial3D
+var _mat_jade_side: StandardMaterial3D
+var _mat_jade_back: StandardMaterial3D
+var _mat_shadow: StandardMaterial3D
+var _mat_hl_collar: StandardMaterial3D
+var _face_mat_cache: Dictionary = {}       # code -> StandardMaterial3D (normal)
+var _face_last_mat_cache: Dictionary = {}  # code -> StandardMaterial3D (last discard)
+
+var _highlightable_tiles: Array[Dictionary] = []
+var _current_hl_type: int = -1
+var _anim_time: float = 0.0
+var _riichi_pulse: bool = false
+
+func _ready() -> void:
+	position = Vector2.ZERO
+	size = Vector2(960, 540)
+	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stretch_mode = TextureRect.STRETCH_SCALE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_viewport = SubViewport.new()
+	_viewport.size = _compute_native_vp_size()
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_viewport.msaa_3d = Viewport.MSAA_4X
+	_viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
+	_viewport.use_debanding = true
+	_viewport.own_world_3d = true
+	add_child(_viewport)
+	texture = _viewport.get_texture()
+	get_tree().root.size_changed.connect(_on_root_size_changed)
+
+	_world = Node3D.new()
+	_viewport.add_child(_world)
+
+	_init_shared_materials()
+	_tile_mesh = _build_tile_block_mesh(TILE_W, TILE_H, TILE_D)
+	_hl_collar_mesh = _build_highlight_collar_mesh(TILE_W + 0.06, TILE_D + 0.06, 0.042)
+
+	_build_environment_and_camera()
+	_build_table_geometry()
+	_build_compass_3d()
+
+	_wall_root = Node3D.new()
+	_world.add_child(_wall_root)
+	_opp_hand_root = Node3D.new()
+	_world.add_child(_opp_hand_root)
+	_river_root = Node3D.new()
+	_world.add_child(_river_root)
+	_meld_root = Node3D.new()
+	_world.add_child(_meld_root)
+	_hl_collar_root = Node3D.new()
+	_world.add_child(_hl_collar_root)
+	if not Settings.tile_back_color_changed.is_connected(_apply_tile_back_color):
+		Settings.tile_back_color_changed.connect(_apply_tile_back_color)
+
+func _exit_tree() -> void:
+	if Settings != null and Settings.tile_back_color_changed.is_connected(_apply_tile_back_color):
+		Settings.tile_back_color_changed.disconnect(_apply_tile_back_color)
+
+func _apply_tile_back_color(color_id: String = "") -> void:
+	if _mat_jade_side != null:
+		_mat_jade_side.albedo_color = TileAtlas.get_3d_side_color(color_id)
+	if _mat_jade_back != null:
+		_mat_jade_back.albedo_texture = TileAtlas.get_hd_back_tex(color_id)
+
+func _compute_native_vp_size() -> Vector2i:
+	var win_sz := get_tree().root.size if get_tree() != null and get_tree().root != null else Vector2i(1920, 1080)
+	if win_sz.x < 960 or win_sz.y < 540:
+		return Vector2i(1920, 1080)
+	# Match exact 16:9 aspect inside the native window pixel resolution (1:1 crispness, zero upscaling blur!)
+	var target_w := mini(win_sz.x, int(roundf(float(win_sz.y) * 16.0 / 9.0)))
+	var target_h := mini(win_sz.y, int(roundf(float(win_sz.x) * 9.0 / 16.0)))
+	return Vector2i(maxi(1920, target_w), maxi(1080, target_h))
+
+func _on_root_size_changed() -> void:
+	if _viewport != null:
+		_viewport.size = _compute_native_vp_size()
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	if _neon_tube_mat != null:
+		if _riichi_pulse:
+			var p := 1.0 + 0.35 * sin(_anim_time * 6.0)
+			_neon_tube_mat.albedo_color = Color(1.0, 0.72, 0.72) * p
+		else:
+			var p := 0.96 + 0.08 * sin(_anim_time * 2.0)
+			_neon_tube_mat.albedo_color = Color(p, p, p)
+
+func _init_shared_materials() -> void:
+	_mat_ivory = StandardMaterial3D.new()
+	var ivory_tex := TileAtlas.get_hd_tex_by_code("ivory_side")
+	if ivory_tex != null:
+		_mat_ivory.albedo_texture = ivory_tex
+		_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_mat_ivory.albedo_color = Color("#e3dac3")
+	else:
+		_mat_ivory.albedo_color = Color("#ded4bc")
+	_mat_ivory.roughness = 0.62
+	_mat_ivory.metallic = 0.02
+
+	_mat_jade_side = StandardMaterial3D.new()
+	_mat_jade_side.albedo_color = TileAtlas.get_3d_side_color()
+	_mat_jade_side.roughness = 0.48
+	_mat_jade_side.metallic = 0.04
+
+	_mat_jade_back = StandardMaterial3D.new()
+	_mat_jade_back.albedo_texture = TileAtlas.get_hd_back_tex()
+	_mat_jade_back.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_jade_back.roughness = 0.48
+	_mat_jade_back.metallic = 0.05
+
+	_mat_shadow = StandardMaterial3D.new()
+	_mat_shadow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_shadow.albedo_color = Color(0.01, 0.03, 0.02, 0.46)
+
+	_mat_hl_collar = StandardMaterial3D.new()
+	_mat_hl_collar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_hl_collar.albedo_color = Color("#54f0ff")
+	_mat_hl_collar.emission_enabled = true
+	_mat_hl_collar.emission = Color("#2ce4ff")
+	_mat_hl_collar.emission_energy_multiplier = 1.4
+
+func _get_face_mat(code: String, is_last: bool = false) -> StandardMaterial3D:
+	var cache: Dictionary = _face_last_mat_cache if is_last else _face_mat_cache
+	if cache.has(code):
+		return cache[code]
+
+	var mat := StandardMaterial3D.new()
+	var tex := TileAtlas.get_hd_tex_by_code(code)
+	mat.albedo_texture = tex
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 0.72
+	mat.albedo_color = Color(0.89, 0.88, 0.86)
+	if is_last:
+		mat.albedo_color = Color(0.96, 0.93, 0.82)
+		mat.emission_enabled = true
+		mat.emission = Color(0.24, 0.19, 0.05)
+		mat.emission_energy_multiplier = 0.45
+	cache[code] = mat
+	return mat
+
+func _build_environment_and_camera() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#0c0912")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#e0e2e0")
+	env.ambient_light_energy = 0.62
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = false
+
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_world.add_child(we)
+
+	# Warm overhead parlor lamp
+	var key_light := DirectionalLight3D.new()
+	key_light.light_color = Color("#ffeed6")
+	key_light.light_energy = 1.02
+	key_light.rotation_degrees = Vector3(-58.0, 18.0, 0.0)
+	key_light.shadow_enabled = false
+	_world.add_child(key_light)
+
+	# Subtle warm central overhead pool light
+	var overhead := OmniLight3D.new()
+	overhead.light_color = Color("#ffefd6")
+	overhead.light_energy = 1.65
+	overhead.omni_range = 15.0
+	overhead.position = Vector3(0.0, 6.2, -0.3)
+	_world.add_child(overhead)
+
+	# Camera closely matched to 3.jpg:
+	#   - Full top rounded mahogany border & dark parlor top margin clearly visible
+	#   - Foreground trapezoid extends smoothly behind bottom player hand (no visible bottom border gap!)
+	#   - Top opponent's 13 standing tiles sit cleanly below the top portrait (zero occlusion!)
+	_camera = Camera3D.new()
+	_camera.fov = 39.5
+	_camera.near = 0.5
+	_camera.far = 60.0
+	_camera.position = Vector3(0.0, 8.15, 9.25)
+	_world.add_child(_camera)
+	_camera.look_at(Vector3(0.0, -0.40, -0.20), Vector3.UP)
+
+func _build_rounded_rect_points(half_x: float, half_z: float, radius: float, segs_per_corner: int = 12) -> Array[Vector2]:
+	# Counter-clockwise perimeter points of a rounded rectangle centered at (0,0)
+	var pts: Array[Vector2] = []
+	var corners := [
+		{"c": Vector2(half_x - radius, half_z - radius), "a0": 0.0, "a1": PI * 0.5},          # Bottom-Right
+		{"c": Vector2(-half_x + radius, half_z - radius), "a0": PI * 0.5, "a1": PI},          # Bottom-Left
+		{"c": Vector2(-half_x + radius, -half_z + radius), "a0": PI, "a1": PI * 1.5},         # Top-Left
+		{"c": Vector2(half_x - radius, -half_z + radius), "a0": PI * 1.5, "a1": PI * 2.0},    # Top-Right
+	]
+	for cd in corners:
+		var c: Vector2 = cd["c"]
+		var a0: float = float(cd["a0"])
+		var a1: float = float(cd["a1"])
+		for i in range(segs_per_corner + 1):
+			var t := float(i) / float(segs_per_corner)
+			var ang := lerpf(a0, a1, t)
+			pts.append(Vector2(c.x + cos(ang) * radius, c.y + sin(ang) * radius))
+	return pts
+
+func _neon_gradient_color(p: Vector2, half_x: float) -> Color:
+	# Smooth 3.jpg gradient: Left/Top-Left luminous Cyan -> smooth center blend -> Right/Top-Right warm Amber
+	var t := clampf((p.x / half_x) * 0.5 + 0.5, 0.0, 1.0)
+	var s := smoothstep(0.28, 0.72, t)
+	var cyan := Color(0.28, 0.94, 1.0)
+	var amber := Color(1.0, 0.74, 0.34)
+	return cyan.lerp(amber, s)
+
+func _wood_gradient_color(p: Vector2, half_x: float, is_inner: bool) -> Color:
+	# Pure warm mahogany depth gradient matching 3.jpg:
+	# Outer edge deeper dark maroon-mahogany -> inner beveled lip warmer sunlit mahogany!
+	var depth_fade := clampf(1.0 - (maxf(0.0, -p.y / half_x)) * 0.28, 0.68, 1.0)
+	if is_inner:
+		return Color(0.38, 0.19, 0.13) * depth_fade
+	else:
+		return Color(0.14, 0.07, 0.07) * depth_fade
+
+func _build_rounded_wood_frame() -> void:
+	# Smooth rounded-corner beveled mahogany frame matching 3.jpg's curved corners & warm color gradient!
+	var inner_pts := _build_rounded_rect_points(5.32, 5.32, 0.34, 16)
+	var mid_pts := _build_rounded_rect_points(5.58, 5.58, 0.46, 16)
+	var outer_pts := _build_rounded_rect_points(6.32, 6.32, 0.68, 16)
+	var n := inner_pts.size()
+
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var y_felt := 0.0
+	var y_inner := 0.26
+	var y_crest := 0.34
+	var y_outer := 0.22
+	var y_bot := -0.25
+
+	for i in range(n):
+		var j := (i + 1) % n
+		var pi0 := inner_pts[i]; var pi1 := inner_pts[j]
+		var pm0 := mid_pts[i];   var pm1 := mid_pts[j]
+		var po0 := outer_pts[i]; var po1 := outer_pts[j]
+
+		var ci0 := _wood_gradient_color(pi0, 6.32, true)
+		var ci1 := _wood_gradient_color(pi1, 6.32, true)
+		var cm0 := ci0.lerp(_wood_gradient_color(pm0, 6.32, false), 0.35)
+		var cm1 := ci1.lerp(_wood_gradient_color(pm1, 6.32, false), 0.35)
+		var co0 := _wood_gradient_color(po0, 6.32, false)
+		var co1 := _wood_gradient_color(po1, 6.32, false)
+
+		# 1. Inner vertical drop wall (from felt up to inner bevel lip)
+		_add_colored_quad(
+			st,
+			Vector3(pi0.x, y_felt, pi0.y), Vector3(pi1.x, y_felt, pi1.y),
+			Vector3(pi1.x, y_inner, pi1.y), Vector3(pi0.x, y_inner, pi0.y),
+			ci0.darkened(0.45), ci1.darkened(0.45), ci1.darkened(0.15), ci0.darkened(0.15)
+		)
+		# 2. Inner sloped bevel (inner -> crest)
+		_add_colored_quad(
+			st,
+			Vector3(pi0.x, y_inner, pi0.y), Vector3(pi1.x, y_inner, pi1.y),
+			Vector3(pm1.x, y_crest, pm1.y), Vector3(pm0.x, y_crest, pm0.y),
+			ci0.lightened(0.08), ci1.lightened(0.08), cm1.lightened(0.05), cm0.lightened(0.05)
+		)
+		# 3. Main curved mahogany top armrest (crest -> outer gradient)
+		_add_colored_quad(
+			st,
+			Vector3(pm0.x, y_crest, pm0.y), Vector3(pm1.x, y_crest, pm1.y),
+			Vector3(po1.x, y_outer, po1.y), Vector3(po0.x, y_outer, po0.y),
+			cm0, cm1, co1, co0
+		)
+		# 4. Outer dark apron skirt
+		_add_colored_quad(
+			st,
+			Vector3(po0.x, y_outer, po0.y), Vector3(po1.x, y_outer, po1.y),
+			Vector3(po1.x, y_bot, po1.y), Vector3(po0.x, y_bot, po0.y),
+			co0.darkened(0.25), co1.darkened(0.25), co1.darkened(0.65), co0.darkened(0.65)
+		)
+
+	st.generate_normals()
+	st.commit(mesh)
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.42
+	mat.metallic = 0.08
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	_world.add_child(mi)
+
+func _build_rounded_neon_tube() -> void:
+	# Flush-seated right against the inner mahogany wood wall (half_in=5.275 .. half_out=5.34,
+	# matching wood inner_pts=5.32 & radius=0.34) so ZERO green gap ever appears at curved corners!
+	var inner_r := 0.34
+	var half_in := 5.275
+	var half_out := 5.345
+	var p_in := _build_rounded_rect_points(half_in, half_in, inner_r, 16)
+	var p_out := _build_rounded_rect_points(half_out, half_out, inner_r + 0.03, 16)
+	var n := p_in.size()
+
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var y0 := 0.015
+	var y1 := 0.062
+
+	for i in range(n):
+		var j := (i + 1) % n
+		var pi0 := p_in[i]; var pi1 := p_in[j]
+		# Open U-shape like 3.jpg: skip bottom horizontal bar (z > 4.92) so neon never cuts across bottom!
+		if pi0.y > 4.92 and pi1.y > 4.92:
+			continue
+		var po0 := p_out[i]; var po1 := p_out[j]
+		var c0 := _neon_gradient_color(pi0, half_out)
+		var c1 := _neon_gradient_color(pi1, half_out)
+
+		# Top luminous strip
+		_add_colored_quad(
+			st,
+			Vector3(pi0.x, y1, pi0.y), Vector3(pi1.x, y1, pi1.y),
+			Vector3(po1.x, y1, po1.y), Vector3(po0.x, y1, po0.y),
+			c0, c1, c1, c0
+		)
+		# Inner facing edge of the tube
+		_add_colored_quad(
+			st,
+			Vector3(pi0.x, y0, pi0.y), Vector3(pi1.x, y0, pi1.y),
+			Vector3(pi1.x, y1, pi1.y), Vector3(pi0.x, y1, pi0.y),
+			c0 * 0.85, c1 * 0.85, c1, c0
+		)
+
+	st.generate_normals()
+	st.commit(mesh)
+
+	_neon_tube_mat = StandardMaterial3D.new()
+	_neon_tube_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_neon_tube_mat.vertex_color_use_as_albedo = true
+	_neon_tube_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_neon_tube_mat.albedo_color = Color(1.0, 1.0, 1.0)
+
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = _neon_tube_mat
+	_world.add_child(mi)
+
+func _add_colored_quad(
+	st: SurfaceTool,
+	v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3,
+	c0: Color, c1: Color, c2: Color, c3: Color
+) -> void:
+	# Flip winding so generated normals point UP (+Y) toward overhead lights & camera!
+	st.set_color(c0); st.add_vertex(v0)
+	st.set_color(c2); st.add_vertex(v2)
+	st.set_color(c1); st.add_vertex(v1)
+	st.set_color(c0); st.add_vertex(v0)
+	st.set_color(c3); st.add_vertex(v3)
+	st.set_color(c2); st.add_vertex(v2)
+
+func _add_3d_groove_segment(st_dark: SurfaceTool, st_hi: SurfaceTool, a: Vector2, b: Vector2, half_w: float = 0.011) -> void:
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	# Extend endpoints by half_w so all 4 right-angle corners of each bounded lift-door rectangle join cleanly
+	var ae := a - dir * half_w
+	var be := b + dir * half_w
+	var y_d := 0.0028
+	var y_h := 0.0024
+	# Subtle dark recessed groove crease
+	var p0 := ae - perp * half_w
+	var p1 := be - perp * half_w
+	var p2 := be + perp * half_w
+	var p3 := ae + perp * half_w
+	_add_uv_quad(st_dark, Vector3(p0.x, y_d, p0.y), Vector3(p1.x, y_d, p1.y), Vector3(p2.x, y_d, p2.y), Vector3(p3.x, y_d, p3.y), Vector3.UP)
+	# Whisper-soft adjacent felt lip highlight catching overhead lamp
+	var h0 := a + perp * half_w
+	var h1 := b + perp * half_w
+	var h2 := b + perp * (half_w * 2.0)
+	var h3 := a + perp * (half_w * 2.0)
+	_add_uv_quad(st_hi, Vector3(h0.x, y_h, h0.y), Vector3(h1.x, y_h, h1.y), Vector3(h2.x, y_h, h2.y), Vector3(h3.x, y_h, h3.y), Vector3.UP)
+
+func _add_3d_hairline(st: SurfaceTool, a: Vector2, b: Vector2, half_w: float = 0.009, y: float = 0.0022) -> void:
+	var dir := (b - a).normalized()
+	var perp := Vector2(-dir.y, dir.x)
+	var p0 := a - perp * half_w
+	var p1 := b - perp * half_w
+	var p2 := b + perp * half_w
+	var p3 := a + perp * half_w
+	_add_uv_quad(st, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(p2.x, y, p2.y), Vector3(p3.x, y, p3.y), Vector3.UP)
+
+func _build_table_lift_grooves() -> void:
+	# 1. Soft, understated real automatic mahjong machine lift-tray doors (matching 1.jpg):
+	#    4 bounded closed narrow rectangles centered in front of each of the 4 players.
+	var st_dark := SurfaceTool.new()
+	st_dark.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_hi := SurfaceTool.new()
+	st_hi.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_plate := SurfaceTool.new()
+	st_plate.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var span := 2.75
+	var d_in := 3.56
+	var d_out := 4.16
+
+	var rects := [
+		Rect2(-span, -d_out, span * 2.0, d_out - d_in), # Top player lift door
+		Rect2(-span, d_in, span * 2.0, d_out - d_in),   # Bottom player lift door
+		Rect2(-d_out, -span, d_out - d_in, span * 2.0), # Left player lift door
+		Rect2(d_in, -span, d_out - d_in, span * 2.0),   # Right player lift door
+	]
+	for r: Rect2 in rects:
+		var tl := r.position
+		var tr := Vector2(r.end.x, r.position.y)
+		var br := r.end
+		var bl := Vector2(r.position.x, r.end.y)
+		# Very faint recessed lift-door plate interior shading
+		_add_uv_quad(st_plate, Vector3(tl.x, 0.0016, tl.y), Vector3(tr.x, 0.0016, tr.y), Vector3(br.x, 0.0016, br.y), Vector3(bl.x, 0.0016, bl.y), Vector3.UP)
+		# 4 crisp subtle closed edges forming the bounded rectangle
+		_add_3d_groove_segment(st_dark, st_hi, tl, tr)
+		_add_3d_groove_segment(st_dark, st_hi, tr, br)
+		_add_3d_groove_segment(st_dark, st_hi, br, bl)
+		_add_3d_groove_segment(st_dark, st_hi, bl, tl)
+
+	var m_plate := ArrayMesh.new()
+	st_plate.commit(m_plate)
+	var mat_plate := StandardMaterial3D.new()
+	mat_plate.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_plate.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_plate.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_plate.albedo_color = Color(0.0, 0.03, 0.02, 0.035)
+	var mi_plate := MeshInstance3D.new()
+	mi_plate.mesh = m_plate
+	mi_plate.material_override = mat_plate
+	_world.add_child(mi_plate)
+
+	var m_dark := ArrayMesh.new()
+	st_dark.commit(m_dark)
+	var mat_dark := StandardMaterial3D.new()
+	mat_dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_dark.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_dark.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_dark.albedo_color = Color(0.01, 0.055, 0.038, 0.18)
+	var mi_dark := MeshInstance3D.new()
+	mi_dark.mesh = m_dark
+	mi_dark.material_override = mat_dark
+	_world.add_child(mi_dark)
+
+	var m_hi := ArrayMesh.new()
+	st_hi.commit(m_hi)
+	var mat_hi := StandardMaterial3D.new()
+	mat_hi.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_hi.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_hi.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_hi.albedo_color = Color(0.55, 0.90, 0.74, 0.06)
+	var mi_hi := MeshInstance3D.new()
+	mi_hi.mesh = m_hi
+	mi_hi.material_override = mat_hi
+	_world.add_child(mi_hi)
+
+	# 2. Two soft dark diagonal divider lines matching the recessed groove color (true 3D MSAA-4X)
+	var st_diag := SurfaceTool.new()
+	st_diag.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c_in := 1.36
+	var c_out := 5.06
+	# Diagonal 1: Top-Left <-> Bottom-Right (split neatly around center compass)
+	_add_3d_hairline(st_diag, Vector2(-c_out, -c_out), Vector2(-c_in, -c_in), 0.009, 0.0021)
+	_add_3d_hairline(st_diag, Vector2(c_in, c_in), Vector2(c_out, c_out), 0.009, 0.0021)
+	# Diagonal 2: Top-Right <-> Bottom-Left (split neatly around center compass)
+	_add_3d_hairline(st_diag, Vector2(c_out, -c_out), Vector2(c_in, -c_in), 0.009, 0.0021)
+	_add_3d_hairline(st_diag, Vector2(-c_in, c_in), Vector2(-c_out, c_out), 0.009, 0.0021)
+
+	var m_diag := ArrayMesh.new()
+	st_diag.commit(m_diag)
+	var mat_diag := StandardMaterial3D.new()
+	mat_diag.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat_diag.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_diag.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_diag.albedo_color = Color(0.01, 0.055, 0.038, 0.18)
+	var mi_diag := MeshInstance3D.new()
+	mi_diag.mesh = m_diag
+	mi_diag.material_override = mat_diag
+	_world.add_child(mi_diag)
+
+func _build_table_geometry() -> void:
+	# 1. Pure, spotless smooth emerald-green radial gradient (lighter emerald center -> deeper dark emerald edges)
+	var sz := 512
+	var felt_img := Image.create(sz, sz, false, Image.FORMAT_RGB8)
+	var half := float(sz) * 0.5
+	for y in range(sz):
+		var fy := float(y) / float(sz - 1)
+		for x in range(sz):
+			var fx := float(x) / float(sz - 1)
+			var dx := (float(x) - half) / half
+			var dy := (float(y) - half) / half
+			var rad := sqrt(dx * dx + dy * dy)
+
+			# Pure smooth emerald-green radial gradient: lighter green center -> deeper dark green outer edges
+			var t := clampf(rad / 1.15, 0.0, 1.0)
+			var s := t * t * (3.0 - 2.0 * t)
+			var center_col := Color(0.145, 0.445, 0.345)
+			var edge_col := Color(0.055, 0.215, 0.170)
+			var col := center_col.lerp(edge_col, s)
+
+			# Soft contact shadow right along the inner rim next to the wood rail
+			var edge_d := minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
+			if edge_d < 0.030:
+				col = col * lerpf(0.55, 1.0, edge_d / 0.030)
+
+			felt_img.set_pixel(x, y, col)
+
+	felt_img.generate_mipmaps()
+	var felt_tex := ImageTexture.create_from_image(felt_img)
+
+	var felt_mesh := BoxMesh.new()
+	felt_mesh.size = Vector3(10.8, 0.16, 10.8)
+	var felt_mat := StandardMaterial3D.new()
+	felt_mat.albedo_texture = felt_tex
+	felt_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	felt_mat.roughness = 0.90
+	var felt_inst := MeshInstance3D.new()
+	felt_inst.mesh = felt_mesh
+	felt_inst.material_override = felt_mat
+	felt_inst.position = Vector3(0.0, -0.08, 0.0)
+	_world.add_child(felt_inst)
+
+	# 2. Authentic 3D MSAA-4X automatic mahjong machine lift-tray recessed grooves + wood frame + neon strip
+	_build_table_lift_grooves()
+	_build_rounded_wood_frame()
+	_build_rounded_neon_tube()
+
+	# 3. Deep midnight parlor floor outside the table
+	var floor_m := BoxMesh.new()
+	floor_m.size = Vector3(32.0, 0.1, 32.0)
+	var floor_mat := StandardMaterial3D.new()
+	floor_mat.albedo_color = Color("#0c0912")
+	floor_mat.roughness = 0.96
+	var floor_mi := MeshInstance3D.new()
+	floor_mi.mesh = floor_m
+	floor_mi.material_override = floor_mat
+	floor_mi.position = Vector3(0.0, -0.45, 0.0)
+	_world.add_child(floor_mi)
+
+func _build_compass_3d() -> void:
+	# 1024x1024 4K-crisp SubViewport so 東1局, remaining tiles & rotated 25000 scores are RAZOR SHARP!
+	_compass_vp = SubViewport.new()
+	_compass_vp.size = Vector2i(1024, 1024)
+	_compass_vp.transparent_bg = false
+	_compass_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_compass_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_world.add_child(_compass_vp)
+
+	var root := Control.new()
+	root.size = Vector2(1024, 1024)
+	root.theme = I18n.get_theme()
+	_compass_vp.add_child(root)
+
+	var bg := ColorRect.new(); bg.size = Vector2(1024, 1024); bg.color = Color("#162035"); root.add_child(bg)
+
+	var rim_top := ColorRect.new(); rim_top.size = Vector2(1024, 10); rim_top.color = Color("#4a6494"); root.add_child(rim_top)
+	var rim_bot := ColorRect.new(); rim_bot.position = Vector2(0, 1014); rim_bot.size = Vector2(1024, 10); rim_bot.color = Color("#243352"); root.add_child(rim_bot)
+	var rim_lft := ColorRect.new(); rim_lft.size = Vector2(10, 1024); rim_lft.color = Color("#38e8ff", 0.55); root.add_child(rim_lft)
+	var rim_rgt := ColorRect.new(); rim_rgt.position = Vector2(1014, 0); rim_rgt.size = Vector2(10, 1024); rim_rgt.color = Color("#ffb84d", 0.55); root.add_child(rim_rgt)
+
+	var t_bot := ColorRect.new(); t_bot.position = Vector2(192, 824); t_bot.size = Vector2(640, 164); t_bot.color = Color("#0e1526"); root.add_child(t_bot)
+	var t_top := ColorRect.new(); t_top.position = Vector2(192, 36); t_top.size = Vector2(640, 164); t_top.color = Color("#0e1526"); root.add_child(t_top)
+	var t_lft := ColorRect.new(); t_lft.position = Vector2(36, 192); t_lft.size = Vector2(164, 640); t_lft.color = Color("#0e1526"); root.add_child(t_lft)
+	var t_rgt := ColorRect.new(); t_rgt.position = Vector2(824, 192); t_rgt.size = Vector2(164, 640); t_rgt.color = Color("#0e1526"); root.add_child(t_rgt)
+
+	var bar_cfgs := [
+		Rect2(212, 808, 600, 14),
+		Rect2(808, 212, 14, 600),
+		Rect2(212, 200, 600, 14),
+		Rect2(200, 212, 14, 600),
+	]
+	_compass_active_bars.clear()
+	for s in range(4):
+		var br := ColorRect.new()
+		br.position = bar_cfgs[s].position
+		br.size = bar_cfgs[s].size
+		br.color = NeonStyle.NEON_AMBER
+		br.visible = false
+		root.add_child(br)
+		_compass_active_bars.append(br)
+
+	var inner_border := ColorRect.new(); inner_border.position = Vector2(216, 216); inner_border.size = Vector2(592, 592); inner_border.color = Color("#3e5986"); root.add_child(inner_border)
+	var inner_fill := ColorRect.new(); inner_fill.position = Vector2(228, 228); inner_fill.size = Vector2(568, 568); inner_fill.color = Color("#0a1020"); root.add_child(inner_fill)
+
+	# 120px crisp amber Round Headline (exact 10x of Ark Pixel 12px!)
+	_compass_round_lbl = Label.new()
+	_compass_round_lbl.position = Vector2(236, 344)
+	_compass_round_lbl.size = Vector2(552, 140)
+	_compass_round_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_compass_round_lbl.add_theme_font_size_override("font_size", 120)
+	_compass_round_lbl.add_theme_color_override("font_color", NeonStyle.NEON_AMBER)
+	_compass_round_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_compass_round_lbl.add_theme_constant_override("shadow_offset_x", 5)
+	_compass_round_lbl.add_theme_constant_override("shadow_offset_y", 5)
+	root.add_child(_compass_round_lbl)
+
+	# 96px crisp cyan Remaining Wall Count (exact 8x of Ark Pixel 12px!)
+	_compass_rem_lbl = Label.new()
+	_compass_rem_lbl.position = Vector2(236, 504)
+	_compass_rem_lbl.size = Vector2(552, 108)
+	_compass_rem_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_compass_rem_lbl.add_theme_font_size_override("font_size", 96)
+	_compass_rem_lbl.add_theme_color_override("font_color", NeonStyle.NEON_CYAN)
+	_compass_rem_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+	_compass_rem_lbl.add_theme_constant_override("shadow_offset_x", 4)
+	_compass_rem_lbl.add_theme_constant_override("shadow_offset_y", 4)
+	root.add_child(_compass_rem_lbl)
+
+	_compass_honba_lbl = Label.new()
+	_compass_honba_lbl.position = Vector2(236, 624)
+	_compass_honba_lbl.size = Vector2(552, 60)
+	_compass_honba_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_compass_honba_lbl.add_theme_font_size_override("font_size", 48)
+	_compass_honba_lbl.add_theme_color_override("font_color", Color("#c0d2ea"))
+	root.add_child(_compass_honba_lbl)
+
+	# 96px crisp Score Readouts (exact 8x of Ark Pixel 12px!) along the 4 edges!
+	var score_cfgs := [
+		{"pos": Vector2(192, 848), "sz": Vector2(640, 116), "rot": 0.0},
+		{"pos": Vector2(584, 454), "sz": Vector2(640, 116), "rot": -90.0},
+		{"pos": Vector2(192, 60), "sz": Vector2(640, 116), "rot": 0.0},
+		{"pos": Vector2(-200, 454), "sz": Vector2(640, 116), "rot": 90.0},
+	]
+	_compass_score_lbls.clear()
+	for s in range(4):
+		var sc: Dictionary = score_cfgs[s]
+		var lbl := Label.new()
+		lbl.position = sc["pos"]
+		lbl.size = sc["sz"]
+		lbl.pivot_offset = sc["sz"] * 0.5
+		lbl.rotation_degrees = sc["rot"]
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 96)
+		lbl.add_theme_color_override("font_color", Color("#f6f9ff"))
+		lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.90))
+		lbl.add_theme_constant_override("shadow_offset_x", 4)
+		lbl.add_theme_constant_override("shadow_offset_y", 4)
+		root.add_child(lbl)
+		_compass_score_lbls.append(lbl)
+
+	var arrow_cfgs := [
+		{"pos": Vector2(452, 688), "txt": "▼"},
+		{"pos": Vector2(692, 452), "txt": "▶"},
+		{"pos": Vector2(452, 240), "txt": "▲"},
+		{"pos": Vector2(240, 452), "txt": "◀"},
+	]
+	_compass_arrows.clear()
+	for s in range(4):
+		var ac: Dictionary = arrow_cfgs[s]
+		var al := Label.new()
+		al.text = ac["txt"]
+		al.position = ac["pos"]
+		al.size = Vector2(120, 104)
+		al.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		al.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		al.add_theme_font_size_override("font_size", 72)
+		al.add_theme_color_override("font_color", NeonStyle.NEON_AMBER)
+		al.visible = false
+		root.add_child(al)
+		_compass_arrows.append(al)
+
+	var plinth := BoxMesh.new(); plinth.size = Vector3(2.74, 0.09, 2.74)
+	var plinth_mat := StandardMaterial3D.new(); plinth_mat.albedo_color = Color("#182238"); plinth_mat.roughness = 0.48
+	var plinth_mi := MeshInstance3D.new(); plinth_mi.mesh = plinth; plinth_mi.material_override = plinth_mat
+	plinth_mi.position = Vector3(0.0, 0.02, 0.0)
+	_world.add_child(plinth_mi)
+
+	var quad := QuadMesh.new(); quad.size = Vector2(2.64, 2.64)
+	var qmat := StandardMaterial3D.new()
+	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qmat.albedo_texture = _compass_vp.get_texture()
+	qmat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var qmi := MeshInstance3D.new(); qmi.mesh = quad; qmi.material_override = qmat
+	qmi.position = Vector3(0.0, 0.070, 0.0)
+	qmi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	_world.add_child(qmi)
+
+	var stick_mesh := BoxMesh.new(); stick_mesh.size = Vector3(1.18, 0.065, 0.14)
+	var stick_mat := StandardMaterial3D.new(); stick_mat.albedo_color = Color("#f5f0e2"); stick_mat.roughness = 0.34
+	var dot_mesh := BoxMesh.new(); dot_mesh.size = Vector3(0.14, 0.075, 0.09)
+	var dot_mat := StandardMaterial3D.new(); dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dot_mat.albedo_color = Color("#e82c3c")
+
+	var stick_cfgs := [
+		{"pos": Vector3(0.0, 0.08, 1.46), "rot_y": 0.0},
+		{"pos": Vector3(1.46, 0.08, 0.0), "rot_y": 90.0},
+		{"pos": Vector3(0.0, 0.08, -1.46), "rot_y": 0.0},
+		{"pos": Vector3(-1.46, 0.08, 0.0), "rot_y": 90.0},
+	]
+	_compass_riichi_sticks.clear()
+	for s in range(4):
+		var sc: Dictionary = stick_cfgs[s]
+		var smi := MeshInstance3D.new(); smi.mesh = stick_mesh; smi.material_override = stick_mat
+		smi.position = sc["pos"]; smi.rotation_degrees = Vector3(0.0, sc["rot_y"], 0.0); smi.visible = false
+		var dmi := MeshInstance3D.new(); dmi.mesh = dot_mesh; dmi.material_override = dot_mat
+		smi.add_child(dmi)
+		_world.add_child(smi)
+		_compass_riichi_sticks.append(smi)
+
+func _build_tile_block_mesh(w: float, h: float, d: float) -> ArrayMesh:
+	var hw := w * 0.5
+	var hh := h * 0.5
+	var hd := d * 0.5
+	var split_y := -hh + h * 0.36
+
+	var mesh := ArrayMesh.new()
+
+	var st0 := SurfaceTool.new()
+	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st0.set_normal(Vector3.UP)
+	st0.set_uv(Vector2(0, 0)); st0.add_vertex(Vector3(-hw, hh, -hd))
+	st0.set_uv(Vector2(1, 0)); st0.add_vertex(Vector3(hw, hh, -hd))
+	st0.set_uv(Vector2(1, 1)); st0.add_vertex(Vector3(hw, hh, hd))
+	st0.set_uv(Vector2(0, 0)); st0.add_vertex(Vector3(-hw, hh, -hd))
+	st0.set_uv(Vector2(1, 1)); st0.add_vertex(Vector3(hw, hh, hd))
+	st0.set_uv(Vector2(0, 1)); st0.add_vertex(Vector3(-hw, hh, hd))
+	st0.commit(mesh)
+
+	var st1 := SurfaceTool.new()
+	st1.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_uv_quad(st1, Vector3(-hw, hh, hd), Vector3(hw, hh, hd), Vector3(hw, split_y, hd), Vector3(-hw, split_y, hd), Vector3(0, 0, 1))
+	_add_uv_quad(st1, Vector3(hw, hh, -hd), Vector3(-hw, hh, -hd), Vector3(-hw, split_y, -hd), Vector3(hw, split_y, -hd), Vector3(0, 0, -1))
+	_add_uv_quad(st1, Vector3(hw, hh, hd), Vector3(hw, hh, -hd), Vector3(hw, split_y, -hd), Vector3(hw, split_y, hd), Vector3(1, 0, 0))
+	_add_uv_quad(st1, Vector3(-hw, hh, -hd), Vector3(-hw, hh, hd), Vector3(-hw, split_y, hd), Vector3(-hw, split_y, -hd), Vector3(-1, 0, 0))
+	st1.commit(mesh)
+
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_uv_quad(st2, Vector3(-hw, split_y, hd), Vector3(hw, split_y, hd), Vector3(hw, -hh, hd), Vector3(-hw, -hh, hd), Vector3(0, 0, 1))
+	_add_uv_quad(st2, Vector3(hw, split_y, -hd), Vector3(-hw, split_y, -hd), Vector3(-hw, -hh, -hd), Vector3(hw, -hh, -hd), Vector3(0, 0, -1))
+	_add_uv_quad(st2, Vector3(hw, split_y, hd), Vector3(hw, split_y, -hd), Vector3(hw, -hh, -hd), Vector3(hw, -hh, hd), Vector3(1, 0, 0))
+	_add_uv_quad(st2, Vector3(-hw, split_y, -hd), Vector3(-hw, split_y, hd), Vector3(-hw, -hh, hd), Vector3(-hw, -hh, -hd), Vector3(-1, 0, 0))
+	st2.commit(mesh)
+
+	var st3 := SurfaceTool.new()
+	st3.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st3.set_normal(Vector3.DOWN)
+	st3.set_uv(Vector2(0, 0)); st3.add_vertex(Vector3(-hw, -hh, hd))
+	st3.set_uv(Vector2(1, 0)); st3.add_vertex(Vector3(hw, -hh, hd))
+	st3.set_uv(Vector2(1, 1)); st3.add_vertex(Vector3(hw, -hh, -hd))
+	st3.set_uv(Vector2(0, 0)); st3.add_vertex(Vector3(-hw, -hh, hd))
+	st3.set_uv(Vector2(1, 1)); st3.add_vertex(Vector3(hw, -hh, -hd))
+	st3.set_uv(Vector2(0, 1)); st3.add_vertex(Vector3(-hw, -hh, -hd))
+	st3.commit(mesh)
+
+	return mesh
+
+func _build_highlight_collar_mesh(ow: float, od: float, rim: float) -> ArrayMesh:
+	var hw := ow * 0.5
+	var hd := od * 0.5
+	var iw := hw - rim
+	var id := hd - rim
+	var mesh := ArrayMesh.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_uv_quad(st, Vector3(-hw, 0, -hd), Vector3(hw, 0, -hd), Vector3(hw, 0, -id), Vector3(-hw, 0, -id), Vector3.UP)
+	_add_uv_quad(st, Vector3(-hw, 0, id), Vector3(hw, 0, id), Vector3(hw, 0, hd), Vector3(-hw, 0, hd), Vector3.UP)
+	_add_uv_quad(st, Vector3(-hw, 0, -id), Vector3(-iw, 0, -id), Vector3(-iw, 0, id), Vector3(-hw, 0, id), Vector3.UP)
+	_add_uv_quad(st, Vector3(iw, 0, -id), Vector3(hw, 0, -id), Vector3(hw, 0, id), Vector3(iw, 0, id), Vector3.UP)
+	st.commit(mesh)
+	return mesh
+
+func _add_uv_quad(st: SurfaceTool, v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3, n: Vector3) -> void:
+	st.set_normal(n)
+	st.set_uv(Vector2(0, 0)); st.add_vertex(v0)
+	st.set_uv(Vector2(1, 0)); st.add_vertex(v1)
+	st.set_uv(Vector2(1, 1)); st.add_vertex(v2)
+	st.set_uv(Vector2(0, 0)); st.add_vertex(v0)
+	st.set_uv(Vector2(1, 1)); st.add_vertex(v2)
+	st.set_uv(Vector2(0, 1)); st.add_vertex(v3)
+
+func _spawn_tile_3d(
+	parent: Node3D,
+	code: String,
+	pos: Vector3,
+	rot_deg: Vector3,
+	is_last: bool = false,
+	add_shadow: bool = true,
+	scale_vec: Vector3 = Vector3.ONE
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _tile_mesh
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.scale = scale_vec
+	if code == "back":
+		mi.set_surface_override_material(0, _mat_ivory)
+	else:
+		mi.set_surface_override_material(0, _get_face_mat(code, is_last))
+	mi.set_surface_override_material(1, _mat_ivory)
+	mi.set_surface_override_material(2, _mat_jade_side)
+	mi.set_surface_override_material(3, _mat_jade_back)
+	parent.add_child(mi)
+
+	if add_shadow:
+		var sq := QuadMesh.new()
+		sq.size = Vector2(TILE_W * scale_vec.x * 1.12, TILE_D * scale_vec.z * 1.10)
+		var smi := MeshInstance3D.new()
+		smi.mesh = sq
+		smi.material_override = _mat_shadow
+		smi.position = Vector3(pos.x + 0.035, 0.008, pos.z + 0.045)
+		smi.rotation_degrees = Vector3(-90.0, rot_deg.y, 0.0)
+		parent.add_child(smi)
+	return mi
+
+func sync_from_state(state: Dictionary) -> void:
+	if _compass_vp == null:
+		return
+
+	var pcount: int = int(state.get("player_count", 4))
+	var aka: bool = bool(state.get("aka_dora_enabled", true))
+
+	if _compass_vp.get_child_count() > 0:
+		(_compass_vp.get_child(0) as Control).theme = I18n.get_theme()
+	_compass_round_lbl.text = str(state.get("round_title", ""))
+	var wall_rem: int = int(state.get("wall_remaining", 70))
+	_compass_rem_lbl.text = str(wall_rem)
+	var honba: int = int(state.get("honba", 0))
+	var rpool: int = int(state.get("riichi_sticks", 0))
+	if honba > 0 or rpool > 0:
+		_compass_honba_lbl.text = "●%d  |%d" % [honba, rpool]
+	else:
+		_compass_honba_lbl.text = ""
+
+	var scores: Array = state.get("scores", [25000, 25000, 25000, 25000])
+	var is_riichi: Array = state.get("is_riichi", [false, false, false, false])
+	var turn_vs: int = int(state.get("turn_visual_seat", 0))
+	var any_r := false
+
+	for vs in range(4):
+		var active_slot := (vs != 2) or (pcount == 4)
+		_compass_score_lbls[vs].visible = active_slot
+		if active_slot:
+			_compass_score_lbls[vs].text = str(int(scores[vs]))
+			_compass_score_lbls[vs].add_theme_color_override("font_color", NeonStyle.NEON_AMBER if vs == turn_vs else Color("#f6f9ff"))
+		var is_turn := active_slot and (vs == turn_vs)
+		_compass_arrows[vs].visible = is_turn
+		_compass_active_bars[vs].visible = is_turn
+		var r_on := active_slot and bool(is_riichi[vs])
+		_compass_riichi_sticks[vs].visible = r_on
+		if r_on:
+			any_r = true
+	_riichi_pulse = any_r
+
+	_highlightable_tiles.clear()
+	_rebuild_walls(wall_rem, pcount)
+	_rebuild_opponent_hands(state.get("opp_hand_counts", [13, 13, 13, 13]), pcount)
+	_rebuild_rivers(
+		state.get("discards", [[], [], [], []]),
+		int(state.get("last_discard_visual_seat", -1)),
+		int(state.get("last_discard_tile_id", -1)),
+		aka,
+		pcount
+	)
+	_rebuild_melds(state.get("melds", [[], [], [], []]), aka, pcount)
+
+	if _current_hl_type >= 0:
+		highlight_tile_type(_current_hl_type)
+	else:
+		_clear_node3d(_hl_collar_root)
+
+func _clear_node3d(n: Node3D) -> void:
+	for c in n.get_children():
+		c.queue_free()
+
+func _rebuild_walls(wall_rem: int, pcount: int) -> void:
+	_clear_node3d(_wall_root)
+	var max_wall := 55 if pcount == 3 else 70
+	var ratio := clampf(float(wall_rem) / float(max_wall), 0.0, 1.0)
+	var wscale := Vector3(0.84, 0.72, 0.84)
+	var yh1 := TILE_H * 0.72 * 0.5
+	var yh2 := TILE_H * 0.72 * 1.48
+
+	var right_stacks := int(roundf(8.0 * ratio))
+	for i in range(right_stacks):
+		var z := -0.40 + float(i) * 0.375
+		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh1, z), Vector3(0.0, 90.0, 180.0), false, true, wscale)
+		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh2, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
+
+	var bot_stacks := int(roundf(5.0 * ratio))
+	for i in range(bot_stacks):
+		var x := 3.56 - float(i) * 0.375
+		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh1, 2.72), Vector3(0.0, 0.0, 180.0), false, true, wscale)
+		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh2, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
+
+func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
+	_clear_node3d(_opp_hand_root)
+	var step := TILE_W + 0.032
+	var stand_y := TILE_D * 0.48
+	var svec := Vector3(0.96, 0.96, 0.96)
+
+	if pcount == 4:
+		var cnt2: int = int(counts[2])
+		var start_x := -(float(cnt2 - 1) * step) * 0.5
+		for i in range(cnt2):
+			var pos := Vector3(start_x + float(i) * step, stand_y, -4.55)
+			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 0.0, 0.0), false, true, svec)
+
+	var cnt3: int = int(counts[3])
+	var start_z3 := -(float(cnt3 - 1) * step) * 0.5
+	for i in range(cnt3):
+		var pos := Vector3(-4.58, stand_y, start_z3 + float(i) * step)
+		_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 90.0, 0.0), false, true, svec)
+
+	var cnt1: int = int(counts[1])
+	var start_z1 := -(float(cnt1 - 1) * step) * 0.5
+	for i in range(cnt1):
+		var pos := Vector3(4.58, stand_y, start_z1 + float(i) * step)
+		_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, -90.0, 0.0), false, true, svec)
+
+func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bool, pcount: int) -> void:
+	_clear_node3d(_river_root)
+	var base_y := TILE_H * 0.5 + 0.005
+	var col_step := TILE_W + 0.028
+	var row_step := TILE_D + 0.034
+	var riichi_extra := (TILE_D - TILE_W) * 0.5
+
+	for vs in range(4):
+		if vs == 2 and pcount == 3:
+			continue
+		var riv: Array = discards_by_vs[vs]
+		var visual_idx := 0
+		var row_offsets: Dictionary = {}
+
+		for d in riv:
+			if bool(d.get("called", false)):
+				continue
+			var row := visual_idx / 6
+			var col := visual_idx % 6
+			visual_idx += 1
+
+			var tid: int = int(d["tile_id"])
+			var is_r: bool = bool(d.get("is_riichi_tile", false))
+			var code := MahjongTile.code_of(tid, aka)
+			var is_last := (vs == last_vs and tid == last_tid)
+
+			var extra_before: float = float(row_offsets.get(row, 0.0))
+			var along: float = float(col) * col_step + extra_before + (riichi_extra if is_r else 0.0)
+			var out_dist: float = 1.74 + float(row) * row_step
+			if is_r:
+				row_offsets[row] = extra_before + (TILE_D - TILE_W)
+
+			var pos := Vector3.ZERO
+			var rot_y := 0.0
+			match vs:
+				0:
+					pos = Vector3(-1.12 + along, base_y, out_dist)
+					rot_y = -90.0 if is_r else 0.0
+				1:
+					pos = Vector3(out_dist, base_y, 1.12 - along)
+					rot_y = 0.0 if is_r else 90.0
+				2:
+					pos = Vector3(1.12 - along, base_y, -out_dist)
+					rot_y = 90.0 if is_r else 180.0
+				3:
+					pos = Vector3(-out_dist, base_y, -1.12 + along)
+					rot_y = 180.0 if is_r else -90.0
+
+			var mi := _spawn_tile_3d(_river_root, code, pos, Vector3(0.0, rot_y, 0.0), is_last, true)
+			_highlightable_tiles.append({
+				"mesh": mi,
+				"tile_type": tid >> 2,
+				"code": code,
+				"base_y": base_y,
+				"rot_y": rot_y,
+				"scale": Vector3.ONE,
+				"is_last": is_last,
+			})
+
+func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
+	_clear_node3d(_meld_root)
+	var base_y := TILE_H * 0.5 + 0.005
+	var mscale := Vector3(0.90, 0.90, 0.90)
+	var tw := TILE_W * 0.90
+	var td := TILE_D * 0.90
+
+	for vs in range(4):
+		if vs == 2 and pcount == 3:
+			continue
+		var mlist: Array = melds_by_vs[vs]
+		if mlist.is_empty():
+			continue
+
+		var cursor := 0.0
+		for m in mlist:
+			var mtype: String = str(m.get("type", "pon"))
+			var tiles: Array = m.get("tiles", [])
+			var from_rel: int = int(m.get("from_rel", 0))
+			var sideways_idx := -1
+			if mtype != "ankan" and mtype != "kita" and tiles.size() >= 3:
+				if pcount == 3:
+					sideways_idx = (tiles.size() - 1) if from_rel == 1 else 0
+				else:
+					if from_rel == 3:
+						sideways_idx = 0
+					elif from_rel == 2:
+						sideways_idx = 1
+					elif from_rel == 1:
+						sideways_idx = tiles.size() - 1
+					else:
+						sideways_idx = 0
+
+			for i in range(tiles.size()):
+				var tid := int(tiles[i])
+				var is_ankan_back := (mtype == "ankan" and (i == 0 or i == 3))
+				var code := "back" if is_ankan_back else MahjongTile.code_of(tid, aka)
+				var is_side := (i == sideways_idx) and (mtype != "shouminkan" or i < 3)
+				var is_added_kan := (mtype == "shouminkan" and i == 3)
+
+				var step_len := td if is_side else tw
+				var center_offset := cursor + step_len * 0.5
+				if is_added_kan:
+					center_offset = cursor - td * 0.5
+				else:
+					cursor += step_len + 0.025
+
+				var pos := Vector3.ZERO
+				var rot := Vector3.ZERO
+				match vs:
+					0:
+						var x := 4.45 - center_offset
+						var z := 4.28 - (tw * 0.95 if is_added_kan else 0.0)
+						pos = Vector3(x, base_y, z)
+						rot = Vector3(0.0, -90.0 if (is_side or is_added_kan) else 0.0, 180.0 if is_ankan_back else 0.0)
+					1:
+						var x := 4.02 - (tw * 0.95 if is_added_kan else 0.0)
+						var z := -4.15 + center_offset
+						pos = Vector3(x, base_y, z)
+						rot = Vector3(0.0, 0.0 if (is_side or is_added_kan) else 90.0, 180.0 if is_ankan_back else 0.0)
+					2:
+						var x := -4.45 + center_offset
+						var z := -3.95 + (tw * 0.95 if is_added_kan else 0.0)
+						pos = Vector3(x, base_y, z)
+						rot = Vector3(0.0, 90.0 if (is_side or is_added_kan) else 180.0, 180.0 if is_ankan_back else 0.0)
+					3:
+						var x := -4.02 + (tw * 0.95 if is_added_kan else 0.0)
+						var z := 4.15 - center_offset
+						pos = Vector3(x, base_y, z)
+						rot = Vector3(0.0, 180.0 if (is_side or is_added_kan) else -90.0, 180.0 if is_ankan_back else 0.0)
+
+				var mi := _spawn_tile_3d(_meld_root, code, pos, rot, false, true, mscale)
+				if not is_ankan_back:
+					_highlightable_tiles.append({
+						"mesh": mi,
+						"tile_type": tid >> 2,
+						"code": code,
+						"base_y": base_y,
+						"rot_y": rot.y,
+						"scale": mscale,
+						"is_last": false,
+					})
+			cursor += 0.16
+
+func highlight_tile_type(tile_type: int) -> void:
+	_current_hl_type = tile_type
+	_clear_node3d(_hl_collar_root)
+	for entry in _highlightable_tiles:
+		var mi: MeshInstance3D = entry["mesh"]
+		if not is_instance_valid(mi):
+			continue
+		var matched: bool = (tile_type >= 0 and int(entry["tile_type"]) == tile_type)
+		mi.position.y = float(entry["base_y"]) + (0.045 if matched else 0.0)
+		if matched:
+			var collar := MeshInstance3D.new()
+			collar.mesh = _hl_collar_mesh
+			collar.material_override = _mat_hl_collar
+			var svec: Vector3 = entry["scale"]
+			collar.scale = svec
+			collar.position = Vector3(mi.position.x, mi.position.y + TILE_H * svec.y * 0.5 + 0.006, mi.position.z)
+			collar.rotation_degrees = Vector3(0.0, float(entry["rot_y"]), 0.0)
+			_hl_collar_root.add_child(collar)
