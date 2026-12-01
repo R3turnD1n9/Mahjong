@@ -33,8 +33,9 @@ var _hl_collar_mesh: ArrayMesh
 var _mat_ivory: StandardMaterial3D
 var _mat_jade_side: StandardMaterial3D
 var _mat_jade_back: StandardMaterial3D
-var _mat_shadow: StandardMaterial3D
+var _mat_shadow: ShaderMaterial
 var _mat_hl_collar: StandardMaterial3D
+var _shadow_unit_quad: QuadMesh
 var _face_mat_cache: Dictionary = {}       # code -> StandardMaterial3D (normal)
 var _face_last_mat_cache: Dictionary = {}  # code -> StandardMaterial3D (last discard)
 
@@ -144,10 +145,36 @@ func _init_shared_materials() -> void:
 	_mat_jade_back.roughness = 0.48
 	_mat_jade_back.metallic = 0.05
 
-	_mat_shadow = StandardMaterial3D.new()
-	_mat_shadow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat_shadow.albedo_color = Color(0.01, 0.03, 0.02, 0.46)
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, cull_disabled;
+uniform float blur_w = 0.055;
+uniform float corner_r = 0.025;
+uniform float max_alpha = 0.35;
+varying vec2 v_size;
+varying vec2 v_pos;
+void vertex() {
+	v_size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	v_pos = (UV - vec2(0.5)) * v_size;
+}
+void fragment() {
+	vec2 half_core = max(v_size * 0.5 - vec2(blur_w), vec2(0.01));
+	float r = min(corner_r, min(half_core.x, half_core.y));
+	vec2 q = abs(v_pos) - (half_core - vec2(r));
+	float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+	float t = clamp(sdf / max(blur_w, 0.001), 0.0, 1.0);
+	float falloff = 1.0 - smoothstep(0.0, 1.0, t);
+	ALBEDO = vec3(0.006, 0.024, 0.014);
+	ALPHA = falloff * falloff * max_alpha;
+}
+"""
+	_mat_shadow = ShaderMaterial.new()
+	_mat_shadow.shader = sh
+	_mat_shadow.render_priority = -1
+
+	_shadow_unit_quad = QuadMesh.new()
+	_shadow_unit_quad.size = Vector2(1.0, 1.0)
 
 	_mat_hl_collar = StandardMaterial3D.new()
 	_mat_hl_collar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -833,15 +860,31 @@ func _spawn_tile_3d(
 	parent.add_child(mi)
 
 	if add_shadow:
-		var sq := QuadMesh.new()
-		sq.size = Vector2(TILE_W * scale_vec.x * 1.12, TILE_D * scale_vec.z * 1.10)
-		var smi := MeshInstance3D.new()
-		smi.mesh = sq
-		smi.material_override = _mat_shadow
-		smi.position = Vector3(pos.x + 0.035, 0.008, pos.z + 0.045)
-		smi.rotation_degrees = Vector3(-90.0, rot_deg.y, 0.0)
-		parent.add_child(smi)
+		_spawn_soft_shadow_rect(
+			parent,
+			Vector2(pos.x, pos.z),
+			TILE_W * scale_vec.x * 1.04,
+			TILE_D * scale_vec.z * 1.04,
+			rot_deg.y
+		)
 	return mi
+
+func _spawn_soft_shadow_rect(
+	parent: Node3D,
+	center_xz: Vector2,
+	core_w: float,
+	core_d: float,
+	rot_y_deg: float,
+	offset_xz: Vector2 = Vector2(0.038, 0.046)
+) -> void:
+	const BLUR_W := 0.055
+	var smi := MeshInstance3D.new()
+	smi.mesh = _shadow_unit_quad
+	smi.material_override = _mat_shadow
+	smi.position = Vector3(center_xz.x + offset_xz.x, 0.006, center_xz.y + offset_xz.y)
+	smi.rotation_degrees = Vector3(-90.0, rot_y_deg, 0.0)
+	smi.scale = Vector3(core_w + BLUR_W * 2.0, core_d + BLUR_W * 2.0, 1.0)
+	parent.add_child(smi)
 
 func sync_from_state(state: Dictionary) -> void:
 	if _compass_vp == null:
@@ -918,15 +961,35 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 	var yh2 := TILE_H * 0.72 * 1.48
 
 	var right_stacks := int(roundf(8.0 * ratio))
+	if right_stacks > 0:
+		var z0 := -0.40
+		var z1 := -0.40 + float(right_stacks - 1) * 0.375
+		_spawn_soft_shadow_rect(
+			_wall_root,
+			Vector2(3.92, (z0 + z1) * 0.5),
+			(z1 - z0) + TILE_W * 0.84 * 1.04,
+			TILE_D * 0.84 * 1.04,
+			90.0
+		)
 	for i in range(right_stacks):
 		var z := -0.40 + float(i) * 0.375
-		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh1, z), Vector3(0.0, 90.0, 180.0), false, true, wscale)
+		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh1, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
 		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh2, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
 
 	var bot_stacks := int(roundf(5.0 * ratio))
+	if bot_stacks > 0:
+		var x0 := 3.56
+		var x1 := 3.56 - float(bot_stacks - 1) * 0.375
+		_spawn_soft_shadow_rect(
+			_wall_root,
+			Vector2((x0 + x1) * 0.5, 2.72),
+			absf(x0 - x1) + TILE_W * 0.84 * 1.04,
+			TILE_D * 0.84 * 1.04,
+			0.0
+		)
 	for i in range(bot_stacks):
 		var x := 3.56 - float(i) * 0.375
-		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh1, 2.72), Vector3(0.0, 0.0, 180.0), false, true, wscale)
+		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh1, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
 		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh2, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
 
 func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
@@ -934,25 +997,35 @@ func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
 	var step := TILE_W + 0.032
 	var stand_y := TILE_D * 0.48
 	var svec := Vector3(0.96, 0.96, 0.96)
+	var sh_depth := TILE_D * 0.96 * 1.04
 
 	if pcount == 4:
 		var cnt2: int = int(counts[2])
-		var start_x := -(float(cnt2 - 1) * step) * 0.5
-		for i in range(cnt2):
-			var pos := Vector3(start_x + float(i) * step, stand_y, -4.55)
-			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 0.0, 0.0), false, true, svec)
+		if cnt2 > 0:
+			var span2 := float(cnt2 - 1) * step + TILE_W * 0.96 * 1.04
+			_spawn_soft_shadow_rect(_opp_hand_root, Vector2(0.0, -4.55), span2, sh_depth, 0.0)
+			var start_x := -(float(cnt2 - 1) * step) * 0.5
+			for i in range(cnt2):
+				var pos := Vector3(start_x + float(i) * step, stand_y, -4.55)
+				_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 0.0, 0.0), false, false, svec)
 
 	var cnt3: int = int(counts[3])
-	var start_z3 := -(float(cnt3 - 1) * step) * 0.5
-	for i in range(cnt3):
-		var pos := Vector3(-4.58, stand_y, start_z3 + float(i) * step)
-		_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 90.0, 0.0), false, true, svec)
+	if cnt3 > 0:
+		var span3 := float(cnt3 - 1) * step + TILE_W * 0.96 * 1.04
+		_spawn_soft_shadow_rect(_opp_hand_root, Vector2(-4.58, 0.0), span3, sh_depth, 90.0)
+		var start_z3 := -(float(cnt3 - 1) * step) * 0.5
+		for i in range(cnt3):
+			var pos := Vector3(-4.58, stand_y, start_z3 + float(i) * step)
+			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 90.0, 0.0), false, false, svec)
 
 	var cnt1: int = int(counts[1])
-	var start_z1 := -(float(cnt1 - 1) * step) * 0.5
-	for i in range(cnt1):
-		var pos := Vector3(4.58, stand_y, start_z1 + float(i) * step)
-		_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, -90.0, 0.0), false, true, svec)
+	if cnt1 > 0:
+		var span1 := float(cnt1 - 1) * step + TILE_W * 0.96 * 1.04
+		_spawn_soft_shadow_rect(_opp_hand_root, Vector2(4.58, 0.0), span1, sh_depth, -90.0)
+		var start_z1 := -(float(cnt1 - 1) * step) * 0.5
+		for i in range(cnt1):
+			var pos := Vector3(4.58, stand_y, start_z1 + float(i) * step)
+			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, -90.0, 0.0), false, false, svec)
 
 func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bool, pcount: int) -> void:
 	_clear_node3d(_river_root)
@@ -971,6 +1044,8 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 		var riv: Array = discards_by_vs[vs]
 		var visual_idx := 0
 		var row_offsets: Dictionary = {}
+		# Group contiguous non-riichi tiles per row into seamless compact shadow strips (zero overlap blotches!)
+		var row_runs: Dictionary = {} # row -> Array[Array[Vector2]] of tile XZ centers
 
 		for d in riv:
 			if bool(d.get("called", false)):
@@ -1006,7 +1081,16 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 					pos = Vector3(-out_dist, base_y, -1.12 + along)
 					rot_y = 180.0 if is_r else -90.0
 
-			var mi := _spawn_tile_3d(_river_root, code, pos, Vector3(0.0, rot_y, 0.0), is_last, true)
+			var mi := _spawn_tile_3d(_river_root, code, pos, Vector3(0.0, rot_y, 0.0), is_last, is_r)
+			if not is_r:
+				if not row_runs.has(row):
+					row_runs[row] = [[]]
+				var runs_arr: Array = row_runs[row]
+				runs_arr[runs_arr.size() - 1].append(Vector2(pos.x, pos.z))
+			else:
+				if row_runs.has(row):
+					row_runs[row].append([])
+
 			if is_last and animate_new_discard:
 				mi.position.y = base_y + 0.22
 				var dtw := create_tween()
@@ -1020,6 +1104,17 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 				"scale": Vector3.ONE,
 				"is_last": is_last,
 			})
+
+		var strip_rot_y := 0.0 if (vs == 0 or vs == 2) else 90.0
+		for row_key in row_runs.keys():
+			for run in row_runs[row_key]:
+				if run.is_empty():
+					continue
+				var p_first: Vector2 = run[0]
+				var p_last: Vector2 = run[run.size() - 1]
+				var mid := (p_first + p_last) * 0.5
+				var span := p_first.distance_to(p_last) + TILE_W * 1.04
+				_spawn_soft_shadow_rect(_river_root, mid, span, TILE_D * 1.04, strip_rot_y)
 
 func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 	_clear_node3d(_meld_root)

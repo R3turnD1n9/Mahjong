@@ -41,13 +41,57 @@ def save_png(path: Path, rgba: np.ndarray) -> None:
     path.write_bytes(png)
 
 
-def crop_half_to_avatar(half_path: Path, avatar_path: Path) -> None:
-    subprocess.run([
-        "magick", str(half_path),
-        "-crop", "118x118+15+4", "+repage",
-        "-filter", "Box", "-resize", "64x64!",
-        str(avatar_path),
-    ], check=True)
+def _box_resample_weights(src_n: int, dst_n: int) -> np.ndarray:
+    """Exact continuous box-filter weight matrix (dst_n x src_n), each row sums to 1.0."""
+    W = np.zeros((dst_n, src_n), dtype=np.float32)
+    scale = src_n / float(dst_n)
+    for o in range(dst_n):
+        s0 = o * scale
+        s1 = (o + 1) * scale
+        i0 = int(np.floor(s0))
+        i1 = min(src_n - 1, int(np.floor(s1 - 1e-6)))
+        for i in range(i0, i1 + 1):
+            overlap = min(s1, float(i + 1)) - max(s0, float(i))
+            if overlap > 0.0:
+                W[o, i] = overlap / scale
+    return W
+
+
+_BOX_W_118_TO_64 = _box_resample_weights(118, 64)
+
+
+def crop_half_to_avatar(cdir: Path, half_base: np.ndarray, half_frame: np.ndarray, avatar_path: Path) -> None:
+    """
+    Pixel-locked premultiplied delta compositor:
+      - Computes the exact changed-pixel mask in 148x256 space (118x118+15+4 matches avatar_neutral.png 1:1)
+      - Downsamples changed pixels and coverage via exact area-box filtering onto canonical avatar_neutral.png
+      - Guarantees 100.00% bit-for-bit identical hair outline, silhouette, and rim lighting across all frames!
+    """
+    neutral = load_png(cdir / "avatar_neutral.png")
+    base_crop = half_base[4:122, 15:133, :3].astype(np.float32)
+    frm_crop = half_frame[4:122, 15:133, :3].astype(np.float32)
+
+    diff = np.abs(frm_crop - base_crop).max(axis=2)
+    mask_118 = np.clip((diff - 3.0) / 10.0, 0.0, 1.0).astype(np.float32)
+
+    W = _BOX_W_118_TO_64
+    w_64 = np.clip(W @ mask_118 @ W.T, 0.0, 1.0)
+    fg_64 = np.zeros((64, 64, 3), dtype=np.float32)
+    for ch in range(3):
+        fg_64[:, :, ch] = W @ (frm_crop[:, :, ch] * mask_118) @ W.T
+
+    neu_rgb = neutral[:, :, :3].astype(np.float32)
+    out_rgb = neu_rgb.copy()
+    nz = w_64 > 1e-4
+    for ch in range(3):
+        fg_c = np.zeros((64, 64), dtype=np.float32)
+        fg_c[nz] = fg_64[:, :, ch][nz] / w_64[nz]
+        out_rgb[:, :, ch] = neu_rgb[:, :, ch] * (1.0 - w_64) + fg_c * w_64
+
+    out = neutral.copy()
+    out[:, :, :3] = np.clip(np.round(out_rgb), 0, 255).astype(np.uint8)
+    out[:, :, 3] = 255
+    save_png(avatar_path, out)
 
 
 def blend_px(img: np.ndarray, x: int, y: int, col: tuple, alpha: float = 1.0) -> None:
@@ -283,10 +327,13 @@ def build_tsumugi():
     save_png(cdir / "half_act_3.png", a3)
     save_png(cdir / "half_act_4.png", base.copy())
 
-    crop_half_to_avatar(cdir / "half_blink_2.png", cdir / "avatar_blink.png")
-    crop_half_to_avatar(cdir / "half_act_1.png", cdir / "avatar_act_1.png")
-    crop_half_to_avatar(cdir / "half_act_2.png", cdir / "avatar_act_2.png")
-    print("  [ANIM] Hand-crafted clean Tsumugi blink & action keyframes")
+    crop_half_to_avatar(cdir, base, b1, cdir / "avatar_blink_1.png")
+    crop_half_to_avatar(cdir, base, b2, cdir / "avatar_blink.png")
+    crop_half_to_avatar(cdir, base, a0, cdir / "avatar_act_0.png")
+    crop_half_to_avatar(cdir, base, a1, cdir / "avatar_act_1.png")
+    crop_half_to_avatar(cdir, base, a2, cdir / "avatar_act_2.png")
+    crop_half_to_avatar(cdir, base, a3, cdir / "avatar_act_3.png")
+    print("  [ANIM] Hand-crafted clean Tsumugi blink & action keyframes (pixel-locked)")
 
 
 def build_rin():
@@ -342,10 +389,13 @@ def build_rin():
     shift_patch(base, a4, hand_box, 0, -1, bg_sample=(135, 65))
     save_png(cdir / "half_act_4.png", a4)
 
-    crop_half_to_avatar(cdir / "half_blink_2.png", cdir / "avatar_blink.png")
-    crop_half_to_avatar(cdir / "half_act_2.png", cdir / "avatar_act_1.png")
-    crop_half_to_avatar(cdir / "half_act_3.png", cdir / "avatar_act_2.png")
-    print("  [ANIM] Hand-crafted clean Rin blink & glasses-push keyframes")
+    crop_half_to_avatar(cdir, base, b1, cdir / "avatar_blink_1.png")
+    crop_half_to_avatar(cdir, base, b2, cdir / "avatar_blink.png")
+    crop_half_to_avatar(cdir, base, a1, cdir / "avatar_act_0.png")
+    crop_half_to_avatar(cdir, base, a2, cdir / "avatar_act_1.png")
+    crop_half_to_avatar(cdir, base, a3, cdir / "avatar_act_2.png")
+    crop_half_to_avatar(cdir, base, a4, cdir / "avatar_act_3.png")
+    print("  [ANIM] Hand-crafted clean Rin blink & glasses-push keyframes (pixel-locked)")
 
 
 def build_momo():
@@ -393,10 +443,13 @@ def build_momo():
     save_png(cdir / "half_act_3.png", a3)
     save_png(cdir / "half_act_4.png", base.copy())
 
-    crop_half_to_avatar(cdir / "half_blink_2.png", cdir / "avatar_blink.png")
-    crop_half_to_avatar(cdir / "half_act_1.png", cdir / "avatar_act_1.png")
-    crop_half_to_avatar(cdir / "half_act_2.png", cdir / "avatar_act_2.png")
-    print("  [ANIM] Hand-crafted clean Momo blink & double-wink keyframes")
+    crop_half_to_avatar(cdir, base, b1, cdir / "avatar_blink_1.png")
+    crop_half_to_avatar(cdir, base, b2, cdir / "avatar_blink.png")
+    crop_half_to_avatar(cdir, base, a0, cdir / "avatar_act_0.png")
+    crop_half_to_avatar(cdir, base, a1, cdir / "avatar_act_1.png")
+    crop_half_to_avatar(cdir, base, a2, cdir / "avatar_act_2.png")
+    crop_half_to_avatar(cdir, base, a3, cdir / "avatar_act_3.png")
+    print("  [ANIM] Hand-crafted clean Momo blink & double-wink keyframes (pixel-locked)")
 
 
 def build_yoi():
@@ -418,41 +471,65 @@ def build_yoi():
     paint_handcrafted_eyelid(b2, 93.0, 68.0, 9.4, 5.0, pure_skin, lash_d, lash_s, "closed", wing_dir=1, y_min_clamp=63, y_max_clamp=72)
     save_png(cdir / "half_blink_2.png", b2)
 
-    stick_hand = (70, 96, 126, 166)
+    # Signature Action: Sultry half-lidded gaze + glossy crimson-gold sheen sweeping along her red stick & folding fan
+    # (Never shift chin/neck pixels at x<95, y<125 -> zero chin twitch!)
+    stick_box = (96, 94, 125, 136)
     fan_box = (4, 226, 48, 252)
 
+    def add_red_stick_gleam(img: np.ndarray, sweep_pos: float, width: float, intensity: float) -> None:
+        x0, y0, x1, y1 = stick_box
+        bw = max(1.0, float(x1 - x0))
+        bh = max(1.0, float(y1 - y0))
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                p = img[y, x, :3]
+                # Restrict gleam strictly to the crimson lacquer stick pixels
+                if not (int(p[0]) > 105 and int(p[0]) > int(p[1]) + 42 and int(p[0]) > int(p[2]) + 35):
+                    continue
+                nx = (x - x0) / bw
+                ny = (y - y0) / bh
+                diag = nx * 0.65 + (1.0 - ny) * 0.85
+                dist = abs(diag - sweep_pos)
+                if dist <= width * 0.45:
+                    blend_px(img, x, y, (255, 244, 200), intensity)
+                elif dist <= width:
+                    blend_px(img, x, y, (255, 122, 136), intensity * 0.58)
+
     a0 = base.copy()
-    shift_patch(base, a0, stick_hand, 0, -2)
+    add_red_stick_gleam(a0, 0.35, 0.35, 0.72)
     add_diagonal_gleam(a0, fan_box, 0.35, 0.30, (255, 210, 140), (255, 65, 105), 0.65, dark_only=True)
     save_png(cdir / "half_act_0.png", a0)
 
     a1 = base.copy()
-    shift_patch(base, a1, stick_hand, -1, -3)
     paint_handcrafted_eyelid(a1, 59.0, 68.0, 9.0, 4.2, pure_skin, lash_d, lash_s, "half", wing_dir=-1, y_min_clamp=64, y_max_clamp=72)
     paint_handcrafted_eyelid(a1, 93.0, 68.0, 9.0, 4.2, pure_skin, lash_d, lash_s, "half", wing_dir=1, y_min_clamp=64, y_max_clamp=72)
+    add_red_stick_gleam(a1, 0.72, 0.42, 0.88)
     add_diagonal_gleam(a1, fan_box, 0.72, 0.38, (255, 235, 175), (255, 60, 100), 0.78, dark_only=True)
     draw_star(a1, 118, 102, 5, (255, 245, 210), (255, 60, 100))
     save_png(cdir / "half_act_1.png", a1)
 
     a2 = base.copy()
-    shift_patch(base, a2, stick_hand, -1, -3)
     paint_handcrafted_eyelid(a2, 59.0, 68.0, 9.0, 4.2, pure_skin, lash_d, lash_s, "half", wing_dir=-1, y_min_clamp=64, y_max_clamp=72)
     paint_handcrafted_eyelid(a2, 93.0, 68.0, 9.0, 4.2, pure_skin, lash_d, lash_s, "half", wing_dir=1, y_min_clamp=64, y_max_clamp=72)
+    add_red_stick_gleam(a2, 1.08, 0.38, 0.78)
     add_diagonal_gleam(a2, fan_box, 1.12, 0.34, (255, 225, 160), (210, 80, 255), 0.68, dark_only=True)
     draw_star(a2, 118, 102, 3, (255, 245, 210), (255, 60, 100))
     draw_star(a2, 30, 236, 4, (255, 235, 180), (255, 70, 110))
     save_png(cdir / "half_act_2.png", a2)
 
     a3 = base.copy()
-    shift_patch(base, a3, stick_hand, 0, -1)
+    add_red_stick_gleam(a3, 1.32, 0.30, 0.45)
     draw_star(a3, 30, 236, 2, (255, 235, 180), (255, 70, 110))
     save_png(cdir / "half_act_3.png", a3)
     save_png(cdir / "half_act_4.png", base.copy())
 
-    crop_half_to_avatar(cdir / "half_blink_2.png", cdir / "avatar_blink.png")
-    crop_half_to_avatar(cdir / "half_act_1.png", cdir / "avatar_act_1.png")
-    crop_half_to_avatar(cdir / "half_act_2.png", cdir / "avatar_act_2.png")
-    print("  [ANIM] Hand-crafted clean Yoi blink & fan-sheen keyframes")
+    crop_half_to_avatar(cdir, base, b1, cdir / "avatar_blink_1.png")
+    crop_half_to_avatar(cdir, base, b2, cdir / "avatar_blink.png")
+    crop_half_to_avatar(cdir, base, a0, cdir / "avatar_act_0.png")
+    crop_half_to_avatar(cdir, base, a1, cdir / "avatar_act_1.png")
+    crop_half_to_avatar(cdir, base, a2, cdir / "avatar_act_2.png")
+    crop_half_to_avatar(cdir, base, a3, cdir / "avatar_act_3.png")
+    print("  [ANIM] Hand-crafted clean Yoi blink & fan-sheen keyframes (pixel-locked)")
 
 
 def build_shared_expr_alts():
