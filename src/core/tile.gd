@@ -83,7 +83,10 @@ static func code_of(tile_id: int, aka_enabled: bool = true) -> String:
 			return "0s"
 	return type_code(type_of(tile_id))
 
-static func next_dora_type(indicator_type: int) -> int:
+static func next_dora_type(indicator_type: int, is_sanma: bool = false) -> int:
+	if is_sanma and indicator_type == 0:
+		# In 3-player Sanma (2m..8m removed), 1m wraps directly to 9m!
+		return 8
 	if indicator_type < 27:
 		var suit_base := (indicator_type / 9) * 9
 		return suit_base + ((indicator_type + 1) % 9)

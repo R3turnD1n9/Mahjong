@@ -42,6 +42,8 @@ var _highlightable_tiles: Array[Dictionary] = []
 var _current_hl_type: int = -1
 var _anim_time: float = 0.0
 var _riichi_pulse: bool = false
+var _prev_last_discard_key: String = ""
+var _prev_riichi: Array[bool] = [false, false, false, false]
 
 func _ready() -> void:
 	position = Vector2.ZERO
@@ -864,7 +866,6 @@ func sync_from_state(state: Dictionary) -> void:
 	var is_riichi: Array = state.get("is_riichi", [false, false, false, false])
 	var turn_vs: int = int(state.get("turn_visual_seat", 0))
 	var any_r := false
-
 	for vs in range(4):
 		var active_slot := (vs != 2) or (pcount == 4)
 		_compass_score_lbls[vs].visible = active_slot
@@ -875,7 +876,14 @@ func sync_from_state(state: Dictionary) -> void:
 		_compass_arrows[vs].visible = is_turn
 		_compass_active_bars[vs].visible = is_turn
 		var r_on := active_slot and bool(is_riichi[vs])
-		_compass_riichi_sticks[vs].visible = r_on
+		var r_stick := _compass_riichi_sticks[vs]
+		r_stick.visible = r_on
+		if r_on and not _prev_riichi[vs]:
+			var target_y := r_stick.position.y
+			r_stick.position.y = target_y + 0.18
+			var rtw := create_tween()
+			rtw.tween_property(r_stick, "position:y", target_y, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_prev_riichi[vs] = r_on
 		if r_on:
 			any_r = true
 	_riichi_pulse = any_r
@@ -953,6 +961,10 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 	var row_step := TILE_D + 0.034
 	var riichi_extra := (TILE_D - TILE_W) * 0.5
 
+	var cur_last_key := "%d:%d" % [last_vs, last_tid] if (last_vs >= 0 and last_tid >= 0) else ""
+	var animate_new_discard := (cur_last_key != "" and cur_last_key != _prev_last_discard_key)
+	_prev_last_discard_key = cur_last_key
+
 	for vs in range(4):
 		if vs == 2 and pcount == 3:
 			continue
@@ -995,6 +1007,10 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 					rot_y = 180.0 if is_r else -90.0
 
 			var mi := _spawn_tile_3d(_river_root, code, pos, Vector3(0.0, rot_y, 0.0), is_last, true)
+			if is_last and animate_new_discard:
+				mi.position.y = base_y + 0.22
+				var dtw := create_tween()
+				dtw.tween_property(mi, "position:y", base_y, 0.11).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			_highlightable_tiles.append({
 				"mesh": mi,
 				"tile_type": tid >> 2,
@@ -1038,6 +1054,7 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 					else:
 						sideways_idx = 0
 
+			var side_center_offset := 0.0
 			for i in range(tiles.size()):
 				var tid := int(tiles[i])
 				var is_ankan_back := (mtype == "ankan" and (i == 0 or i == 3))
@@ -1047,8 +1064,10 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 
 				var step_len := td if is_side else tw
 				var center_offset := cursor + step_len * 0.5
+				if is_side:
+					side_center_offset = center_offset
 				if is_added_kan:
-					center_offset = cursor - td * 0.5
+					center_offset = side_center_offset
 				else:
 					cursor += step_len + 0.025
 
@@ -1056,8 +1075,8 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 				var rot := Vector3.ZERO
 				match vs:
 					0:
-						var x := 4.45 - center_offset
-						var z := 4.28 - (tw * 0.95 if is_added_kan else 0.0)
+						var x := 4.18 - center_offset
+						var z := 4.24 - (tw * 0.95 if is_added_kan else 0.0)
 						pos = Vector3(x, base_y, z)
 						rot = Vector3(0.0, -90.0 if (is_side or is_added_kan) else 0.0, 180.0 if is_ankan_back else 0.0)
 					1:
@@ -1072,7 +1091,7 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 						rot = Vector3(0.0, 90.0 if (is_side or is_added_kan) else 180.0, 180.0 if is_ankan_back else 0.0)
 					3:
 						var x := -4.02 + (tw * 0.95 if is_added_kan else 0.0)
-						var z := 4.15 - center_offset
+						var z := 3.55 - center_offset
 						pos = Vector3(x, base_y, z)
 						rot = Vector3(0.0, 180.0 if (is_side or is_added_kan) else -90.0, 180.0 if is_ankan_back else 0.0)
 

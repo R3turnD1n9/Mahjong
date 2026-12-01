@@ -17,6 +17,7 @@ func _init() -> void:
 	_test_yaku_and_scoring()
 	_test_i18n_and_characters()
 	_test_full_ai_matches()
+	_test_sanma_rules_and_matches()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -214,3 +215,118 @@ func _test_full_ai_matches() -> void:
 
 		_assert_eq(engine.phase, MatchEngine.Phase.MATCH_OVER, "Tonpuu match (%s) finished cleanly" % diff)
 		print("  [%s] Tonpuu completed: %d rounds (%d wins, %d draws), final scores=%s" % [diff, rounds_played, wins, draws, str(engine.scores)])
+
+func _test_sanma_rules_and_matches() -> void:
+	# 1. Sanma RulesConfig & 1m -> 9m Dora wrap
+	var cfg3e := RulesConfig.from_mode("3p_east")
+	_assert_true(cfg3e.is_sanma(), "3p_east is Sanma")
+	_assert_eq(cfg3e.player_count, 3, "3p_east player_count == 3")
+	_assert_eq(cfg3e.starting_points, 35000, "3p_east starting_points == 35000")
+	_assert_eq(cfg3e.max_rounds_in_wind(), 3, "3p_east has 3 rounds in wind")
+	_assert_eq(cfg3e.max_round_wind(), 0, "3p_east is East-only")
+	var cfg3s := RulesConfig.from_mode("3p_south")
+	_assert_eq(cfg3s.max_round_wind(), 1, "3p_south is East+South")
+	_assert_eq(MahjongTile.next_dora_type(0, true), 8, "Sanma Dora wrap 1m -> 9m")
+	_assert_eq(MahjongTile.next_dora_type(0, false), 1, "4P Dora wrap 1m -> 2m")
+
+	# 2. 108-tile deck (zero 2m..8m) & 55 live wall tiles (54 after dealer initial draw)
+	var eng := MatchEngine.new()
+	eng.start_match(cfg3e, 3030)
+	_assert_eq(eng.scores.size(), 3, "Sanma scores array length == 3")
+	_assert_eq(eng.get_wall_remaining(), 54, "Sanma live wall has 54 tiles left after dealer initial draw (55 - 1)")
+	var all_round_tiles: Array[int] = []
+	all_round_tiles.append_array(eng.wall)
+	all_round_tiles.append_array(eng.dead_wall)
+	for s in range(3):
+		all_round_tiles.append_array(eng.hands[s])
+	_assert_eq(all_round_tiles.size(), 108, "Sanma deck has exactly 108 tiles")
+	var bad_manzu := 0
+	for tid in all_round_tiles:
+		var t := tid >> 2
+		if t >= 1 and t <= 7:
+			bad_manzu += 1
+	_assert_eq(bad_manzu, 0, "Sanma deck contains zero 2m..8m tiles")
+
+	# 3. Chi strictly prohibited in Sanma
+	eng.hands[1] = MahjongTile.parse_hand_notation("23p456p789s111z55z")
+	var chi_opts := eng._compute_claim_options(1, 0, MahjongTile.parse_hand_notation("1p")[0], false)
+	_assert_true(chi_opts["chi_combos"].is_empty(), "Sanma prohibits Chi even from Kamicha")
+
+	# 4. Kita extraction + Rinshan draw + HandEval yaku_kita (+1 han, preserves Chinitsu/Tanyao)
+	var kita_hand := MahjongTile.parse_hand_notation("123456789p22333p")
+	var win_3p: int = kita_hand[-1]
+	var north_tid := 30 * 4 # 4z North
+	var eval_k := HandEval.evaluate(kita_hand, [], win_3p, {
+		"is_tsumo": true, "seat_wind": 1, "round_wind": 0, "is_riichi": false,
+		"dora_indicators": [29 * 4], # West -> North is Dora too!
+		"ura_dora_indicators": [], "kuitan_allowed": true, "aka_dora_enabled": false,
+		"is_sanma": true, "kita_tiles": [north_tid],
+	})
+	_assert_true(eval_k["valid"], "Sanma hand with Kita is valid")
+	_assert_true(_has_yaku(eval_k, "yaku_chinitsu"), "Extracted Kita does NOT break Chinitsu")
+	_assert_true(_has_yaku(eval_k, "yaku_kita"), "Extracted Kita awards yaku_kita")
+	_assert_true(_has_yaku(eval_k, "yaku_dora"), "Extracted Kita also counts when North is Dora")
+
+	# 5. Live MatchEngine do_kita removes North, appends kitas, draws Rinshan
+	var eng_k := MatchEngine.new()
+	eng_k.start_match(cfg3e, 4040)
+	var test_north := 30 * 4 + 1
+	var kh: Array[int] = MahjongTile.parse_hand_notation("111p222p333s444s5s")
+	kh.append(test_north)
+	eng_k.hands[0] = kh
+	eng_k.drawn_tile_id = test_north
+	eng_k.turn_seat = 0
+	eng_k.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	var s_acts := eng_k.get_self_actions(0)
+	_assert_true(test_north in s_acts["kita_tiles"], "get_self_actions exposes Kita tile in Sanma")
+	var ok_k := eng_k.do_kita(0, test_north)
+	_assert_true(ok_k, "do_kita succeeded")
+	_assert_eq(eng_k.kitas[0].size(), 1, "kitas[0] recorded extracted North")
+	_assert_eq(eng_k.hands[0].size(), 14, "do_kita drew Rinshan replacement tile (14 tiles in hand)")
+	_assert_true(eng_k.rinshan_pending, "rinshan_pending active after do_kita")
+
+	# 6. Full automated 3P East & 3P South AI matches (105,000-pt conservation & zero deadlocks!)
+	var profiles := [
+		{"call_tendency": 0.40, "defense_bias": 0.50, "flush_weight": 0.45, "dama_bias": 0.15, "riichi_aggression": 0.75},
+		{"call_tendency": 0.30, "defense_bias": 0.75, "flush_weight": 0.35, "dama_bias": 0.30, "riichi_aggression": 0.60},
+		{"call_tendency": 0.65, "defense_bias": 0.35, "flush_weight": 0.60, "dama_bias": 0.15, "riichi_aggression": 0.80},
+	]
+	for mode_name: String in ["3p_east", "3p_south"]:
+		var eng3 := MatchEngine.new()
+		eng3.start_match(RulesConfig.from_mode(mode_name), 7001 if mode_name == "3p_east" else 8002)
+		var steps := 0
+		var rounds := 0
+		var kitas_called := 0
+		while eng3.phase != MatchEngine.Phase.MATCH_OVER and steps < 9000:
+			steps += 1
+			if eng3.phase == MatchEngine.Phase.WAIT_SELF_ACTION:
+				var s := eng3.turn_seat
+				var act := AiPlayer.choose_self_action(eng3, s, "normal", profiles[s])
+				var ok := false
+				match act["action"]:
+					"tsumo": ok = eng3.do_tsumo(s)
+					"ankan": ok = eng3.do_ankan(s, int(act["tile_type"]))
+					"shouminkan": ok = eng3.do_shouminkan(s, int(act["tile_id"]))
+					"kita":
+						ok = eng3.do_kita(s, int(act["tile_id"]))
+						if ok: kitas_called += 1
+					"kyuushu": ok = eng3.do_kyuushu_draw(s)
+					_: ok = eng3.do_discard(s, int(act["tile_id"]), bool(act.get("riichi", false)))
+				if not ok:
+					printerr("[FAIL] Illegal 3P AI self action in %s: %s" % [mode_name, str(act)])
+					_failed += 1
+					break
+			elif eng3.phase == MatchEngine.Phase.WAIT_CLAIMS:
+				var seats := eng3.pending_claim_seats.duplicate()
+				for cs in seats:
+					var cl := AiPlayer.choose_claim_action(eng3, cs, "normal", profiles[cs])
+					_assert_true(str(cl.get("type", "")) != "chi", "3P AI never emits Chi")
+					eng3.submit_claim(cs, cl)
+			elif eng3.phase == MatchEngine.Phase.ROUND_OVER:
+				rounds += 1
+				var total3 := eng3.scores[0] + eng3.scores[1] + eng3.scores[2] + eng3.riichi_sticks * 1000
+				_assert_eq(total3, 105000, "Sanma 105,000-pt conservation after %s round %d" % [mode_name, rounds])
+				eng3.advance_next_round()
+		_assert_eq(eng3.phase, MatchEngine.Phase.MATCH_OVER, "%s full AI match finished cleanly" % mode_name)
+		_assert_true(kitas_called > 0, "%s exercised Sanma Kita (%d times)" % [mode_name, kitas_called])
+		print("  [%s] Sanma completed: %d rounds, %d kitas, final scores=%s" % [mode_name, rounds, kitas_called, str(eng3.scores)])

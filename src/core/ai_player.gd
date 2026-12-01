@@ -19,6 +19,10 @@ static func choose_self_action(
 		if sh >= 4:
 			return {"action": "kyuushu"}
 
+	# 2b. Sanma Kita (Extract North wind 4z as free +1 Dora + Rinshan draw)
+	if not acts["kita_tiles"].is_empty():
+		return {"action": "kita", "tile_id": int(acts["kita_tiles"][0])}
+
 	# 3. If already in Riichi, consider Ankan (only if safe), else tsumogiri
 	if engine.is_riichi[seat]:
 		if not acts["ankan_types"].is_empty() and difficulty != "hard":
@@ -270,7 +274,7 @@ static func _has_guaranteed_high_yaku(engine: MatchEngine, seat: int, discard_ti
 	return dora_cnt >= 3
 
 static func _any_opponent_riichi(engine: MatchEngine, seat: int) -> bool:
-	for s in range(4):
+	for s in range(engine.player_count):
 		if s != seat and engine.is_riichi[s]:
 			return true
 	return false
@@ -292,7 +296,7 @@ static func _pick_safest_discard(engine: MatchEngine, seat: int, legal_discards:
 static func _tile_danger_score(engine: MatchEngine, seat: int, t: int, visible: Array[int]) -> float:
 	## Returns 0.0 (100% Genbutsu safe) .. 1.0 (very dangerous middle tile) across all Riichi opponents.
 	var max_danger := 0.0
-	for opp in range(4):
+	for opp in range(engine.player_count):
 		if opp == seat or not engine.is_riichi[opp]:
 			continue
 		# 1. Genbutsu: already in opponent's river, or discarded by anyone AFTER opponent's Riichi
@@ -368,7 +372,7 @@ static func _find_legal_tile_of_type(legal_discards: Array[int], target_type: in
 static func _get_dora_types(engine: MatchEngine) -> Array[int]:
 	var out: Array[int] = []
 	for ind in engine.get_dora_indicators():
-		out.append(MahjongTile.next_dora_type(ind >> 2))
+		out.append(MahjongTile.next_dora_type(ind >> 2, engine.rules.is_sanma()))
 	return out
 
 static func _dominant_suit(hand_ids: Array[int], melds: Array) -> int:

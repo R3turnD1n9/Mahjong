@@ -19,6 +19,7 @@ BgmManager="*res://src/audio/bgm_manager.gd"
 StatsManager="*res://src/autoload/stats_manager.gd"
 SceneTransition="*res://src/autoload/scene_transition.gd"
 GameSession="*res://src/autoload/game_session.gd"
+LanNetwork="*res://src/autoload/lan_network.gd"
 
 [display]
 

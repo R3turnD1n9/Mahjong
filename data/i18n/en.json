@@ -47,7 +47,7 @@
   "guide_next": "NEXT ▶",
   "guide_page_fmt": "PAGE {cur} / {total}",
   "guide_p1_title": "1. Table Layout & Turn Flow",
-  "guide_p1_body": "• Four players start with 25,000 pts and take turns counter-clockwise (East→South→West→North): draw 1, discard 1.\n• The center compass shows the round, Honba, tiles left, all 4 scores, and the active turn arrow.\n• Top-left shows Dora indicators. Hover tiles in your hand to preview Tenpai waits & remaining count.\n• East-only plays East 1–4; Hanchan plays East & South. Highest score at the end wins!",
+  "guide_p1_body": "• 4P starts at 25,000 pts; 3P Sanma starts at 35,000 pts (no 2m-8m, no Chi, North Kita adds +1 Dora & draws Rinshan).\n• The center compass shows round, honba, live wall count, scores, and active turn arrow; supports Solo & native LAN play.\n• Top-left shows Dora indicators; hover a hand tile to highlight matching river tiles and inspect waits, counts & No-Yaku/Furiten warnings.\n• East-only ends after East rounds; Half-Game plays East + South. Highest score wins!",
   "guide_p2_title": "2. The 34 Tile Kinds (136 Tiles Total)",
   "guide_p2_body": "• Three numbered suits (1–9): Manzu (Characters), Pinzu (Dots), and Souzu (Bamboo). 2–8 are Simples; 1 & 9 are Terminals.\n• One Red Five (Aka Dora) per suit grants +1 bonus Han automatically when you win.\n• Seven Honors: Winds (East/South/West/North) and Dragons (White/Green/Red) — triplets/pairs only, no sequences.",
   "guide_suit_m": "Man",
@@ -230,5 +230,6 @@
   "tile_color_green": "Emerald",
   "tile_color_blue": "Sapphire",
   "tile_color_yellow": "Amber",
-  "tile_color_pink": "Sakura"
+  "tile_color_pink": "Sakura",
+  "no_yaku_warn": "No Yaku"
 }

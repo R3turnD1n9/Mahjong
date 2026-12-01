@@ -565,11 +565,18 @@ static func _add_situational_yaku(yaku: Array, is_closed: bool, ctx: Dictionary)
 
 static func _add_dora_yaku(yaku: Array, all_ids: Array[int], ctx: Dictionary) -> int:
 	var total := 0
+	var is_sanma := bool(ctx.get("is_sanma", false))
+	var kita_ids: Array = ctx.get("kita_tiles", [])
+	# Extracted Kita (North) tiles count toward Dora / Ura-Dora in addition to +1 han each
+	var dora_pool: Array[int] = all_ids.duplicate()
+	for ktid in kita_ids:
+		dora_pool.append(int(ktid))
+
 	var dora_ind: Array = ctx.get("dora_indicators", [])
 	var dora_cnt := 0
 	for ind_id in dora_ind:
-		var dt := MahjongTile.next_dora_type(MahjongTile.type_of(int(ind_id)))
-		for tid in all_ids:
+		var dt := MahjongTile.next_dora_type(MahjongTile.type_of(int(ind_id)), is_sanma)
+		for tid in dora_pool:
 			if MahjongTile.type_of(tid) == dt:
 				dora_cnt += 1
 	if dora_cnt > 0:
@@ -589,13 +596,18 @@ static func _add_dora_yaku(yaku: Array, all_ids: Array[int], ctx: Dictionary) ->
 		var ura_ind: Array = ctx.get("ura_dora_indicators", [])
 		var ura_cnt := 0
 		for ind_id in ura_ind:
-			var dt := MahjongTile.next_dora_type(MahjongTile.type_of(int(ind_id)))
-			for tid in all_ids:
+			var dt := MahjongTile.next_dora_type(MahjongTile.type_of(int(ind_id)), is_sanma)
+			for tid in dora_pool:
 				if MahjongTile.type_of(tid) == dt:
 					ura_cnt += 1
 		if ura_cnt > 0:
 			yaku.append({"key": "yaku_ura_dora", "han": ura_cnt, "is_yakuman": false})
 			total += ura_cnt
+
+	if not kita_ids.is_empty():
+		yaku.append({"key": "yaku_kita", "han": kita_ids.size(), "is_yakuman": false})
+		total += kita_ids.size()
+
 	return total
 
 static func _finalize_score(

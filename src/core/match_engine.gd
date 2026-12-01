@@ -13,12 +13,13 @@ enum Phase {
 
 var rules: RulesConfig = RulesConfig.new()
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var player_count: int = 4
 
 # Match-level state
 var scores: Array[int] = [25000, 25000, 25000, 25000]
 var round_wind: int = 0          # 0=East, 1=South
-var round_index: int = 0         # 0..3 (East 1..East 4)
-var dealer_seat: int = 0         # 0..3
+var round_index: int = 0         # 0..3 (4P) or 0..2 (3P)
+var dealer_seat: int = 0         # 0..player_count-1
 var honba: int = 0
 var riichi_sticks: int = 0
 
@@ -33,6 +34,7 @@ var kan_owners: Dictionary = {}  # seat -> count (for 4-kan abortive check)
 var hands: Array = [[], [], [], []]       # Array of Array[int]
 var melds: Array = [[], [], [], []]       # Array of Array[Dictionary]
 var discards: Array = [[], [], [], []]    # Array of Array[Dictionary]
+var kitas: Array = [[], [], [], []]       # Extracted North tile IDs per seat (Sanma Kita)
 var is_riichi: Array[bool] = [false, false, false, false]
 var is_double_riichi: Array[bool] = [false, false, false, false]
 var ippatsu_active: Array[bool] = [false, false, false, false]
@@ -52,7 +54,8 @@ var forbidden_discard_types: Array[int] = [] # Kuikae restriction for current tu
 # Claim window state
 var pending_claim_seats: Array[int] = []
 var submitted_claims: Dictionary = {}   # seat -> claim dict
-var chankan_mode: bool = false          # True when claims are for robbing a Shouminkan
+var chankan_mode: bool = false          # True when claims are for robbing a Shouminkan or Kita
+var chankan_is_kita: bool = false       # True specifically when robbing a Sanma Kita
 var chankan_tile_id: int = -1
 var chankan_seat: int = -1
 
@@ -62,11 +65,14 @@ var replay_log: Array[Dictionary] = []
 
 func start_match(cfg: RulesConfig = null, seed_val: int = 0) -> void:
 	rules = cfg if cfg != null else RulesConfig.new()
+	player_count = rules.player_count
 	if seed_val != 0:
 		rng.seed = seed_val
 	else:
 		rng.randomize()
-	scores = [rules.starting_points, rules.starting_points, rules.starting_points, rules.starting_points]
+	scores.clear()
+	scores.resize(player_count)
+	scores.fill(rules.starting_points)
 	round_wind = 0
 	round_index = 0
 	dealer_seat = 0
@@ -81,19 +87,33 @@ func start_round() -> void:
 	dora_count = 1
 	total_kans = 0
 	kan_owners.clear()
-	hands = [[], [], [], []]
-	melds = [[], [], [], []]
-	discards = [[], [], [], []]
-	is_riichi = [false, false, false, false]
-	is_double_riichi = [false, false, false, false]
-	ippatsu_active = [false, false, false, false]
-	temp_furiten = [false, false, false, false]
-	riichi_furiten = [false, false, false, false]
-	riichi_discard_index = [-1, -1, -1, -1]
-	turns_taken = [0, 0, 0, 0]
+	hands = []
+	melds = []
+	discards = []
+	kitas = []
+	is_riichi = []
+	is_double_riichi = []
+	ippatsu_active = []
+	temp_furiten = []
+	riichi_furiten = []
+	riichi_discard_index = []
+	turns_taken = []
+	for _s in range(player_count):
+		hands.append([])
+		melds.append([])
+		discards.append([])
+		kitas.append([])
+		is_riichi.append(false)
+		is_double_riichi.append(false)
+		ippatsu_active.append(false)
+		temp_furiten.append(false)
+		riichi_furiten.append(false)
+		riichi_discard_index.append(-1)
+		turns_taken.append(0)
 	first_turn_intact = true
 	rinshan_pending = false
 	chankan_mode = false
+	chankan_is_kita = false
 	chankan_tile_id = -1
 	chankan_seat = -1
 	forbidden_discard_types.clear()
@@ -103,12 +123,14 @@ func start_round() -> void:
 	last_discard_seat = -1
 	last_round_result = {}
 
-	# Build & Fisher-Yates shuffle 136 tiles
+	# Build & Fisher-Yates shuffle deck: 136 tiles (4P) or 108 tiles (3P Sanma: 2m..8m removed)
 	var deck: Array[int] = []
-	deck.resize(136)
 	for i in range(136):
-		deck[i] = i
-	for i in range(135, 0, -1):
+		var t := i >> 2
+		if rules.is_sanma() and t >= 1 and t <= 7:
+			continue
+		deck.append(i)
+	for i in range(deck.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var tmp := deck[i]
 		deck[i] = deck[j]
@@ -122,8 +144,8 @@ func start_round() -> void:
 		dead_wall.append(deck.pop_back())
 	wall = deck
 
-	# Deal 13 tiles to each player
-	for seat in range(4):
+	# Deal 13 tiles to each player (leaves 70 live tiles in 4P, 55 live tiles in 3P)
+	for seat in range(player_count):
 		var h: Array[int] = []
 		for _k in range(13):
 			h.append(wall.pop_back())
@@ -132,6 +154,7 @@ func start_round() -> void:
 
 	replay_log.append({
 		"event": "round_start",
+		"player_count": player_count,
 		"round_wind": round_wind,
 		"round_index": round_index,
 		"dealer": dealer_seat,
@@ -143,7 +166,7 @@ func start_round() -> void:
 	_draw_for_turn(turn_seat, false)
 
 func seat_wind_of(seat: int) -> int:
-	return (seat - dealer_seat + 4) % 4
+	return (seat - dealer_seat + player_count) % player_count
 
 func get_dora_indicators() -> Array[int]:
 	var out: Array[int] = []
@@ -166,14 +189,16 @@ func get_visible_counts34(perspective_seat: int = -1) -> Array[int]:
 	c.fill(0)
 	for ind in get_dora_indicators():
 		c[ind >> 2] += 1
-	for s in range(4):
+	for s in range(player_count):
 		for d in discards[s]:
 			if not d["called"]:
 				c[int(d["tile_id"]) >> 2] += 1
 		for m in melds[s]:
 			for tid in m["tiles"]:
 				c[int(tid) >> 2] += 1
-	if perspective_seat >= 0 and perspective_seat < 4:
+		for ktid in kitas[s]:
+			c[int(ktid) >> 2] += 1
+	if perspective_seat >= 0 and perspective_seat < player_count:
 		for tid in hands[perspective_seat]:
 			c[int(tid) >> 2] += 1
 	return c
@@ -224,6 +249,8 @@ func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false) ->
 		"ura_dora_indicators": get_ura_dora_indicators(),
 		"kuitan_allowed": rules.kuitan_allowed,
 		"aka_dora_enabled": rules.aka_dora_enabled,
+		"is_sanma": rules.is_sanma(),
+		"kita_tiles": kitas[seat].duplicate(),
 	}
 
 func is_furiten(seat: int) -> bool:
@@ -247,6 +274,7 @@ func get_self_actions(seat: int) -> Dictionary:
 		"riichi_discards": [],      # Array[int] tile_ids that allow declaring Riichi
 		"ankan_types": [],          # Array[int] tile_types eligible for closed Kan
 		"shouminkan_tiles": [],     # Array[int] tile_ids eligible for added Kan
+		"kita_tiles": [],           # Array[int] North tile_ids eligible for Sanma Kita extraction
 		"can_kyuushu": false,
 		"forbidden_discard_types": forbidden_discard_types.duplicate(),
 	}
@@ -269,7 +297,7 @@ func get_self_actions(seat: int) -> Dictionary:
 		if m["type"] != "ankan":
 			hand_closed = false
 			break
-	if hand_closed and (not is_riichi[seat]) and scores[seat] >= 1000 and wall.size() >= 4:
+	if hand_closed and (not is_riichi[seat]) and scores[seat] >= 1000 and wall.size() >= player_count:
 		var counts := MahjongTile.counts34_from_ids(h)
 		var riichi_tids: Array[int] = []
 		var checked_types := {}
@@ -317,7 +345,17 @@ func get_self_actions(seat: int) -> Dictionary:
 							res["shouminkan_tiles"].append(tid)
 							break
 
-	# 4. Kyuushu Kyuuhai (Nine Different Terminals/Honors on uninterrupted 1st turn)
+	# 4. Sanma Kita (Extract North wind 4z = type 30 as bonus Dora + Rinshan draw)
+	if rules.is_sanma() and drawn_tile_id != -1 and wall.size() >= 1:
+		if is_riichi[seat]:
+			if (drawn_tile_id >> 2) == 30:
+				res["kita_tiles"].append(drawn_tile_id)
+		else:
+			for tid in h:
+				if (tid >> 2) == 30:
+					res["kita_tiles"].append(tid)
+
+	# 5. Kyuushu Kyuuhai (Nine Different Terminals/Honors on uninterrupted 1st turn)
 	if rules.abortive_draws_enabled and first_turn_intact and turns_taken[seat] == 0 and drawn_tile_id != -1:
 		var uniq_y := {}
 		for tid in h:
@@ -393,20 +431,20 @@ func do_discard(seat: int, tile_id: int, declare_riichi: bool = false) -> bool:
 
 	# Check 1st-round intactness
 	var all_took_one := true
-	for s in range(4):
+	for s in range(player_count):
 		if turns_taken[s] == 0:
 			all_took_one = false
 			break
 	if all_took_one:
-		# Check Four Winds abortive draw BEFORE turning off first_turn_intact
-		if rules.abortive_draws_enabled and first_turn_intact and _check_four_winds_abort():
+		# Check Four Winds abortive draw (4P only) BEFORE turning off first_turn_intact
+		if rules.abortive_draws_enabled and player_count == 4 and first_turn_intact and _check_four_winds_abort():
 			first_turn_intact = false
 			_finish_abortive_draw("res_abort_4w")
 			return true
 		first_turn_intact = false
 
-	# Open claim window for the other 3 seats
-	_open_claim_window(seat, tile_id, false)
+	# Open claim window for the other players
+	_open_claim_window(seat, tile_id, false, false)
 	return true
 
 func do_tsumo(seat: int) -> bool:
@@ -416,12 +454,15 @@ func do_tsumo(seat: int) -> bool:
 	if not eval["valid"]:
 		return false
 
-	var deltas: Array[int] = [0, 0, 0, 0]
+	var deltas: Array[int] = []
+	deltas.resize(player_count)
+	deltas.fill(0)
 	var is_dealer := (seat == dealer_seat)
 	var honba_each := honba * 100
 	var total_gain := riichi_sticks * 1000
 
-	for other in range(4):
+	# Standard Tsumo payments (in 3P Sanma, looping over the 2 opponents naturally implements Tsumo-zon)
+	for other in range(player_count):
 		if other == seat:
 			continue
 		var pay: int = eval["tsumo_non_dealer"]
@@ -432,7 +473,7 @@ func do_tsumo(seat: int) -> bool:
 		total_gain += pay
 	deltas[seat] += total_gain
 
-	for s in range(4):
+	for s in range(player_count):
 		scores[s] += deltas[s]
 	riichi_sticks = 0
 
@@ -443,6 +484,7 @@ func do_tsumo(seat: int) -> bool:
 			"eval": eval,
 			"hand": hands[seat].duplicate(),
 			"melds": melds[seat].duplicate(true),
+			"kitas": kitas[seat].duplicate(),
 			"win_tile": drawn_tile_id,
 			"is_riichi": is_riichi[seat],
 		}],
@@ -454,6 +496,34 @@ func do_tsumo(seat: int) -> bool:
 	}
 	phase = Phase.ROUND_OVER
 	replay_log.append({"event": "tsumo", "seat": seat, "han": eval["han"], "fu": eval["fu"], "deltas": deltas})
+	return true
+
+func do_kita(seat: int, tile_id: int) -> bool:
+	## 3-player Sanma: Extract North wind (4z, type 30) as bonus Dora (+1 han) & draw Rinshan tile.
+	## Opponents may rob the extracted North (Chankan / Ron) just like Shouminkan.
+	if (not rules.is_sanma()) or phase != Phase.WAIT_SELF_ACTION or seat != turn_seat or drawn_tile_id == -1:
+		return false
+	if wall.is_empty():
+		return false
+	var h: Array[int] = hands[seat]
+	if (tile_id >> 2) != 30 or not (tile_id in h):
+		return false
+	if is_riichi[seat] and tile_id != drawn_tile_id:
+		return false
+
+	h.erase(tile_id)
+	MahjongTile.sort_ids(h)
+	drawn_tile_id = -1
+	kitas[seat].append(tile_id)
+	first_turn_intact = false
+	for s in range(player_count):
+		ippatsu_active[s] = false
+	replay_log.append({"event": "kita", "seat": seat, "tile": tile_id})
+
+	# Check if any opponent can Ron/Chankan this extracted North
+	_open_claim_window(seat, tile_id, true, true)
+	if phase != Phase.WAIT_CLAIMS:
+		_draw_for_turn(seat, true)
 	return true
 
 func do_ankan(seat: int, tile_type: int) -> bool:
@@ -490,14 +560,14 @@ func do_shouminkan(seat: int, tile_id: int) -> bool:
 	target_meld["type"] = "shouminkan"
 	target_meld["tiles"].append(tile_id)
 	# Check for Chankan (robbing a Kan) before drawing rinshan
-	_open_claim_window(seat, tile_id, true)
+	_open_claim_window(seat, tile_id, true, false)
 	if phase != Phase.WAIT_CLAIMS:
 		_after_kan_declared(seat, true, tile_id)
 	return true
 
 func _after_kan_declared(seat: int, _is_open_kan: bool, _tile_id: int) -> void:
 	first_turn_intact = false
-	for s in range(4):
+	for s in range(player_count):
 		ippatsu_active[s] = false
 	total_kans += 1
 	kan_owners[seat] = int(kan_owners.get(seat, 0)) + 1
@@ -517,21 +587,27 @@ func do_kyuushu_draw(seat: int) -> bool:
 	_finish_abortive_draw("res_abort_9")
 	return true
 
-func _open_claim_window(source_seat: int, tile_id: int, is_chankan: bool) -> void:
+func _open_claim_window(source_seat: int, tile_id: int, is_chankan: bool, is_kita: bool = false) -> void:
 	chankan_mode = is_chankan
+	chankan_is_kita = is_chankan and is_kita
 	chankan_tile_id = tile_id if is_chankan else -1
 	chankan_seat = source_seat if is_chankan else -1
 	pending_claim_seats.clear()
 	submitted_claims.clear()
 
-	for offset: int in [1, 2, 3]:
-		var s: int = (source_seat + offset) % 4
+	for offset in range(1, player_count):
+		var s: int = (source_seat + offset) % player_count
 		var opts := _compute_claim_options(s, source_seat, tile_id, is_chankan)
 		if opts["has_any"]:
 			pending_claim_seats.append(s)
 
 	if pending_claim_seats.is_empty():
-		_resolve_no_claims(source_seat)
+		if is_chankan:
+			# Caller handles continuation (rinshan draw for Kita or _after_kan_declared for Shouminkan)
+			chankan_mode = false
+			chankan_is_kita = false
+		else:
+			_resolve_no_claims(source_seat)
 	else:
 		phase = Phase.WAIT_CLAIMS
 
@@ -587,8 +663,8 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 		opts["daiminkan_tiles"] = same_tiles.duplicate()
 		opts["has_any"] = true
 
-	# 3. Chi (only from Kamicha, i.e., (source_seat + 1) % 4 == seat, and suited tiles < 27)
-	if (source_seat + 1) % 4 == seat and t < 27:
+	# 3. Chi (4P only! Strictly prohibited in 3-player Sanma; only from Kamicha & suited tiles < 27)
+	if (not rules.is_sanma()) and (source_seat + 1) % player_count == seat and t < 27:
 		var num := t % 9
 		var by_type := {}
 		for hid in h:
@@ -630,22 +706,30 @@ func _resolve_claims() -> void:
 
 	# Priority 1: Ron (support multiple Ron; head-bump priority for Riichi sticks & Honba)
 	var ron_seats: Array[int] = []
-	for offset: int in [1, 2, 3]:
-		var s: int = (src_seat + offset) % 4
+	for offset in range(1, player_count):
+		var s: int = (src_seat + offset) % player_count
 		if submitted_claims.has(s) and str(submitted_claims[s].get("type", "")) == "ron":
 			ron_seats.append(s)
 	if not ron_seats.is_empty():
-		_execute_ron(ron_seats, src_seat, tid, chankan_mode)
+		var was_chankan := chankan_mode
+		chankan_mode = false
+		chankan_is_kita = false
+		_execute_ron(ron_seats, src_seat, tid, was_chankan)
 		return
 
 	if chankan_mode:
+		var was_kita := chankan_is_kita
 		chankan_mode = false
-		_after_kan_declared(src_seat, true, tid)
+		chankan_is_kita = false
+		if was_kita:
+			_draw_for_turn(src_seat, true)
+		else:
+			_after_kan_declared(src_seat, true, tid)
 		return
 
 	# Priority 2: Pon / Daiminkan
-	for offset: int in [1, 2, 3]:
-		var s: int = (src_seat + offset) % 4
+	for offset in range(1, player_count):
+		var s: int = (src_seat + offset) % player_count
 		if not submitted_claims.has(s):
 			continue
 		var ctype := str(submitted_claims[s].get("type", "skip"))
@@ -656,26 +740,27 @@ func _resolve_claims() -> void:
 			_execute_open_meld(s, src_seat, tid, "pon", submitted_claims[s].get("tiles", []))
 			return
 
-	# Priority 3: Chi
-	var shimo := (src_seat + 1) % 4
-	if submitted_claims.has(shimo) and str(submitted_claims[shimo].get("type", "skip")) == "chi":
-		_execute_open_meld(shimo, src_seat, tid, "chi", submitted_claims[shimo].get("tiles", []))
-		return
+	# Priority 3: Chi (4P only)
+	if not rules.is_sanma():
+		var shimo := (src_seat + 1) % player_count
+		if submitted_claims.has(shimo) and str(submitted_claims[shimo].get("type", "skip")) == "chi":
+			_execute_open_meld(shimo, src_seat, tid, "chi", submitted_claims[shimo].get("tiles", []))
+			return
 
 	# Nobody claimed
 	_resolve_no_claims(src_seat)
 
 func _resolve_no_claims(source_seat: int) -> void:
-	# Check Four Riichi abortive draw (after last discard's Ron check passed!)
-	if rules.abortive_draws_enabled and is_riichi[0] and is_riichi[1] and is_riichi[2] and is_riichi[3]:
+	# Check Four Riichi abortive draw (4P only, after last discard's Ron check passed!)
+	if rules.abortive_draws_enabled and player_count == 4 and is_riichi[0] and is_riichi[1] and is_riichi[2] and is_riichi[3]:
 		_finish_abortive_draw("res_abort_4r")
 		return
-	var next_seat := (source_seat + 1) % 4
+	var next_seat := (source_seat + 1) % player_count
 	_draw_for_turn(next_seat, false)
 
 func _execute_open_meld(seat: int, from_seat: int, called_tid: int, mtype: String, hand_tiles: Array) -> void:
 	first_turn_intact = false
-	for s in range(4):
+	for s in range(player_count):
 		ippatsu_active[s] = false
 
 	var h: Array[int] = hands[seat]
@@ -720,9 +805,12 @@ func _execute_open_meld(seat: int, from_seat: int, called_tid: int, mtype: Strin
 	phase = Phase.WAIT_SELF_ACTION
 
 func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chankan: bool) -> void:
-	var deltas: Array[int] = [0, 0, 0, 0]
+	var deltas: Array[int] = []
+	deltas.resize(player_count)
+	deltas.fill(0)
 	var winners: Array = []
 	var dealer_won := false
+	var honba_ron_unit := 200 if rules.is_sanma() else 300
 
 	for idx in range(ron_seats.size()):
 		var wseat := ron_seats[idx]
@@ -734,7 +822,7 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 		var pay: int = eval["ron_points"]
 		var bonus := 0
 		if idx == 0: # Head-bump recipient gets Honba + Riichi sticks
-			pay += honba * 300
+			pay += honba * honba_ron_unit
 			bonus = riichi_sticks * 1000
 		deltas[loser_seat] -= pay
 		deltas[wseat] += pay + bonus
@@ -743,11 +831,12 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 			"eval": eval,
 			"hand": full_h,
 			"melds": melds[wseat].duplicate(true),
+			"kitas": kitas[wseat].duplicate(),
 			"win_tile": win_tid,
 			"is_riichi": is_riichi[wseat],
 		})
 
-	for s in range(4):
+	for s in range(player_count):
 		scores[s] += deltas[s]
 	riichi_sticks = 0
 
@@ -764,6 +853,8 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 	replay_log.append({"event": "ron", "winners": ron_seats, "loser": loser_seat, "deltas": deltas})
 
 func _check_four_winds_abort() -> bool:
+	if player_count != 4:
+		return false
 	var first_t := -1
 	for s in range(4):
 		if discards[s].size() != 1:
@@ -778,19 +869,24 @@ func _check_four_winds_abort() -> bool:
 	return true
 
 func _finish_exhaustive_draw() -> void:
-	var tenpai: Array[bool] = [false, false, false, false]
+	var tenpai: Array[bool] = []
+	tenpai.resize(player_count)
+	tenpai.fill(false)
 	var tenpai_count := 0
-	for s in range(4):
+	for s in range(player_count):
 		var c := MahjongTile.counts34_from_ids(hands[s])
 		if not ShantenCalc.get_tenpai_waits(c, melds[s].size()).is_empty():
 			tenpai[s] = true
 			tenpai_count += 1
 
-	var deltas: Array[int] = [0, 0, 0, 0]
-	if tenpai_count > 0 and tenpai_count < 4:
-		var gain := 3000 / tenpai_count
-		var loss := 3000 / (4 - tenpai_count)
-		for s in range(4):
+	var deltas: Array[int] = []
+	deltas.resize(player_count)
+	deltas.fill(0)
+	var noten_pool := 2000 if rules.is_sanma() else 3000
+	if tenpai_count > 0 and tenpai_count < player_count:
+		var gain := noten_pool / tenpai_count
+		var loss := noten_pool / (player_count - tenpai_count)
+		for s in range(player_count):
 			deltas[s] = gain if tenpai[s] else -loss
 			scores[s] += deltas[s]
 
@@ -807,11 +903,17 @@ func _finish_exhaustive_draw() -> void:
 	replay_log.append({"event": "draw", "tenpai": tenpai, "deltas": deltas})
 
 func _finish_abortive_draw(reason_key: String) -> void:
+	var tenpai: Array[bool] = []
+	tenpai.resize(player_count)
+	tenpai.fill(false)
+	var deltas: Array[int] = []
+	deltas.resize(player_count)
+	deltas.fill(0)
 	last_round_result = {
 		"type": "abort",
 		"draw_reason_key": reason_key,
-		"tenpai": [false, false, false, false],
-		"deltas": [0, 0, 0, 0],
+		"tenpai": tenpai,
+		"deltas": deltas,
 		"dealer_repeats": true,
 		"dora_indicators": get_dora_indicators(),
 		"ura_dora_indicators": [],
@@ -826,13 +928,13 @@ func advance_next_round() -> bool:
 
 	# Check busting (Tobi)
 	if rules.bust_ends_match:
-		for s in range(4):
+		for s in range(player_count):
 			if scores[s] < 0:
 				phase = Phase.MATCH_OVER
 				return false
 
 	# Single-round quick mode ends after 1 completed round (unless abortive draw)
-	if rules.match_mode == "single" and last_round_result.get("type", "") != "abort":
+	if (rules.match_mode in ["single", "4p_single", "3p_single"]) and last_round_result.get("type", "") != "abort":
 		phase = Phase.MATCH_OVER
 		return false
 
@@ -846,7 +948,7 @@ func advance_next_round() -> bool:
 			honba += 1
 		else:
 			honba = 0
-		dealer_seat = (dealer_seat + 1) % 4
+		dealer_seat = (dealer_seat + 1) % player_count
 		round_index += 1
 		if round_index >= rules.max_rounds_in_wind():
 			round_index = 0
@@ -860,7 +962,7 @@ func advance_next_round() -> bool:
 
 func get_final_standings() -> Array[Dictionary]:
 	var arr: Array[Dictionary] = []
-	for s in range(4):
+	for s in range(player_count):
 		arr.append({"seat": s, "score": scores[s]})
 	arr.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a["score"] != b["score"]:

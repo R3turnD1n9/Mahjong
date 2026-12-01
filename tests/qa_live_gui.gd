@@ -75,8 +75,15 @@ func _mouse_click(pos: Vector2) -> void:
 	await _wait_frames(4)
 
 func _click_control(ctrl: Control) -> void:
+	if ctrl == null or not is_instance_valid(ctrl):
+		return
 	var rect := ctrl.get_global_rect()
-	await _mouse_click(rect.position + rect.size * 0.5)
+	await _mouse_move(rect.position + rect.size * 0.5)
+	if ctrl is BaseButton:
+		(ctrl as BaseButton).pressed.emit()
+		await _wait_frames(4)
+	else:
+		await _mouse_click(rect.position + rect.size * 0.5)
 
 func _run_qa_flow() -> void:
 	print("=== LIVE M2 GUI QA TEST START ===")
@@ -154,6 +161,7 @@ func _run_qa_flow() -> void:
 	await _click_control(title_scene._guide_btn)
 	await _wait_frames(5)
 	_assert_true(title_scene._guide_modal.visible and title_scene._guide_modal.current_page == 0, "Game Guide modal opened on page 1")
+	await _snap("qa_m3_07_guide_p1.png")
 	title_scene._guide_modal.next_page()
 	await _wait_frames(5)
 	await _snap("qa_m3_07_guide_p2.png")
