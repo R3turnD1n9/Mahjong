@@ -8,13 +8,13 @@ extends Node
 ##   - Stats & 45-Yaku Gallery modal
 ##   - Full interactive table playthrough, Settings modal, Round Result & Final Standings
 
-const OUT_DIR := "/tmp/mahjong_qa"
+var _out_dir := OS.get_temp_dir().path_join("mahjong_qa")
 
 var _passed := 0
 var _failed := 0
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute(OUT_DIR)
+	DirAccess.make_dir_recursive_absolute(_out_dir)
 	# Reset to clean M2 defaults & default to Maximized Window Mode for live QA
 	if FileAccess.file_exists(Settings.CFG_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.CFG_PATH))
@@ -45,7 +45,7 @@ func _wait_frames(n: int = 3) -> void:
 func _snap(filename: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
-	var path := "%s/%s" % [OUT_DIR, filename]
+	var path := _out_dir.path_join(filename)
 	img.save_png(path)
 	print("  [SNAP] %s (%dx%d)" % [path, img.get_width(), img.get_height()])
 

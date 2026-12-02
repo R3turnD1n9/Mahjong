@@ -3,11 +3,12 @@ extends Node
 ## Verifies Top seat hidden, 35,000 compass scores, Kita extraction on 3D table,
 ## zero 2m..8m tiles, and clean 3-player settlement screen.
 
+var _out_dir := OS.get_temp_dir().path_join("mahjong_qa")
 var _passed := 0
 var _failed := 0
 
 func _ready() -> void:
-	DirAccess.make_dir_recursive_absolute("/tmp/mahjong_qa")
+	DirAccess.make_dir_recursive_absolute(_out_dir)
 	call_deferred("_run")
 
 func _assert_true(cond: bool, msg: String) -> void:
@@ -26,8 +27,9 @@ func _snap(filename: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	if img != null:
-		img.save_png("/tmp/mahjong_qa/" + filename)
-		print("  [SNAP] /tmp/mahjong_qa/%s (%dx%d)" % [filename, img.get_width(), img.get_height()])
+		var path := _out_dir.path_join(filename)
+		img.save_png(path)
+		print("  [SNAP] %s (%dx%d)" % [path, img.get_width(), img.get_height()])
 
 func _run() -> void:
 	print("=== LIVE M3.3 SANMA GUI QA START ===")
