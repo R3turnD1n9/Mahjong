@@ -74,6 +74,26 @@ func spawn_themed_burst(
 				grav = -18.0 # floats gently upward!
 				drag = 0.95
 				sz = _rng.randi_range(3, 6)
+			"azure_rune":
+				shape = "hollow" if _rng.randf() < 0.45 else "star"
+				grav = -12.0
+				drag = 0.94
+				sz = _rng.randi_range(4, 7)
+			"bass_pulse":
+				shape = "note" if _rng.randf() < 0.55 else "bar"
+				grav = 18.0
+				drag = 0.93
+				sz = _rng.randi_range(3, 5)
+			"chaos_neko":
+				shape = "paw" if _rng.randf() < 0.45 else ("star" if _rng.randf() < 0.7 else "diamond")
+				grav = -22.0
+				drag = 0.94
+				sz = _rng.randi_range(4, 6)
+			"moonlit_lace":
+				shape = "diamond" if _rng.randf() < 0.55 else "petal"
+				grav = 14.0
+				drag = 0.95
+				sz = _rng.randi_range(3, 6)
 			_: # amber_sparks
 				shape = "star" if _rng.randf() < 0.4 else "square"
 				grav = 75.0
@@ -320,5 +340,17 @@ func _draw() -> void:
 				draw_rect(Rect2(px - sz / 2.0, py, sz, 1), col)
 				draw_rect(Rect2(px, py - sz / 2.0, 1, sz), col)
 				draw_rect(Rect2(px, py, 2, 2), Color(1, 1, 1, alpha))
+			"note":
+				draw_rect(Rect2(px, py - sz, 2, sz + 2), col)
+				draw_rect(Rect2(px - 2, py + 1, 4, 3), col)
+				draw_rect(Rect2(px + 2, py - sz, 3, 2), col.lightened(0.2))
+			"bar":
+				draw_rect(Rect2(px - sz, py, sz * 2, 2), col)
+				draw_rect(Rect2(px - sz + 1, py + 2, sz * 2 - 2, 1), col.lightened(0.25))
+			"paw":
+				draw_rect(Rect2(px - 2, py, 5, 3), col)
+				draw_rect(Rect2(px - 2, py - 2, 1, 1), col.lightened(0.3))
+				draw_rect(Rect2(px, py - 3, 1, 1), col.lightened(0.3))
+				draw_rect(Rect2(px + 2, py - 2, 1, 1), col.lightened(0.3))
 			_:
 				draw_rect(Rect2(px, py, sz, sz), col)

@@ -1,8 +1,9 @@
 extends Node
 ## Shared match configuration passed from Title Screen / LAN Lobby to Table Scene.
 
-var player_character_id: String = "tsumugi"
-var opponent_character_ids: Array[String] = ["rin", "momo", "yoi"]
+var player_character_id: String = "rin"
+var player_character_skin: String = ""
+var opponent_character_ids: Array[String] = ["yoi", "roxy", "sakiko"]
 var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south", "4p_single", "3p_single"
 var aka_dora_enabled: bool = true
@@ -20,7 +21,12 @@ func sync_from_settings_for_solo() -> void:
 	is_lan_match = false
 	is_lan_host = false
 	local_seat = 0
+	if CharacterRegistry != null and CharacterRegistry.get_character(Settings.player_character_id) == null:
+		var def_p := CharacterRegistry.get_default_character()
+		if def_p != null:
+			Settings.player_character_id = def_p.id
 	player_character_id = Settings.player_character_id
+	player_character_skin = Settings.get_character_skin(player_character_id)
 	ai_difficulty = Settings.ai_difficulty
 	match_mode = Settings.normalize_match_mode(Settings.match_mode)
 	aka_dora_enabled = Settings.aka_dora_enabled
@@ -43,13 +49,13 @@ func build_seat_characters() -> Array[CharacterProfile]:
 	var profiles: Array[CharacterProfile] = []
 	if is_lan_match and lan_seat_char_ids.size() >= count:
 		for i in range(count):
-			var p := CharacterRegistry.get_character(lan_seat_char_ids[i])
+			var p := CharacterRegistry.resolve_character(lan_seat_char_ids[i])
 			if p == null:
 				p = CharacterRegistry.get_default_character()
 			profiles.append(p)
 		return profiles
 
-	var player_prof := CharacterRegistry.get_character(player_character_id)
+	var player_prof := CharacterRegistry.resolve_character(player_character_id, player_character_skin)
 	if player_prof == null:
 		player_prof = CharacterRegistry.get_default_character()
 	profiles.append(player_prof)
@@ -57,7 +63,10 @@ func build_seat_characters() -> Array[CharacterProfile]:
 	var pool: Array[CharacterProfile] = []
 	for p in CharacterRegistry.get_all_characters():
 		if p.id != player_prof.id:
-			pool.append(p)
+			var ai_skin := Settings.get_character_skin(p.id)
+			pool.append(p.resolve_skin(ai_skin))
+	if pool.size() > 1:
+		pool.shuffle()
 	var idx := 0
 	while profiles.size() < count:
 		if pool.is_empty():

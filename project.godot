@@ -1,13 +1,15 @@
 ; Engine configuration file.
-; Neon Mahjong Parlor (深夜雀庄 · 霓虹物语)
+; 霓虹雀庄 (Neon Mahjong Parlor)
 
 config_version=5
 
 [application]
 
-config/name="Neon Mahjong Parlor"
+config/name="霓虹雀庄"
 run/main_scene="res://src/scenes/title_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/ui/app_icon.png"
+config/windows_native_icon="res://assets/ui/app_icon.ico"
 
 [autoload]
 

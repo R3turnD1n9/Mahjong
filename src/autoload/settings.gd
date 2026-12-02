@@ -32,7 +32,8 @@ var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_s
 var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true
-var player_character_id: String = "tsumugi"
+var player_character_id: String = "rin"
+var player_character_skins: Dictionary = {}
 var player_nickname: String = ""
 
 func _ready() -> void:
@@ -68,7 +69,11 @@ func load_settings() -> void:
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
 	aka_dora_enabled = bool(cfg.get_value("rules", "aka_dora_enabled", true))
 	kuitan_allowed = bool(cfg.get_value("rules", "kuitan_allowed", true))
-	player_character_id = str(cfg.get_value("profile", "character_id", "tsumugi"))
+	player_character_id = str(cfg.get_value("profile", "character_id", "rin"))
+	if player_character_id in ["tsumugi", "momo", ""]:
+		player_character_id = "rin"
+	var raw_skins = cfg.get_value("profile", "character_skins", {})
+	player_character_skins = raw_skins.duplicate() if typeof(raw_skins) == TYPE_DICTIONARY else {}
 	player_nickname = str(cfg.get_value("profile", "nickname", ""))
 
 func save_settings() -> void:
@@ -96,6 +101,7 @@ func save_settings() -> void:
 	cfg.set_value("rules", "aka_dora_enabled", aka_dora_enabled)
 	cfg.set_value("rules", "kuitan_allowed", kuitan_allowed)
 	cfg.set_value("profile", "character_id", player_character_id)
+	cfg.set_value("profile", "character_skins", player_character_skins)
 	cfg.set_value("profile", "nickname", player_nickname)
 	cfg.save(CFG_PATH)
 	settings_changed.emit()
@@ -166,3 +172,24 @@ func set_fullscreen(enabled: bool) -> void:
 	if not DisplayServer.get_name().to_lower().contains("headless"):
 		apply_display()
 	save_settings()
+
+func get_character_skin(char_id: String) -> String:
+	var parts := CharacterRegistry.split_spec(char_id)
+	if parts[1] != "":
+		return parts[1]
+	return str(player_character_skins.get(parts[0], ""))
+
+func set_character_skin(char_id: String, skin_id: String) -> void:
+	var base_id := CharacterRegistry.split_spec(char_id)[0]
+	if skin_id == "":
+		player_character_skins.erase(base_id)
+	else:
+		player_character_skins[base_id] = skin_id
+	save_settings()
+
+func get_character_spec(char_id: String = "") -> String:
+	var cid := char_id if char_id != "" else player_character_id
+	var prof := CharacterRegistry.resolve_character(cid, get_character_skin(cid))
+	if prof != null:
+		return prof.get_full_spec()
+	return CharacterRegistry.split_spec(cid)[0]

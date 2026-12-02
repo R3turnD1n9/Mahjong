@@ -153,13 +153,19 @@ func _test_i18n_and_characters() -> void:
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.has("game_title") and parsed.has("yaku_riichi"), "Locale %s valid" % code)
 
-	# Verify all 4 character manifests exist and parse cleanly
-	for cid in ["tsumugi", "rin", "momo", "yoi"]:
+	# Verify all 6 character manifests exist and parse cleanly
+	for cid in ["rin", "yoi", "roxy", "mio", "neco_arc", "sakiko"]:
 		var txt := FileAccess.get_file_as_string("res://data/characters/%s/character.json" % cid)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.get("id", "") == cid, "Character manifest %s valid" % cid)
 		for lang in ["zh_CN", "en", "ja", "zh_TW"]:
 			_assert_true(parsed.get("names", {}).has(lang), "Character %s has name in %s" % [cid, lang])
+		var voices: Dictionary = parsed.get("voices", {})
+		_assert_true(voices.size() == 7, "Character %s has 7 voices" % cid)
+		if cid == "sakiko":
+			var skins: Array = parsed.get("skins", [])
+			_assert_true(skins.size() == 2, "Sakiko manifest defines 2 skins")
+			_assert_true(str(skins[0].get("id", "")) == "oblivionis" and str(skins[1].get("id", "")) == "uniform", "Sakiko skins ids are oblivionis & uniform")
 
 func _test_full_ai_matches() -> void:
 	var profiles := [

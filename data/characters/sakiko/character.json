@@ -1,0 +1,201 @@
+{
+  "id": "sakiko",
+  "sort_order": 8,
+  "names": {
+    "zh_CN": "丰川 祥子",
+    "en": "Sakiko Togawa",
+    "ja": "豊川 祥子",
+    "zh_TW": "豐川 祥子"
+  },
+  "titles": {
+    "zh_CN": "Oblivionis · 命运主宰",
+    "en": "Oblivionis · Sovereign Puppeteer",
+    "ja": "オブリビオニス · 運命の鍵盤",
+    "zh_TW": "Oblivionis · 命運主宰"
+  },
+  "bios": {
+    "zh_CN": "Ave Mujica 的创始人与键盘手。优雅却锋芒毕露，以绝对支配者的气场在牌桌上奏响命运乐章。点击上方可切换舞台礼服与日常常服。",
+    "en": "Founder and keyboardist of Ave Mujica (Oblivionis). Regal, proud, and fiercely commanding. Switch between Masquerade and Casual skins.",
+    "ja": "Ave Mujicaの創設者にして鍵盤担当「オブリビオニス」。気高く冷徹に卓を支配する。仮面舞台衣装と私服スキンを切替可能。",
+    "zh_TW": "Ave Mujica 的創始人與鍵盤手。優雅卻鋒芒畢露，以絕對支配者的氣場在牌桌上奏響命運樂章。點擊上方可切換舞台禮服與日常常服。"
+  },
+  "accent_color": "#6c8cff",
+  "secondary_color": "#f0c45a",
+  "vfx_theme": "moonlit_lace",
+  "assets": {
+    "portrait_half": "res://assets/characters/sakiko/oblivionis/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/sakiko/oblivionis/avatar_neutral.png",
+      "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident.png",
+      "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/sakiko/oblivionis/half_blink_1.png",
+        "res://assets/characters/sakiko/oblivionis/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/sakiko/oblivionis/half_act_0.png",
+        "res://assets/characters/sakiko/oblivionis/half_act_1.png",
+        "res://assets/characters/sakiko/oblivionis/half_act_2.png",
+        "res://assets/characters/sakiko/oblivionis/half_act_3.png",
+        "res://assets/characters/sakiko/oblivionis/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/sakiko/oblivionis/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/sakiko/oblivionis/avatar_act_1.png",
+        "res://assets/characters/sakiko/oblivionis/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident_2.png",
+        "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat_2.png"
+      }
+    }
+  },
+  "skins": [
+    {
+      "id": "oblivionis",
+      "names": {
+        "zh_CN": "Oblivionis·舞台装",
+        "en": "Oblivionis Stage",
+        "ja": "オブリビオニス舞台",
+        "zh_TW": "Oblivionis·舞台裝"
+      },
+      "accent_color": "#6c8cff",
+      "secondary_color": "#f0c45a",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/sakiko/oblivionis/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sakiko/oblivionis/avatar_neutral.png",
+          "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident.png",
+          "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sakiko/oblivionis/half_blink_1.png",
+            "res://assets/characters/sakiko/oblivionis/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sakiko/oblivionis/half_act_0.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_1.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_2.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_3.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_4.png"
+          ],
+          "avatar_blink": "res://assets/characters/sakiko/oblivionis/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sakiko/oblivionis/avatar_act_1.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_2.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "uniform",
+      "names": {
+        "zh_CN": "日常常服·蓝白",
+        "en": "Casual Striped",
+        "ja": "私服·青白シャツ",
+        "zh_TW": "日常常服·藍白"
+      },
+      "accent_color": "#77aaff",
+      "secondary_color": "#ffd97d",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/sakiko/uniform/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sakiko/uniform/avatar_neutral.png",
+          "confident": "res://assets/characters/sakiko/uniform/avatar_confident.png",
+          "sweat": "res://assets/characters/sakiko/uniform/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sakiko/uniform/half_blink_1.png",
+            "res://assets/characters/sakiko/uniform/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sakiko/uniform/half_act_0.png",
+            "res://assets/characters/sakiko/uniform/half_act_1.png",
+            "res://assets/characters/sakiko/uniform/half_act_2.png",
+            "res://assets/characters/sakiko/uniform/half_act_3.png",
+            "res://assets/characters/sakiko/uniform/half_act_4.png"
+          ],
+          "avatar_blink": "res://assets/characters/sakiko/uniform/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sakiko/uniform/avatar_act_1.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_2.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sakiko/uniform/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sakiko/uniform/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.32,
+    "defense_bias": 0.62,
+    "flush_weight": 0.7,
+    "dama_bias": 0.3,
+    "riichi_aggression": 0.85
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。把你剩下的命运与点数……都交给我好吗？",
+      "en": "Riichi. Will you entrust the rest of your points to me?",
+      "ja": "リーチですわ。残りの点棒、わたくしにくださいませんか？",
+      "zh_TW": "立直。把你剩下的命運與點數……都交給我好嗎？"
+    },
+    "ron": {
+      "zh_CN": "荣和。无惧遗忘，在此刻谢幕吧。",
+      "en": "Ron. Fear not oblivion—take your final bow.",
+      "ja": "ロン。忘れることを恐れずに、散りなさい。",
+      "zh_TW": "榮和。無懼遺忘，在此刻謝幕吧。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！这便是 Ave Mujica 所支配的舞台！",
+      "en": "Tsumo! Behold the stage of Ave Mujica!",
+      "ja": "ツモ！これがAve Mujicaの世界ですわ！",
+      "zh_TW": "自摸！這便是 Ave Mujica 所支配的舞台！"
+    },
+    "pon": {
+      "zh_CN": "碰。这首乐章由我来调律。",
+      "en": "Pon. I shall tune this melody myself.",
+      "ja": "ポン。音色はわたくしが調律しますわ。",
+      "zh_TW": "碰。這首樂章由我來調律。"
+    },
+    "chi": {
+      "zh_CN": "吃。假面舞会的序曲才刚刚开始。",
+      "en": "Chi. The masquerade overture has only begun.",
+      "ja": "チー。序曲はこれからですの。",
+      "zh_TW": "吃。假面舞會的序曲才剛剛開始。"
+    },
+    "kan": {
+      "zh_CN": "杠！将舞台的幕布再拉高吧！",
+      "en": "Kan! Raise the masquerade curtains higher!",
+      "ja": "カン！舞台の幕をさらに上げなさい！",
+      "zh_TW": "槓！將舞台的幕布再拉高吧！"
+    },
+    "deal_in": {
+      "zh_CN": "唔……我竟然会在这种地方失态……！",
+      "en": "Tch... How could I make such an unsightly blunder...!",
+      "ja": "っ……わたくしが、このような失態を……！",
+      "zh_TW": "唔……我竟然會在這種地方失態……！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/sakiko/riichi.ogg",
+    "pon": "res://assets/audio/voices/sakiko/pon.ogg",
+    "chi": "res://assets/audio/voices/sakiko/chi.ogg",
+    "kan": "res://assets/audio/voices/sakiko/kan.ogg",
+    "ron": "res://assets/audio/voices/sakiko/ron.ogg",
+    "tsumo": "res://assets/audio/voices/sakiko/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/sakiko/deal_in.ogg"
+  }
+}

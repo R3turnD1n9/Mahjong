@@ -69,6 +69,7 @@ static var _speaker_tex_cache: Dictionary = {}
 static var _grabber_tex_cache: Dictionary = {}
 static var _gear_tex_cache: Dictionary = {}
 static var _question_tex_cache: Dictionary = {}
+static var _power_tex_cache: Dictionary = {}
 
 static func apply_label(lbl: Label, size: int = 12, color: Color = TEXT_MAIN) -> void:
 	lbl.add_theme_font_size_override("font_size", snap_font_size(size))
@@ -420,6 +421,26 @@ static func get_gear_icon(tint: Color = Color("#9aa6ba")) -> ImageTexture:
 	_gear_tex_cache[key] = tex
 	return tex
 
+static func _rasterize_outlined_icon_18x18(rows: Array, highlight_col: Color, body_col: Color) -> ImageTexture:
+	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(18):
+		var r: String = rows[y]
+		for x in range(18):
+			if r[x] == "#":
+				im.set_pixel(x, y, highlight_col if (x + y <= 14 or y <= 2) else body_col)
+			else:
+				var adj := false
+				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + off.x
+					var ny: int = y + off.y
+					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
+						adj = true
+						break
+				if adj:
+					im.set_pixel(x, y, Color("#111722"))
+	return ImageTexture.create_from_image(im)
+
 static func get_question_icon(accent: Color = NEON_AMBER) -> ImageTexture:
 	## Bold 18x18 pixel-art '?' icon for the square top-right Guide button.
 	var key := accent.to_html(false)
@@ -445,26 +466,37 @@ static func get_question_icon(accent: Color = NEON_AMBER) -> ImageTexture:
 		"..................",
 		"..................",
 	]
-	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
-	im.fill(Color(0, 0, 0, 0))
-	for y in range(18):
-		var r: String = rows[y]
-		for x in range(18):
-			if r[x] == "#":
-				var c := Color("#fff3db") if (x + y <= 14 or y <= 2) else accent.lightened(0.35)
-				im.set_pixel(x, y, c)
-			else:
-				var adj := false
-				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var nx: int = x + off.x
-					var ny: int = y + off.y
-					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
-						adj = true
-						break
-				if adj:
-					im.set_pixel(x, y, Color("#111722"))
-	var tex := ImageTexture.create_from_image(im)
+	var tex := _rasterize_outlined_icon_18x18(rows, Color("#fff3db"), accent.lightened(0.35))
 	_question_tex_cache[key] = tex
+	return tex
+
+static func get_power_icon(accent: Color = NEON_CRIMSON) -> ImageTexture:
+	## Crisp 18x18 pixel-art power symbol for the square bottom-right Quit button.
+	var key := accent.to_html(false)
+	if _power_tex_cache.has(key):
+		return _power_tex_cache[key]
+	var rows := [
+		"..................",
+		"........##........",
+		"........##........",
+		"....##..##..##....",
+		"...###..##..###...",
+		"..###...##...###..",
+		"..##....##....##..",
+		".###....##....###.",
+		".##............##.",
+		".##............##.",
+		".##............##.",
+		".###..........###.",
+		"..###........###..",
+		"...####....####...",
+		"....##########....",
+		"......######......",
+		"..................",
+		"..................",
+	]
+	var tex := _rasterize_outlined_icon_18x18(rows, Color("#ffe6eb"), accent.lightened(0.38))
+	_power_tex_cache[key] = tex
 	return tex
 
 static func make_language_row(compact: bool = false, height: int = 25, on_changed: Callable = Callable()) -> Dictionary:

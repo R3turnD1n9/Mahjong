@@ -11,7 +11,7 @@ var _bg_tex: Texture2D = null
 var _bg_img: Image = null
 var _glow_tex: Texture2D = null
 var _bg_time: float = 0.0
-var _emblem_rects: Array[Dictionary] = []
+var _emblem_tex_rect: TextureRect = null
 var _rain_streaks: Array[Dictionary] = []
 var _glass_drops: Array[Dictionary] = []
 
@@ -73,10 +73,12 @@ func _exit_tree() -> void:
 		Settings.tile_back_color_changed.disconnect(_refresh_emblem_tiles)
 
 func _refresh_emblem_tiles(_color_id: String = "") -> void:
-	for item in _emblem_rects:
-		var r: TextureRect = item["rect"]
-		if is_instance_valid(r):
-			r.texture = TileAtlas.get_hand_tex_by_code(str(item["code"]))
+	if not is_instance_valid(_emblem_tex_rect):
+		return
+	var col := Settings.tile_back_color if Settings.tile_back_color in ["green", "blue", "yellow", "pink"] else "green"
+	var tex := _load_tex("res://assets/ui/emblem_%s.png" % col)
+	if tex != null:
+		_emblem_tex_rect.texture = tex
 
 func _load_tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -382,58 +384,44 @@ func _build_ui() -> void:
 	_guide_btn.add_child(q_icon)
 	add_child(_guide_btn)
 
-	# Bottom-right clean Quit button (24px crisp pixel font!)
-	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(132, 36), 24)
-	_quit_btn.position = Vector2(806, 486)
+	# Bottom-right exact square crimson power-icon Quit button matching top-right '?'
+	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(36, 36), 12)
+	_quit_btn.position = Vector2(906, 488)
+	_quit_btn.size = Vector2(36, 36)
 	_quit_btn.pressed.connect(func(): get_tree().quit())
+	var p_icon := TextureRect.new()
+	p_icon.texture = NeonStyle.get_power_icon(NeonStyle.NEON_CRIMSON)
+	p_icon.set_anchors_preset(Control.PRESET_CENTER)
+	p_icon.custom_minimum_size = Vector2(20, 20)
+	p_icon.size = Vector2(20, 20)
+	p_icon.position = Vector2(-10, -10)
+	p_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quit_btn.add_child(p_icon)
 	add_child(_quit_btn)
 
 	# === CENTERED ELEGANT STACK ===
-	# 1. Three-tile Mahjong emblem (1m / 7z elevated / 6z)
-	var emblem := Control.new()
-	emblem.position = Vector2(422, 34)
-	emblem.size = Vector2(116, 56)
-	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(emblem)
+	# 1. Three-tile 3D-perspective Mahjong emblem (1m / 7z 中 / 6z 發)
+	_emblem_tex_rect = TextureRect.new()
+	_emblem_tex_rect.position = Vector2(408, 28)
+	_emblem_tex_rect.size = Vector2(144, 78)
+	_emblem_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_emblem_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_emblem_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_emblem_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_emblem_tex_rect)
+	_refresh_emblem_tiles()
 
-	var emblem_tiles := [
-		{"code": "1m", "pos": Vector2(0, 8), "sz": Vector2(32, 44)},
-		{"code": "7z", "pos": Vector2(40, 0), "sz": Vector2(36, 50)},
-		{"code": "6z", "pos": Vector2(84, 8), "sz": Vector2(32, 44)},
-	]
-	var sh_sb := StyleBoxFlat.new()
-	sh_sb.bg_color = Color(0.0, 0.0, 0.0, 0.48)
-	sh_sb.set_corner_radius_all(6)
-	for td in emblem_tiles:
-		var sh := Panel.new()
-		sh.add_theme_stylebox_override("panel", sh_sb)
-		sh.position = td["pos"] + Vector2(2, 3)
-		sh.size = td["sz"]
-		emblem.add_child(sh)
-		var tr := TextureRect.new()
-		tr.texture = TileAtlas.get_hand_tex_by_code(td["code"])
-		tr.position = td["pos"]
-		tr.size = td["sz"]
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		emblem.add_child(tr)
-		_emblem_rects.append({"rect": tr, "code": td["code"]})
-
-	# 2. Title & Subtitle
+	# 2. Title (48px = 4x12px crisp pixel font, no subtitle line)
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(180, 94)
-	_title_lbl.size = Vector2(600, 40)
+	_title_lbl.position = Vector2(180, 102)
+	_title_lbl.size = Vector2(600, 56)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(_title_lbl, 36, NeonStyle.NEON_AMBER)
+	_title_lbl.add_theme_font_size_override("font_size", 48)
 	add_child(_title_lbl)
-
-	_subtitle_lbl = Label.new()
-	_subtitle_lbl.position = Vector2(180, 136)
-	_subtitle_lbl.size = Vector2(600, 18)
-	_subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_subtitle_lbl, 12, NeonStyle.NEON_CYAN)
-	add_child(_subtitle_lbl)
 
 	# 3. Centered Menu Card Stack (416px wide at x=272, y=166)
 	var menu_vb := VBoxContainer.new()
@@ -535,6 +523,7 @@ func _build_ui() -> void:
 		Settings.player_character_id = cid
 		Settings.save_settings()
 		GameSession.player_character_id = cid
+		GameSession.player_character_skin = Settings.get_character_skin(cid)
 		_refresh_texts()
 	)
 	add_child(_char_modal)
@@ -677,9 +666,9 @@ func _on_locale_changed(_code: String) -> void:
 
 func _refresh_texts() -> void:
 	_title_lbl.text = I18n.t("title_main_short")
-	_subtitle_lbl.text = I18n.t("title_sub_elegant")
 	_guide_btn.tooltip_text = I18n.t("menu_guide")
-	_quit_btn.text = I18n.t("menu_quit")
+	_quit_btn.text = ""
+	_quit_btn.tooltip_text = I18n.t("menu_quit")
 
 	var norm_mode := Settings.normalize_match_mode(Settings.match_mode)
 	var mode_full_key := "mode_" + norm_mode + "_full"
@@ -704,11 +693,14 @@ func _refresh_texts() -> void:
 	})
 	_stats_badge_lbl.text = I18n.t("home_stats_badge")
 
-	var prof := CharacterRegistry.get_character(Settings.player_character_id)
+	var prof := CharacterRegistry.resolve_character(Settings.player_character_id, Settings.get_character_skin(Settings.player_character_id))
 	if prof == null:
 		prof = CharacterRegistry.get_default_character()
 	_char_title_lbl.text = I18n.t("home_char")
-	_char_sub_lbl.text = prof.get_display_name() if prof != null else ""
+	if prof != null and prof.has_skins() and prof.active_skin_id != "":
+		_char_sub_lbl.text = "%s (%s)" % [prof.get_display_name(), prof.get_skin_display_name()]
+	else:
+		_char_sub_lbl.text = prof.get_display_name() if prof != null else ""
 
 	_settings_title_lbl.text = I18n.t("home_settings")
 	_settings_sub_lbl.text = I18n.t("home_settings_sub")
@@ -716,7 +708,7 @@ func _refresh_texts() -> void:
 func _on_solo_pressed() -> void:
 	SfxManager.play("riichi")
 	GameSession.sync_from_settings_for_solo()
-	var prof := CharacterRegistry.get_character(GameSession.player_character_id)
+	var prof := CharacterRegistry.resolve_character(GameSession.player_character_id, GameSession.player_character_skin)
 	var accent := prof.accent_color if prof != null else NeonStyle.NEON_AMBER
 	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)
 

@@ -19,11 +19,21 @@ func _ready() -> void:
 
 	# 2. Verify CharacterRegistry discovery & extensibility API
 	var chars := CharacterRegistry.get_all_characters()
-	if chars.size() < 4:
-		printerr("[FAIL] Expected >= 4 built-in characters, got %d" % chars.size())
+	if chars.size() < 6:
+		printerr("[FAIL] Expected >= 6 built-in characters, got %d" % chars.size())
 		errs += 1
 	else:
 		print("  [OK] CharacterRegistry loaded %d characters: %s" % [chars.size(), str(CharacterRegistry.get_character_ids())])
+
+	# Verify Sakiko multi-skin resolution (Oblivionis <-> Casual Uniform)
+	var sakiko := CharacterRegistry.get_character("sakiko")
+	var s_obl := CharacterRegistry.resolve_character("sakiko:oblivionis")
+	var s_uni := CharacterRegistry.resolve_character("sakiko:uniform")
+	if sakiko == null or not sakiko.has_skins() or s_obl == null or s_uni == null or s_obl.portrait_half == s_uni.portrait_half or s_uni.get_full_spec() != "sakiko:uniform":
+		printerr("[FAIL] Sakiko skin resolution check failed")
+		errs += 1
+	else:
+		print("  [OK] Sakiko skin resolution verified (%s <-> %s)" % [s_obl.active_skin_id, s_uni.active_skin_id])
 
 	# Dynamically register a 5th custom character to verify future extensibility
 	var custom := CharacterProfile.new()

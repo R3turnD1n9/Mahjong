@@ -1,0 +1,115 @@
+{
+  "id": "roxy",
+  "sort_order": 5,
+  "names": {
+    "zh_CN": "洛琪希",
+    "en": "Roxy Migurdia",
+    "ja": "ロキシー",
+    "zh_TW": "洛琪希"
+  },
+  "titles": {
+    "zh_CN": "水圣级魔术师 · 精密控场",
+    "en": "Water Saint Mage · Arcane Control",
+    "ja": "水聖級魔術師 · 精密術式",
+    "zh_TW": "水聖級魔術師 · 精密控場"
+  },
+  "bios": {
+    "zh_CN": "来自魔大陆的米格路迪亚族天才魔导师，水蓝色双麻花辫与尖顶魔女帽是她的标志，总能以冷静严谨的推演掌控牌局。",
+    "en": "A Water Saint-tier Migurd mage with twin blue braids and a pointed wizard hat who treats every hand like precise spellcraft.",
+    "ja": "水色の三つ編みと三角帽子がトレードマークの水聖級魔術師。冷静な理論で対局を読み切る。",
+    "zh_TW": "來自魔大陸的米格路迪亞族天才魔導師，水藍色雙麻花辮與尖頂魔女帽是她的標誌，總能以冷靜嚴謹的推演掌控牌局。"
+  },
+  "accent_color": "#4da6ff",
+  "secondary_color": "#c9e8ff",
+  "vfx_theme": "azure_rune",
+  "assets": {
+    "portrait_half": "res://assets/characters/roxy/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/roxy/avatar_neutral.png",
+      "confident": "res://assets/characters/roxy/avatar_confident.png",
+      "sweat": "res://assets/characters/roxy/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/roxy/half_blink_1.png",
+        "res://assets/characters/roxy/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/roxy/half_act_0.png",
+        "res://assets/characters/roxy/half_act_1.png",
+        "res://assets/characters/roxy/half_act_2.png",
+        "res://assets/characters/roxy/half_act_3.png",
+        "res://assets/characters/roxy/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/roxy/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/roxy/avatar_act_1.png",
+        "res://assets/characters/roxy/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/roxy/avatar_confident_2.png",
+        "sweat": "res://assets/characters/roxy/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.28,
+    "defense_bias": 0.78,
+    "flush_weight": 0.35,
+    "dama_bias": 0.28,
+    "riichi_aggression": 0.62
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。术式已经构筑完毕。",
+      "en": "Riichi. The spell formula is complete.",
+      "ja": "リーチです。術式は完成しました。",
+      "zh_TW": "立直。術式已經構築完畢。"
+    },
+    "ron": {
+      "zh_CN": "荣和！我已经看穿这手了。",
+      "en": "Ron! Read right through your discard.",
+      "ja": "ロン！見切りましたよ。",
+      "zh_TW": "榮和！我已經看穿這手了。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。正如魔术基础理论一般呢。",
+      "en": "Tsumo. Textbook arcane execution.",
+      "ja": "ツモ。魔術の基礎通りですね。",
+      "zh_TW": "自摸。正如魔術基礎理論一般呢。"
+    },
+    "pon": {
+      "zh_CN": "碰。这张我收下了。",
+      "en": "Pon. I'll take that tile.",
+      "ja": "ポン。いただきます。",
+      "zh_TW": "碰。這張我收下了。"
+    },
+    "chi": {
+      "zh_CN": "吃。魔力回路连接完成。",
+      "en": "Chi. Linking the mana flow.",
+      "ja": "チー。流れを繋ぎます。",
+      "zh_TW": "吃。魔力迴路連接完成。"
+    },
+    "kan": {
+      "zh_CN": "杠！开启魔力增幅吧！",
+      "en": "Kan! Amplifying arcane output!",
+      "ja": "カン！魔力を増幅させますよ！",
+      "zh_TW": "槓！開啟魔力增幅吧！"
+    },
+    "deal_in": {
+      "zh_CN": "唔……居然算漏了这一手吗！？",
+      "en": "Urk—did my calculation miss that?!",
+      "ja": "っ……読みを外しましたか！？",
+      "zh_TW": "唔……居然算漏了這一手嗎！？"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/roxy/riichi.ogg",
+    "pon": "res://assets/audio/voices/roxy/pon.ogg",
+    "chi": "res://assets/audio/voices/roxy/chi.ogg",
+    "kan": "res://assets/audio/voices/roxy/kan.ogg",
+    "ron": "res://assets/audio/voices/roxy/ron.ogg",
+    "tsumo": "res://assets/audio/voices/roxy/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/roxy/deal_in.ogg"
+  }
+}

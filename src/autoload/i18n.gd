@@ -22,6 +22,7 @@ func _ready() -> void:
 	_load_all_catalogs()
 	_load_fonts()
 	_build_theme()
+	_sync_window_title()
 
 func _load_all_catalogs() -> void:
 	for code in SUPPORTED_LOCALES:
@@ -78,14 +79,20 @@ func get_font(locale_code: String = "") -> Font:
 		return _fonts["zh_CN"]
 	return null
 
+func _sync_window_title() -> void:
+	if not DisplayServer.get_name().to_lower().contains("headless"):
+		DisplayServer.window_set_title(t("game_title"))
+
 func set_locale(code: String) -> void:
 	if code not in SUPPORTED_LOCALES:
 		push_warning("Unsupported locale: " + code)
 		return
 	if current_locale == code:
+		_sync_window_title()
 		return
 	current_locale = code
 	_apply_font_to_theme()
+	_sync_window_title()
 	locale_changed.emit(current_locale)
 
 func cycle_locale() -> String:
