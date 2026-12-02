@@ -107,16 +107,16 @@ func _run_qa_flow() -> void:
 	for prof in CharacterRegistry.get_all_characters():
 		total_voices += prof.voices.size()
 		total_anim_frames += prof.half_blink_frames.size() + prof.half_action_frames.size() + prof.avatar_action_frames.size()
-	_assert_true(total_voices == 28, "All 28 character voice clips loaded (%d/28)" % total_voices)
-	_assert_true(total_anim_frames == 36, "All 36 character animation frames loaded (%d/36)" % total_anim_frames)
+	_assert_true(total_voices == 42, "All 42 character voice clips loaded (%d/42)" % total_voices)
+	_assert_true(total_anim_frames == 54, "All 54 character animation frames loaded (%d/54)" % total_anim_frames)
 
-	# 2. Load redesigned v0.2.0 Title Screen (vintage tavern pixel art + 1.png centered cards)
+	# 2. Load redesigned Title Screen
 	var title_scene := (load("res://src/scenes/title_screen.tscn") as PackedScene).instantiate()
 	add_child(title_scene)
 	await _wait_frames(10)
 	_assert_true(title_scene._solo_btn != null and title_scene._lan_btn != null, "Title Screen has Solo & LAN cards")
 	_assert_true(title_scene._char_btn != null and title_scene._settings_btn != null, "Title Screen has Character Select & Settings cards")
-	_assert_true(title_scene._quit_btn.get_theme_font_size("font_size") == 24, "Quit button uses larger 24px pixel font")
+	_assert_true(title_scene._quit_btn.size == Vector2(36, 36) and title_scene._quit_btn.get_child_count() > 0, "Quit button is 36x36 square power icon")
 	await _snap("qa_m3_01_title.png")
 
 	# Open Character Select Modal -> select Rin (triggers glasses-adjust + cyan glint)
@@ -129,10 +129,16 @@ func _run_qa_flow() -> void:
 	await _click_control(title_scene._char_modal._char_buttons["rin"])
 	await get_tree().create_timer(0.30).timeout
 	await _snap("qa_m3_02_char_rin.png")
-	await _click_control(title_scene._char_modal._char_buttons["tsumugi"])
+	await _click_control(title_scene._char_modal._char_buttons["sakiko"])
+	await _wait_frames(3)
+	_assert_true(title_scene._char_modal._skin_row.visible and title_scene._char_modal._skin_buttons.has("uniform"), "Sakiko skin selector visible with uniform skin")
+	await _click_control(title_scene._char_modal._skin_buttons["uniform"])
+	await _wait_frames(3)
+	_assert_true(Settings.get_character_skin("sakiko") == "uniform", "Sakiko skin switched to uniform")
+	await _click_control(title_scene._char_modal._char_buttons["rin"])
 	await _click_control(title_scene._char_modal._confirm_btn)
 	await _wait_frames(4)
-	_assert_true(not title_scene._char_modal.visible and Settings.player_character_id == "tsumugi", "Character Select confirmed Tsumugi and closed")
+	_assert_true(not title_scene._char_modal.visible and Settings.player_character_id == "rin", "Character Select confirmed Rin and closed")
 
 	# Open Settings Modal -> verify 4P/3P match types, Windowed/Fullscreen, 4 languages
 	await _wait_frames(6)
@@ -156,8 +162,8 @@ func _run_qa_flow() -> void:
 	await _wait_frames(4)
 	_assert_true(not title_scene._settings_modal.visible, "Settings modal closed cleanly")
 
-	# Verify Game Guide button (left of Stats & Yaku) still works
-	_assert_true(title_scene._guide_btn != null and title_scene._guide_btn.position.x < title_scene._stats_btn.position.x, "Game Guide button exists to the left of Stats & Yaku")
+	# Verify Game Guide button still works
+	_assert_true(title_scene._guide_btn != null, "Game Guide button exists on Title Screen")
 	await _click_control(title_scene._guide_btn)
 	await _wait_frames(5)
 	_assert_true(title_scene._guide_modal.visible and title_scene._guide_modal.current_page == 0, "Game Guide modal opened on page 1")
@@ -181,7 +187,7 @@ func _run_qa_flow() -> void:
 		await _click_control(close_stats)
 	_assert_true(not title_scene._stats_overlay.visible, "Stats modal closed cleanly")
 
-	# Start Single-Round 4P match as Tsumugi to visually inspect 3D Table + Hover River Highlight
+	# Start Single-Round 4P match as Rin to visually inspect 3D Table + Hover River Highlight
 	GameSession.sync_from_settings_for_solo()
 	GameSession.match_mode = "4p_single"
 	title_scene.queue_free()
@@ -218,13 +224,14 @@ func _run_qa_flow() -> void:
 			await _click_control(b)
 			break
 
-	# Toggle 2x speed and play full round to finish, capturing early / mid / hover-highlight / late table states
-	await _click_control(table._btn_speed)
+	# Toggle fast AI speed and play full round to finish, capturing early / mid / hover-highlight / late table states
+	Settings.ai_speed_fast = true
+	table._refresh_top_bar()
 	var early_snapped := false
 	var mid_snapped := false
 	var late_snapped := false
 	var ticks := 0
-	while not table._result_overlay.visible and ticks < 2400:
+	while not table._result_overlay.visible and ticks < 5400:
 		ticks += 1
 		await get_tree().process_frame
 
@@ -292,6 +299,9 @@ func _run_qa_flow() -> void:
 				else:
 					var fb := _last_clickable_tile_btn(table)
 					if fb != null: await _click_control(fb)
+			elif act["action"] == "ankan" or act["action"] == "shouminkan":
+				var kb := _find_action_button(table, I18n.t("act_kan"))
+				if kb != null: await _click_control(kb)
 			else:
 				var fb := _last_clickable_tile_btn(table)
 				if fb != null: await _click_control(fb)

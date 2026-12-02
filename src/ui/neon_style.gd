@@ -65,9 +65,562 @@ static func apply_button_style(btn: Button, accent: Color, font_size: int = 12) 
 	btn.add_theme_color_override("font_disabled_color", Color("#56647a"))
 	btn.add_theme_font_size_override("font_size", fs)
 
+static var _speaker_tex_cache: Dictionary = {}
+static var _grabber_tex_cache: Dictionary = {}
+static var _gear_tex_cache: Dictionary = {}
+static var _question_tex_cache: Dictionary = {}
+static var _power_tex_cache: Dictionary = {}
+
 static func apply_label(lbl: Label, size: int = 12, color: Color = TEXT_MAIN) -> void:
 	lbl.add_theme_font_size_override("font_size", snap_font_size(size))
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.65))
 	lbl.add_theme_constant_override("shadow_offset_x", 1)
 	lbl.add_theme_constant_override("shadow_offset_y", 1)
+
+static func get_speaker_icon(muted: bool, accent: Color) -> ImageTexture:
+	var key := "%s:%s" % ["mute" if muted else "on", accent.to_html(false)]
+	if _speaker_tex_cache.has(key):
+		return _speaker_tex_cache[key]
+
+	var im := Image.create(14, 14, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var body_col := Color("#5f6d87") if muted else Color("#f4f6fb")
+	var wave_col := accent
+	var x_col := Color("#ff4d6a")
+
+	# Pixel speaker cone (x=2..7)
+	var rows := [
+		"..............",
+		".......#......",
+		"......##......",
+		".....###......",
+		"..######......",
+		"..######......",
+		"..######......",
+		"..######......",
+		"..######......",
+		"..######......",
+		".....###......",
+		"......##......",
+		".......#......",
+		"..............",
+	]
+	for y in range(14):
+		var r: String = rows[y]
+		for x in range(14):
+			if r[x] == "#":
+				im.set_pixel(x, y, body_col)
+
+	if muted:
+		for i in range(5):
+			im.set_pixel(9 + i, 4 + i, x_col)
+			im.set_pixel(13 - i, 4 + i, x_col)
+	else:
+		# Two crisp pixel sound arcs
+		for p in [Vector2i(9, 5), Vector2i(10, 6), Vector2i(10, 7), Vector2i(9, 8)]:
+			im.set_pixel(p.x, p.y, wave_col)
+		for p in [Vector2i(11, 3), Vector2i(12, 4), Vector2i(12, 5), Vector2i(12, 6), Vector2i(12, 7), Vector2i(12, 8), Vector2i(12, 9), Vector2i(11, 10)]:
+			im.set_pixel(p.x, p.y, wave_col)
+
+	var tex := ImageTexture.create_from_image(im)
+	_speaker_tex_cache[key] = tex
+	return tex
+
+static func _get_slider_grabber(accent: Color) -> ImageTexture:
+	var key := accent.to_html(false)
+	if _grabber_tex_cache.has(key):
+		return _grabber_tex_cache[key]
+	var w := 10
+	var h := 16
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(h):
+		for x in range(w):
+			if (x == 0 or x == w - 1) and (y == 0 or y == h - 1):
+				continue
+			if x == 0 or x == w - 1 or y == 0 or y == h - 1:
+				im.set_pixel(x, y, Color("#0a101d"))
+			elif y <= 2:
+				im.set_pixel(x, y, accent.lightened(0.35))
+			elif y >= h - 3:
+				im.set_pixel(x, y, accent.darkened(0.30))
+			else:
+				im.set_pixel(x, y, accent)
+	var tex := ImageTexture.create_from_image(im)
+	_grabber_tex_cache[key] = tex
+	return tex
+
+static func make_audio_slider_row(
+	label_text: String,
+	accent: Color,
+	initial_enabled: bool,
+	initial_volume: float,
+	on_toggle: Callable,
+	on_slide: Callable,
+	on_commit: Callable
+) -> Dictionary:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+
+	var mute_btn := Button.new()
+	mute_btn.custom_minimum_size = Vector2(28, 24)
+	mute_btn.focus_mode = Control.FOCUS_NONE
+	mute_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.add_child(mute_btn)
+
+	var icon_tr := TextureRect.new()
+	icon_tr.set_anchors_preset(Control.PRESET_CENTER)
+	icon_tr.custom_minimum_size = Vector2(14, 14)
+	icon_tr.size = Vector2(14, 14)
+	icon_tr.position = Vector2(-7, -7)
+	icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mute_btn.add_child(icon_tr)
+
+	var name_lbl := Label.new()
+	name_lbl.text = label_text
+	name_lbl.custom_minimum_size = Vector2(78, 0)
+	name_lbl.clip_text = true
+	row.add_child(name_lbl)
+
+	var slider := HSlider.new()
+	slider.min_value = 0.0
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value = clampf(initial_volume, 0.0, 1.0)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.custom_minimum_size = Vector2(96, 18)
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.add_child(slider)
+
+	var pct_lbl := Label.new()
+	pct_lbl.custom_minimum_size = Vector2(36, 0)
+	pct_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(pct_lbl)
+
+	var track_sb := StyleBoxFlat.new()
+	track_sb.bg_color = Color("#0c1424")
+	track_sb.border_color = Color("#2a3d61")
+	track_sb.set_border_width_all(1)
+	track_sb.set_corner_radius_all(2)
+	track_sb.content_margin_top = 4
+	track_sb.content_margin_bottom = 4
+
+	var fill_active_sb := StyleBoxFlat.new()
+	fill_active_sb.bg_color = accent
+	fill_active_sb.set_corner_radius_all(2)
+	fill_active_sb.content_margin_top = 4
+	fill_active_sb.content_margin_bottom = 4
+
+	var fill_muted_sb := StyleBoxFlat.new()
+	fill_muted_sb.bg_color = Color("#3a4861")
+	fill_muted_sb.set_corner_radius_all(2)
+	fill_muted_sb.content_margin_top = 4
+	fill_muted_sb.content_margin_bottom = 4
+
+	slider.add_theme_stylebox_override("slider", track_sb)
+
+	var sync_visual := func(enabled: bool, vol: float) -> void:
+		var is_muted := (not enabled) or (vol <= 0.001)
+		var btn_acc := Color("#465570") if is_muted else accent
+		apply_button_style(mute_btn, btn_acc, 12)
+		icon_tr.texture = get_speaker_icon(is_muted, accent)
+		apply_label(name_lbl, 12, Color("#73829e") if is_muted else accent)
+		var col_use := Color("#4e5e7a") if is_muted else accent
+		var fill_sb := fill_muted_sb if is_muted else fill_active_sb
+		slider.add_theme_stylebox_override("grabber_area", fill_sb)
+		slider.add_theme_stylebox_override("grabber_area_highlight", fill_sb)
+		var g_tex := _get_slider_grabber(col_use)
+		slider.add_theme_icon_override("grabber", g_tex)
+		slider.add_theme_icon_override("grabber_highlight", _get_slider_grabber(col_use.lightened(0.20)))
+		slider.set_value_no_signal(clampf(vol, 0.0, 1.0))
+		pct_lbl.text = "OFF" if is_muted else ("%d%%" % int(roundf(vol * 100.0)))
+		apply_label(pct_lbl, 12, Color("#6a7994") if is_muted else TEXT_MAIN)
+
+	sync_visual.call(initial_enabled, initial_volume)
+
+	mute_btn.pressed.connect(func():
+		on_toggle.call()
+	)
+	slider.value_changed.connect(func(v: float):
+		on_slide.call(v)
+	)
+	slider.drag_ended.connect(func(_changed: bool):
+		on_commit.call()
+	)
+
+	return {
+		"row": row,
+		"mute_btn": mute_btn,
+		"slider": slider,
+		"pct_lbl": pct_lbl,
+		"name_lbl": name_lbl,
+		"sync": sync_visual,
+	}
+
+static func make_setting_audio_row(kind: String, on_updated: Callable = Callable()) -> Dictionary:
+	var cfgs := {
+		"bgm": {"i18n": "opt_bgm", "accent": NEON_MAGENTA, "en_prop": "bgm_enabled", "vol_prop": "bgm_volume"},
+		"voice": {"i18n": "opt_voice", "accent": NEON_AMBER, "en_prop": "voice_enabled", "vol_prop": "voice_volume"},
+		"sound": {"i18n": "opt_sound", "accent": NEON_GREEN, "en_prop": "sound_enabled", "vol_prop": "sound_volume"},
+	}
+	var cfg: Dictionary = cfgs[kind]
+	var en_prop: String = cfg["en_prop"]
+	var vol_prop: String = cfg["vol_prop"]
+	var accent: Color = cfg["accent"]
+	var i18n_key: String = cfg["i18n"]
+
+	var ctrl_ref: Dictionary = {}
+	ctrl_ref.merge(make_audio_slider_row(
+		I18n.t(i18n_key), accent,
+		bool(Settings.get(en_prop)), float(Settings.get(vol_prop)),
+		func():
+			var next_en := not bool(Settings.get(en_prop))
+			Settings.set(en_prop, next_en)
+			if next_en and float(Settings.get(vol_prop)) <= 0.05:
+				Settings.set(vol_prop, 0.75)
+			Settings.save_settings()
+			SfxManager.play("hover")
+			ctrl_ref["sync"].call(bool(Settings.get(en_prop)), float(Settings.get(vol_prop)))
+			if on_updated.is_valid():
+				on_updated.call(),
+		func(v: float):
+			Settings.set(vol_prop, v)
+			if v > 0.001:
+				Settings.set(en_prop, true)
+			Settings.notify_settings_changed()
+			ctrl_ref["sync"].call(bool(Settings.get(en_prop)), float(Settings.get(vol_prop))),
+		func():
+			Settings.save_settings()
+			if kind == "sound":
+				SfxManager.play("hover")
+			if on_updated.is_valid():
+				on_updated.call()
+	))
+	ctrl_ref["i18n_key"] = i18n_key
+	ctrl_ref["en_prop"] = en_prop
+	ctrl_ref["vol_prop"] = vol_prop
+	return ctrl_ref
+
+static func make_chamfered_bezel_tex(w: int, h: int, cut: int = 3) -> ImageTexture:
+	# Compact pixel-beveled cyber chassis texture matching the octagonal center compass
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(h):
+		for x in range(w):
+			var d_edge := mini(mini(x, w - 1 - x), mini(y, h - 1 - y))
+			var d_diag := mini(
+				mini(x + y - cut, (w - 1 - x) + y - cut),
+				mini(x + (h - 1 - y) - cut, (w - 1 - x) + (h - 1 - y) - cut)
+			)
+			var d := mini(d_edge, d_diag)
+			if d < 0:
+				continue
+			var col := Color("#121a2d")
+			if d == 0:
+				col = Color("#080c16")
+			elif d == 1:
+				if x <= 2 and y > cut and y < h - 1 - cut:
+					col = Color("#34b8d6")
+				elif x >= w - 3 and y > cut and y < h - 1 - cut:
+					col = Color("#d98f32")
+				elif y <= 2:
+					col = Color("#5472ab")
+				else:
+					col = Color("#28395c")
+			elif d == 2:
+				col = Color("#1d2b47")
+			im.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(im)
+
+static func make_rounded_bezel_tex(w: int, h: int, radius: float = 5.5) -> ImageTexture:
+	# Rounded pixel-beveled chassis texture matching the rounded corners of hand tiles
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var hx := float(w - 1) * 0.5
+	var hy := float(h - 1) * 0.5
+	var r := minf(radius, minf(hx, hy))
+	for y in range(h):
+		for x in range(w):
+			var px := absf(float(x) - hx) - (hx - r)
+			var py := absf(float(y) - hy) - (hy - r)
+			var dist_out := Vector2(maxf(px, 0.0), maxf(py, 0.0)).length() + minf(maxf(px, py), 0.0) - r
+			if dist_out > 0.35:
+				continue
+			var col := Color("#121a2d")
+			if dist_out > -0.75:
+				col = Color("#080c16")
+			elif dist_out > -1.85:
+				if float(x) <= 2.5 and float(y) > r and float(y) < float(h - 1) - r:
+					col = Color("#34b8d6")
+				elif float(x) >= float(w) - 3.5 and float(y) > r and float(y) < float(h - 1) - r:
+					col = Color("#d98f32")
+				elif float(y) <= 2.5:
+					col = Color("#5472ab")
+				else:
+					col = Color("#28395c")
+			elif dist_out > -2.85:
+				col = Color("#1d2b47")
+			im.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(im)
+
+static func get_gear_icon(tint: Color = Color("#9aa6ba")) -> ImageTexture:
+	## 18x18 pixel-art metallic grey gear icon for the consolidated top-right table button.
+	var key := tint.to_html(false)
+	if _gear_tex_cache.has(key):
+		return _gear_tex_cache[key]
+	var rows := [
+		"..................".strip_edges(),
+		".......####.......",
+		"...##..####..##...",
+		"..###.######.###..",
+		"..##############..",
+		"...############...",
+		"..#####....#####..",
+		".######....######.",
+		".#####......#####.",
+		".#####......#####.",
+		".######....######.",
+		"..#####....#####..",
+		"...############...",
+		"..##############..",
+		"..###.######.###..",
+		"...##..####..##...",
+		".......####.......",
+		"..................".strip_edges(),
+	]
+	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(18):
+		var r: String = rows[y]
+		for x in range(18):
+			if r[x] == "#":
+				var d2 := (float(x) - 8.5) * (float(x) - 8.5) + (float(y) - 8.5) * (float(y) - 8.5)
+				var c := tint
+				if x + y <= 14:
+					c = tint.lightened(0.28)
+				elif x + y >= 21 or (d2 < 14.0 and x + y >= 17):
+					c = tint.darkened(0.26)
+				im.set_pixel(x, y, c)
+			else:
+				var adj := false
+				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + off.x
+					var ny: int = y + off.y
+					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
+						adj = true
+						break
+				if adj:
+					im.set_pixel(x, y, Color("#111722"))
+	var tex := ImageTexture.create_from_image(im)
+	_gear_tex_cache[key] = tex
+	return tex
+
+static func _rasterize_outlined_icon_18x18(rows: Array, highlight_col: Color, body_col: Color) -> ImageTexture:
+	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(18):
+		var r: String = rows[y]
+		for x in range(18):
+			if r[x] == "#":
+				im.set_pixel(x, y, highlight_col if (x + y <= 14 or y <= 2) else body_col)
+			else:
+				var adj := false
+				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + off.x
+					var ny: int = y + off.y
+					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
+						adj = true
+						break
+				if adj:
+					im.set_pixel(x, y, Color("#111722"))
+	return ImageTexture.create_from_image(im)
+
+static func get_question_icon(accent: Color = NEON_AMBER) -> ImageTexture:
+	## Bold 18x18 pixel-art '?' icon for the square top-right Guide button.
+	var key := accent.to_html(false)
+	if _question_tex_cache.has(key):
+		return _question_tex_cache[key]
+	var rows := [
+		"..................",
+		".....########.....",
+		"...############...",
+		"..####......####..",
+		"..###........###..",
+		"..###........###..",
+		"............###...",
+		"..........####....",
+		"........####......",
+		".......###........",
+		".......###........",
+		".......###........",
+		"..................",
+		".......###........",
+		".......###........",
+		".......###........",
+		"..................",
+		"..................",
+	]
+	var tex := _rasterize_outlined_icon_18x18(rows, Color("#fff3db"), accent.lightened(0.35))
+	_question_tex_cache[key] = tex
+	return tex
+
+static func get_power_icon(accent: Color = NEON_CRIMSON) -> ImageTexture:
+	## Crisp 18x18 pixel-art power symbol for the square bottom-right Quit button.
+	var key := accent.to_html(false)
+	if _power_tex_cache.has(key):
+		return _power_tex_cache[key]
+	var rows := [
+		"..................",
+		"........##........",
+		"........##........",
+		"....##..##..##....",
+		"...###..##..###...",
+		"..###...##...###..",
+		"..##....##....##..",
+		".###....##....###.",
+		".##............##.",
+		".##............##.",
+		".##............##.",
+		".###..........###.",
+		"..###........###..",
+		"...####....####...",
+		"....##########....",
+		"......######......",
+		"..................",
+		"..................",
+	]
+	var tex := _rasterize_outlined_icon_18x18(rows, Color("#ffe6eb"), accent.lightened(0.38))
+	_power_tex_cache[key] = tex
+	return tex
+
+static func make_language_row(compact: bool = false, height: int = 25, on_changed: Callable = Callable()) -> Dictionary:
+	## Shared 4-locale button row ordered strictly: zh_CN -> zh_TW -> en -> ja.
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4 if compact else 6)
+	var labels := (
+		{"zh_CN": "简体", "zh_TW": "繁體", "en": "EN", "ja": "日本語"}
+		if compact else
+		{"zh_CN": "简体中文", "zh_TW": "繁體中文", "en": "English", "ja": "日本語"}
+	)
+	var buttons: Dictionary = {}
+	var sync_fn := func() -> void:
+		for loc: String in I18n.SUPPORTED_LOCALES:
+			var b: Button = buttons[loc]
+			apply_button_style(b, NEON_GREEN if loc == I18n.current_locale else Color("#3a4966"), 12)
+	for loc: String in I18n.SUPPORTED_LOCALES:
+		var b := make_button(labels[loc], NEON_GREEN, Vector2(0, height), 12)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_l := loc
+		b.pressed.connect(func():
+			SfxManager.play("hover")
+			I18n.set_locale(cap_l)
+			Settings.locale = cap_l
+			Settings.save_settings()
+			sync_fn.call()
+			if on_changed.is_valid():
+				on_changed.call()
+		)
+		row.add_child(b)
+		buttons[loc] = b
+	sync_fn.call()
+	return {"row": row, "buttons": buttons, "sync": sync_fn}
+
+static func make_tile_color_row(height: int = 25, on_changed: Callable = Callable()) -> Dictionary:
+	## Shared 4-color tile back selector (green / blue / yellow / pink).
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var buttons: Dictionary = {}
+	var sync_fn := func() -> void:
+		for cid: String in Settings.TILE_BACK_COLORS:
+			var b: Button = buttons[cid]
+			b.text = I18n.t("tile_color_" + cid)
+			var acc := TileAtlas.get_color_accent(cid) if cid == Settings.tile_back_color else Color("#3a4966")
+			apply_button_style(b, acc, 12)
+	for cid: String in Settings.TILE_BACK_COLORS:
+		var b := make_button("", TileAtlas.get_color_accent(cid), Vector2(0, height), 12)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_c := cid
+		b.pressed.connect(func():
+			SfxManager.play("hover")
+			Settings.set_tile_back_color(cap_c)
+			sync_fn.call()
+			if on_changed.is_valid():
+				on_changed.call()
+		)
+		row.add_child(b)
+		buttons[cid] = b
+	sync_fn.call()
+	return {"row": row, "buttons": buttons, "sync": sync_fn}
+
+static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable = Callable()) -> Dictionary:
+	## Shared 2-column grid: Ri-Ho-Naki-Kiri controls (理/和/鸣/切) + speed, helper, shake, display.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	var buttons: Dictionary = {}
+
+	var sync_fn := func() -> void:
+		var entries := [
+			["auto_sort", "%s: %s" % [I18n.t("opt_auto_sort"), "ON" if Settings.auto_sort_enabled else "OFF"], NEON_GREEN, Settings.auto_sort_enabled],
+			["auto_win", "%s: %s" % [I18n.t("opt_auto_win"), "ON" if Settings.auto_win_enabled else "OFF"], NEON_CRIMSON, Settings.auto_win_enabled],
+			["no_call", "%s: %s" % [I18n.t("opt_no_call"), "ON" if Settings.no_call_enabled else "OFF"], NEON_MAGENTA, Settings.no_call_enabled],
+			["auto_tsumogiri", "%s: %s" % [I18n.t("opt_auto_tsumogiri"), "ON" if Settings.auto_tsumogiri_enabled else "OFF"], NEON_AMBER, Settings.auto_tsumogiri_enabled],
+			["speed", "%s: %s" % [I18n.t("opt_speed_short"), "2x" if Settings.ai_speed_fast else "1x"], NEON_AMBER, Settings.ai_speed_fast],
+			["helper", "%s: %s" % [I18n.t("opt_helper"), "ON" if Settings.helper_enabled else "OFF"], NEON_CYAN, Settings.helper_enabled],
+			["shake", "%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"], NEON_GREEN, Settings.discard_shake_enabled],
+			["display", "%s: %s" % [I18n.t("menu_resolution"), I18n.t("res_fullscreen") if Settings.fullscreen else I18n.t("res_windowed")], Color("#5bbcff"), Settings.fullscreen],
+		]
+		for e in entries:
+			var b: Button = buttons[e[0]]
+			b.text = e[1]
+			apply_button_style(b, e[2] if e[3] else Color("#3a4966"), 12)
+
+	var toggle_actions := {
+		"auto_sort": func():
+			Settings.auto_sort_enabled = not Settings.auto_sort_enabled
+			Settings.save_settings(),
+		"auto_win": func():
+			Settings.auto_win_enabled = not Settings.auto_win_enabled
+			Settings.save_settings(),
+		"no_call": func():
+			Settings.no_call_enabled = not Settings.no_call_enabled
+			Settings.save_settings(),
+		"auto_tsumogiri": func():
+			Settings.auto_tsumogiri_enabled = not Settings.auto_tsumogiri_enabled
+			Settings.save_settings(),
+		"speed": func():
+			Settings.ai_speed_fast = not Settings.ai_speed_fast
+			Settings.save_settings(),
+		"helper": func():
+			Settings.helper_enabled = not Settings.helper_enabled
+			Settings.save_settings(),
+		"shake": func():
+			Settings.discard_shake_enabled = not Settings.discard_shake_enabled
+			Settings.save_settings(),
+		"display": func():
+			Settings.set_fullscreen(not Settings.fullscreen),
+	}
+
+	for id: String in ["auto_sort", "auto_win", "no_call", "auto_tsumogiri", "speed", "helper", "shake", "display"]:
+		var b := make_button("", NEON_CYAN, Vector2(0, btn_height), 12)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_id := id
+		b.pressed.connect(func():
+			SfxManager.play("hover")
+			(toggle_actions[cap_id] as Callable).call()
+			sync_fn.call()
+			if on_changed.is_valid():
+				on_changed.call(cap_id)
+		)
+		grid.add_child(b)
+		buttons[id] = b
+
+	sync_fn.call()
+	return {"grid": grid, "buttons": buttons, "sync": sync_fn}

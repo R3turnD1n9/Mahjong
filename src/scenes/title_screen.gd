@@ -11,7 +11,7 @@ var _bg_tex: Texture2D = null
 var _bg_img: Image = null
 var _glow_tex: Texture2D = null
 var _bg_time: float = 0.0
-var _emblem_rects: Array[Dictionary] = []
+var _emblem_tex_rect: TextureRect = null
 var _rain_streaks: Array[Dictionary] = []
 var _glass_drops: Array[Dictionary] = []
 
@@ -34,12 +34,18 @@ var _settings_sub_lbl: Label
 
 var _guide_btn: Button
 var _stats_btn: Button
+var _stats_title_lbl: Label
+var _stats_sub_lbl: Label
+var _stats_badge_lbl: Label
 var _quit_btn: Button
+
+const ReplayModalCls = preload("res://src/ui/replay_modal.gd")
 
 var _vfx: VfxOverlay
 var _char_modal: CharacterSelectModal
 var _settings_modal: SettingsModal
 var _guide_modal: GuideModal
+var _replay_modal: ColorRect
 var _stats_overlay: Control
 var _stats_panel: PanelContainer
 
@@ -67,10 +73,12 @@ func _exit_tree() -> void:
 		Settings.tile_back_color_changed.disconnect(_refresh_emblem_tiles)
 
 func _refresh_emblem_tiles(_color_id: String = "") -> void:
-	for item in _emblem_rects:
-		var r: TextureRect = item["rect"]
-		if is_instance_valid(r):
-			r.texture = TileAtlas.get_hand_tex_by_code(str(item["code"]))
+	if not is_instance_valid(_emblem_tex_rect):
+		return
+	var col := Settings.tile_back_color if Settings.tile_back_color in ["green", "blue", "yellow", "pink"] else "green"
+	var tex := _load_tex("res://assets/ui/emblem_%s.png" % col)
+	if tex != null:
+		_emblem_tex_rect.texture = tex
 
 func _load_tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -135,7 +143,7 @@ func _init_dynamic_rain() -> void:
 				"width": float(p["w"]),
 			})
 
-	# Delicate translucent glass moisture trickles (subtle elongated water sheen, no stark white dots!)
+	# Delicate translucent glass moisture trickles (subtle elongated water sheen)
 	var glass_panes := [
 		{"rect": Rect2(784, 154, 70, 164), "arch_h": 26.0, "count": 8},
 		{"rect": Rect2(717, 184, 33, 126), "arch_h": 17.0, "count": 4},
@@ -173,7 +181,7 @@ func _pane_top_y(r: Rect2, arch_h: float, x: float) -> float:
 	return r.position.y + arch_h * (1.0 - sqrt(maxf(0.0, 1.0 - nx * nx)))
 
 func _draw() -> void:
-	# 1. Wide-angle vintage jazz lounge pixel-art backdrop
+	# 1. Refined vintage jazz tavern pixel-art backdrop
 	if _bg_tex != null:
 		draw_texture_rect(_bg_tex, Rect2(0, 0, 960, 540), false)
 	else:
@@ -184,7 +192,6 @@ func _draw() -> void:
 	_draw_glow(Vector2(822, 232), 78.0, Color(0.28, 0.88, 0.98, 0.13 * bokeh_pulse))
 	_draw_glow(Vector2(735, 246), 48.0, Color(0.28, 0.86, 0.96, 0.10 * (0.78 + 0.22 * sin(_bg_time * 1.45 + 1.2))))
 	_draw_glow(Vector2(480, 266), 115.0, Color(0.25, 0.82, 0.96, 0.09 * (0.80 + 0.20 * sin(_bg_time * 0.9 + 2.1))))
-	# Subtle twinkling city bokeh glow behind rainy right glass
 	_draw_glow(Vector2(834, 276), 24.0, Color(0.26, 0.96, 0.94, 0.12 * (0.65 + 0.35 * sin(_bg_time * 1.8))))
 	_draw_glow(Vector2(824, 294), 22.0, Color(1.0, 0.72, 0.34, 0.11 * (0.65 + 0.35 * sin(_bg_time * 1.3 + 2.2))))
 
@@ -205,7 +212,6 @@ func _draw() -> void:
 		var edge_fade := clampf(minf((p_tip.y - top_y) / 14.0, (r.end.y - p_tip.y) / 14.0), 0.12, 1.0)
 		var base_a: float = float(s["alpha"]) * edge_fade
 		var w: float = float(s["width"])
-		# 3-segment tapered rain streak (faint mist tail -> soft mid -> delicate tip), occluded by wooden mullions
 		var seg_alphas := [0.28, 0.62, 1.0]
 		for k in range(3):
 			var t0 := float(k) / 3.0
@@ -216,7 +222,6 @@ func _draw() -> void:
 			if _is_glass_px(mid_pt.x, mid_pt.y):
 				draw_line(a_pt, b_pt, Color(0.68, 0.92, 1.0, base_a * seg_alphas[k]), w)
 
-	# Delicate translucent glass moisture trickles (tiny vertical water sheen, zero harsh white pinheads)
 	for gd in _glass_drops:
 		var r: Rect2 = gd["rect"]
 		var arch_h: float = float(gd["arch_h"])
@@ -233,24 +238,19 @@ func _draw() -> void:
 			continue
 		var fade := clampf(minf((gy - top_y) / 18.0, (r.end.y - gy) / 18.0), 0.0, 1.0)
 		var tint := Color(1.0, 0.86, 0.62) if bool(gd["warm"]) else Color(0.66, 0.94, 1.0)
-		# Ultra-faint tapered wet trail behind the droplet
 		var tr_top := maxf(top_y + 3.0, gy - 9.0)
 		if _is_glass_px(gx, (tr_top + gy) * 0.5):
 			draw_line(Vector2(gx, tr_top), Vector2(gx, gy - 1.5), Color(tint.r, tint.g, tint.b, 0.11 * fade), 0.8)
-		# Tiny elongated vertical water droplet: subtle dark refraction + soft translucent highlight
 		draw_rect(Rect2(gx - 0.5, gy - 1.4, 1.2, 2.4), Color(0.05, 0.16, 0.24, 0.24 * fade))
 		draw_rect(Rect2(gx - 0.5, gy - 0.8, 1.0, 1.4), Color(tint.r, tint.g, tint.b, 0.34 * fade))
 		draw_rect(Rect2(gx - 0.3, gy + 0.2, 0.8, 0.8), Color(0.92, 0.98, 1.0, 0.42 * fade))
 
-	# 3. Dynamic warm Edison pendant lamps & mahogany pillar wall sconces (organic tungsten breathing!)
+	# 3. Dynamic warm Edison pendant lamps & mahogany pillar wall sconces (14 sources)
 	var lamps := [
-		# Pillar wall sconces (foreground left & right)
 		{"pos": Vector2(97, 171),  "r": 108.0, "a": 0.24, "f": 2.1, "ph": 0.0},
 		{"pos": Vector2(861, 171), "r": 108.0, "a": 0.24, "f": 1.85, "ph": 1.9},
-		# Left alcove warm lamps
 		{"pos": Vector2(124, 203), "r": 46.0,  "a": 0.16, "f": 2.4, "ph": 0.7},
 		{"pos": Vector2(216, 220), "r": 38.0,  "a": 0.14, "f": 2.2, "ph": 2.6},
-		# Ceiling Edison pendants (Row 1 -> Row 4 receding into depth)
 		{"pos": Vector2(256, 95),  "r": 72.0,  "a": 0.22, "f": 1.7, "ph": 0.4},
 		{"pos": Vector2(479, 95),  "r": 76.0,  "a": 0.20, "f": 1.5, "ph": 1.3},
 		{"pos": Vector2(702, 95),  "r": 72.0,  "a": 0.22, "f": 1.9, "ph": 2.8},
@@ -260,13 +260,11 @@ func _draw() -> void:
 		{"pos": Vector2(368, 179), "r": 30.0,  "a": 0.14, "f": 2.6, "ph": 1.7},
 		{"pos": Vector2(479, 179), "r": 32.0,  "a": 0.13, "f": 2.5, "ph": 5.1},
 		{"pos": Vector2(591, 179), "r": 30.0,  "a": 0.14, "f": 2.4, "ph": 2.3},
-		# Distant warm amber jazz bar counter
 		{"pos": Vector2(632, 260), "r": 76.0,  "a": 0.15, "f": 1.3, "ph": 3.1},
 	]
 	for lp in lamps:
 		var f: float = float(lp["f"])
 		var ph: float = float(lp["ph"])
-		# Smooth warm tungsten filament breath + micro shimmer
 		var pulse := 0.80 + 0.15 * sin(_bg_time * f + ph) + 0.05 * sin(_bg_time * (f * 3.7) + ph * 2.1)
 		var pos: Vector2 = lp["pos"]
 		var rad: float = float(lp["r"])
@@ -303,189 +301,165 @@ func _make_menu_card(accent: Color, bg_fill: Color, sz: Vector2, border_w: int =
 	btn.add_theme_stylebox_override("pressed", press_sb)
 	return btn
 
+func _make_wide_card(
+	parent: Control,
+	accent: Color,
+	bg_fill: Color,
+	height: int,
+	icon_txt: String,
+	sub_color: Color,
+	on_pressed: Callable
+) -> Dictionary:
+	var btn := _make_menu_card(accent, bg_fill, Vector2(416, height))
+	btn.pressed.connect(on_pressed)
+	parent.add_child(btn)
+
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.add_theme_constant_override("separation", 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(hb)
+
+	var pad_l := Control.new()
+	pad_l.custom_minimum_size = Vector2(6, 0)
+	pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(pad_l)
+
+	var icon := Label.new()
+	icon.text = icon_txt
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(icon, 12, accent)
+	hb.add_child(icon)
+
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", 3)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(mid)
+
+	var title_l := Label.new()
+	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(title_l, 24, Color.WHITE)
+	mid.add_child(title_l)
+
+	var sub_l := Label.new()
+	sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(sub_l, 12, sub_color)
+	mid.add_child(sub_l)
+
+	var badge_l := Label.new()
+	badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(badge_l, 12, accent)
+	hb.add_child(badge_l)
+
+	var pad_r := Control.new()
+	pad_r.custom_minimum_size = Vector2(8, 0)
+	pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(pad_r)
+
+	return {"btn": btn, "title": title_l, "sub": sub_l, "badge": badge_l}
+
 func _build_ui() -> void:
-	# Top-right utility shortcuts (Game Guide + Stats & Yaku)
-	_guide_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(112, 28), 12)
-	_guide_btn.position = Vector2(704, 18)
+	# Top-right exact square bold '?' icon button opening Game Guide
+	_guide_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(36, 36), 12)
+	_guide_btn.position = Vector2(906, 16)
+	_guide_btn.size = Vector2(36, 36)
 	_guide_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_guide_modal.open_guide(0)
 	)
+	var q_icon := TextureRect.new()
+	q_icon.texture = NeonStyle.get_question_icon(NeonStyle.NEON_AMBER)
+	q_icon.set_anchors_preset(Control.PRESET_CENTER)
+	q_icon.custom_minimum_size = Vector2(20, 20)
+	q_icon.size = Vector2(20, 20)
+	q_icon.position = Vector2(-10, -10)
+	q_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	q_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	q_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	q_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_guide_btn.add_child(q_icon)
 	add_child(_guide_btn)
 
-	_stats_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(112, 28), 12)
-	_stats_btn.position = Vector2(824, 18)
-	_stats_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_open_stats_modal()
-	)
-	add_child(_stats_btn)
-
-	# Bottom-right clean Quit button (24px crisp pixel font!)
-	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(132, 36), 24)
-	_quit_btn.position = Vector2(806, 486)
+	# Bottom-right exact square crimson power-icon Quit button matching top-right '?'
+	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(36, 36), 12)
+	_quit_btn.position = Vector2(906, 488)
+	_quit_btn.size = Vector2(36, 36)
 	_quit_btn.pressed.connect(func(): get_tree().quit())
+	var p_icon := TextureRect.new()
+	p_icon.texture = NeonStyle.get_power_icon(NeonStyle.NEON_CRIMSON)
+	p_icon.set_anchors_preset(Control.PRESET_CENTER)
+	p_icon.custom_minimum_size = Vector2(20, 20)
+	p_icon.size = Vector2(20, 20)
+	p_icon.position = Vector2(-10, -10)
+	p_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	p_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	p_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	p_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quit_btn.add_child(p_icon)
 	add_child(_quit_btn)
 
-	# === CENTERED ELEGANT STACK (1.png layout) ===
-	# 1. Three-tile Mahjong emblem (1m / 7z elevated / 6z)
-	var emblem := Control.new()
-	emblem.position = Vector2(422, 46)
-	emblem.size = Vector2(116, 56)
-	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(emblem)
+	# === CENTERED ELEGANT STACK ===
+	# 1. Three-tile 3D-perspective Mahjong emblem (1m / 7z 中 / 6z 發)
+	_emblem_tex_rect = TextureRect.new()
+	_emblem_tex_rect.position = Vector2(408, 28)
+	_emblem_tex_rect.size = Vector2(144, 78)
+	_emblem_tex_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_emblem_tex_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_emblem_tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_emblem_tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_emblem_tex_rect)
+	_refresh_emblem_tiles()
 
-	var emblem_tiles := [
-		{"code": "1m", "pos": Vector2(0, 8), "sz": Vector2(32, 44)},
-		{"code": "7z", "pos": Vector2(40, 0), "sz": Vector2(36, 50)},
-		{"code": "6z", "pos": Vector2(84, 8), "sz": Vector2(32, 44)},
-	]
-	for td in emblem_tiles:
-		var sh := ColorRect.new()
-		sh.color = Color(0.0, 0.0, 0.0, 0.50)
-		sh.position = td["pos"] + Vector2(2, 3)
-		sh.size = td["sz"]
-		emblem.add_child(sh)
-		var tr := TextureRect.new()
-		tr.texture = TileAtlas.get_hand_tex_by_code(td["code"])
-		tr.position = td["pos"]
-		tr.size = td["sz"]
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		emblem.add_child(tr)
-		_emblem_rects.append({"rect": tr, "code": td["code"]})
-
-	# 2. Title & Subtitle
+	# 2. Title (48px = 4x12px crisp pixel font, no subtitle line)
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(180, 108)
-	_title_lbl.size = Vector2(600, 40)
+	_title_lbl.position = Vector2(180, 102)
+	_title_lbl.size = Vector2(600, 56)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(_title_lbl, 36, NeonStyle.NEON_AMBER)
+	_title_lbl.add_theme_font_size_override("font_size", 48)
 	add_child(_title_lbl)
 
-	_subtitle_lbl = Label.new()
-	_subtitle_lbl.position = Vector2(180, 152)
-	_subtitle_lbl.size = Vector2(600, 18)
-	_subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_subtitle_lbl, 12, NeonStyle.NEON_CYAN)
-	add_child(_subtitle_lbl)
-
-	# 3. Centered Menu Card Stack (416px wide at x=272, y=194)
+	# 3. Centered Menu Card Stack (416px wide at x=272, y=166)
 	var menu_vb := VBoxContainer.new()
-	menu_vb.position = Vector2(272, 192)
-	menu_vb.size = Vector2(416, 250)
-	menu_vb.add_theme_constant_override("separation", 12)
+	menu_vb.position = Vector2(272, 166)
+	menu_vb.size = Vector2(416, 290)
+	menu_vb.add_theme_constant_override("separation", 10)
 	add_child(menu_vb)
 
 	# Card 1: SOLO MODE (Amber)
-	_solo_btn = _make_menu_card(NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), Vector2(416, 72))
-	_solo_btn.pressed.connect(_on_solo_pressed)
-	menu_vb.add_child(_solo_btn)
-
-	var solo_hb := HBoxContainer.new()
-	solo_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	solo_hb.add_theme_constant_override("separation", 12)
-	solo_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_solo_btn.add_child(solo_hb)
-
-	var solo_pad_l := Control.new()
-	solo_pad_l.custom_minimum_size = Vector2(6, 0)
-	solo_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_pad_l)
-
-	var solo_icon := Label.new()
-	solo_icon.text = "▶"
-	solo_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	solo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(solo_icon, 12, NeonStyle.NEON_AMBER)
-	solo_hb.add_child(solo_icon)
-
-	var solo_mid := VBoxContainer.new()
-	solo_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	solo_mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	solo_mid.add_theme_constant_override("separation", 4)
-	solo_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_mid)
-
-	_solo_title_lbl = Label.new()
-	_solo_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_title_lbl, 24, Color.WHITE)
-	solo_mid.add_child(_solo_title_lbl)
-
-	_solo_sub_lbl = Label.new()
-	_solo_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_sub_lbl, 12, Color("#d4b483"))
-	solo_mid.add_child(_solo_sub_lbl)
-
-	_solo_badge_lbl = Label.new()
-	_solo_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_solo_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_badge_lbl, 12, NeonStyle.NEON_AMBER)
-	solo_hb.add_child(_solo_badge_lbl)
-
-	var solo_pad_r := Control.new()
-	solo_pad_r.custom_minimum_size = Vector2(8, 0)
-	solo_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_pad_r)
+	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 66, "▶", Color("#d4b483"), _on_solo_pressed)
+	_solo_btn = solo_c["btn"]
+	_solo_title_lbl = solo_c["title"]
+	_solo_sub_lbl = solo_c["sub"]
+	_solo_badge_lbl = solo_c["badge"]
 
 	# Card 2: LAN MULTIPLAYER (Cyan)
-	_lan_btn = _make_menu_card(NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), Vector2(416, 72))
-	_lan_btn.pressed.connect(_on_lan_pressed)
-	menu_vb.add_child(_lan_btn)
+	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 66, "◈", Color("#88c4dc"), _on_lan_pressed)
+	_lan_btn = lan_c["btn"]
+	_lan_title_lbl = lan_c["title"]
+	_lan_sub_lbl = lan_c["sub"]
+	_lan_badge_lbl = lan_c["badge"]
 
-	var lan_hb := HBoxContainer.new()
-	lan_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lan_hb.add_theme_constant_override("separation", 12)
-	lan_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lan_btn.add_child(lan_hb)
+	# Card 3: STATS & YAKU GALLERY (directly under Multiplayer!)
+	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 60, "★", Color("#8fb4e0"), func():
+		SfxManager.play("hover")
+		_open_stats_modal()
+	)
+	_stats_btn = stats_c["btn"]
+	_stats_title_lbl = stats_c["title"]
+	_stats_sub_lbl = stats_c["sub"]
+	_stats_badge_lbl = stats_c["badge"]
 
-	var lan_pad_l := Control.new()
-	lan_pad_l.custom_minimum_size = Vector2(6, 0)
-	lan_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_pad_l)
-
-	var lan_icon := Label.new()
-	lan_icon.text = "◈"
-	lan_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lan_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(lan_icon, 12, NeonStyle.NEON_CYAN)
-	lan_hb.add_child(lan_icon)
-
-	var lan_mid := VBoxContainer.new()
-	lan_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lan_mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	lan_mid.add_theme_constant_override("separation", 4)
-	lan_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_mid)
-
-	_lan_title_lbl = Label.new()
-	_lan_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_title_lbl, 24, Color.WHITE)
-	lan_mid.add_child(_lan_title_lbl)
-
-	_lan_sub_lbl = Label.new()
-	_lan_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_sub_lbl, 12, Color("#88c4dc"))
-	lan_mid.add_child(_lan_sub_lbl)
-
-	_lan_badge_lbl = Label.new()
-	_lan_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lan_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_badge_lbl, 12, NeonStyle.NEON_CYAN)
-	lan_hb.add_child(_lan_badge_lbl)
-
-	var lan_pad_r := Control.new()
-	lan_pad_r.custom_minimum_size = Vector2(8, 0)
-	lan_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_pad_r)
-
-	# Row 3: Character Select (left) + Settings (right)
+	# Row 4: Character Select (left) + Settings (right)
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 12)
 	menu_vb.add_child(bottom_row)
 
-	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#1f0f24", 0.88), Vector2(202, 70))
+	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#1f0f24", 0.88), Vector2(202, 64))
 	_char_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_char_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -512,7 +486,7 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_char_sub_lbl, 12, Color("#d49fc8"))
 	char_vb.add_child(_char_sub_lbl)
 
-	_settings_btn = _make_menu_card(NeonStyle.NEON_GREEN, Color("#0c221a", 0.88), Vector2(202, 70))
+	_settings_btn = _make_menu_card(NeonStyle.NEON_GREEN, Color("#0c221a", 0.88), Vector2(202, 64))
 	_settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -549,6 +523,7 @@ func _build_ui() -> void:
 		Settings.player_character_id = cid
 		Settings.save_settings()
 		GameSession.player_character_id = cid
+		GameSession.player_character_skin = Settings.get_character_skin(cid)
 		_refresh_texts()
 	)
 	add_child(_char_modal)
@@ -562,6 +537,9 @@ func _build_ui() -> void:
 
 	_guide_modal = GuideModal.new()
 	add_child(_guide_modal)
+
+	_replay_modal = ReplayModalCls.new()
+	add_child(_replay_modal)
 
 	_stats_overlay = ColorRect.new()
 	_stats_overlay.color = Color(0.03, 0.05, 0.10, 0.82)
@@ -651,13 +629,26 @@ func _open_stats_modal() -> void:
 		hb.add_child(cl)
 		grid.add_child(cell)
 
+	var foot_hb := HBoxContainer.new()
+	foot_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot_hb.add_theme_constant_override("separation", 14)
+	vb.add_child(foot_hb)
+
+	var replay_btn := NeonStyle.make_button(I18n.t("replay_open_btn"), NeonStyle.NEON_CYAN, Vector2(160, 32), 12)
+	replay_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_stats_overlay.visible = false
+		if _replay_modal != null:
+			_replay_modal.open_replays()
+	)
+	foot_hb.add_child(replay_btn)
+
 	var close_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_AMBER, Vector2(140, 32), 12)
-	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	close_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_stats_overlay.visible = false
 	)
-	vb.add_child(close_btn)
+	foot_hb.add_child(close_btn)
 
 	_stats_overlay.visible = true
 
@@ -675,10 +666,9 @@ func _on_locale_changed(_code: String) -> void:
 
 func _refresh_texts() -> void:
 	_title_lbl.text = I18n.t("title_main_short")
-	_subtitle_lbl.text = I18n.t("title_sub_elegant")
-	_guide_btn.text = I18n.t("menu_guide")
-	_stats_btn.text = I18n.t("menu_stats")
-	_quit_btn.text = I18n.t("menu_quit")
+	_guide_btn.tooltip_text = I18n.t("menu_guide")
+	_quit_btn.text = ""
+	_quit_btn.tooltip_text = I18n.t("menu_quit")
 
 	var norm_mode := Settings.normalize_match_mode(Settings.match_mode)
 	var mode_full_key := "mode_" + norm_mode + "_full"
@@ -695,11 +685,22 @@ func _refresh_texts() -> void:
 	_lan_sub_lbl.text = I18n.t("home_lan_sub")
 	_lan_badge_lbl.text = I18n.t("home_lan_badge")
 
-	var prof := CharacterRegistry.get_character(Settings.player_character_id)
+	_stats_title_lbl.text = I18n.t("menu_stats")
+	_stats_sub_lbl.text = I18n.t("home_stats_sub_fmt", {
+		"matches": StatsManager.matches_played,
+		"got": StatsManager.get_unlocked_yaku_count(),
+		"total": StatsManager.ALL_YAKU_KEYS.size(),
+	})
+	_stats_badge_lbl.text = I18n.t("home_stats_badge")
+
+	var prof := CharacterRegistry.resolve_character(Settings.player_character_id, Settings.get_character_skin(Settings.player_character_id))
 	if prof == null:
 		prof = CharacterRegistry.get_default_character()
 	_char_title_lbl.text = I18n.t("home_char")
-	_char_sub_lbl.text = prof.get_display_name() if prof != null else ""
+	if prof != null and prof.has_skins() and prof.active_skin_id != "":
+		_char_sub_lbl.text = "%s (%s)" % [prof.get_display_name(), prof.get_skin_display_name()]
+	else:
+		_char_sub_lbl.text = prof.get_display_name() if prof != null else ""
 
 	_settings_title_lbl.text = I18n.t("home_settings")
 	_settings_sub_lbl.text = I18n.t("home_settings_sub")
@@ -707,7 +708,7 @@ func _refresh_texts() -> void:
 func _on_solo_pressed() -> void:
 	SfxManager.play("riichi")
 	GameSession.sync_from_settings_for_solo()
-	var prof := CharacterRegistry.get_character(GameSession.player_character_id)
+	var prof := CharacterRegistry.resolve_character(GameSession.player_character_id, GameSession.player_character_skin)
 	var accent := prof.accent_color if prof != null else NeonStyle.NEON_AMBER
 	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)
 

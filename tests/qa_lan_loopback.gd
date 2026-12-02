@@ -47,8 +47,8 @@ func _run_host() -> void:
 	print("[HOST] Starting LAN Host (%s)..." % _mode)
 	var err := LanNetwork.host_room({
 		"room_name": "Loopback Test Room",
-		"nick": "HostTsumugi",
-		"char_id": "tsumugi",
+		"nick": "HostRin",
+		"char_id": "rin",
 		"mode": _mode,
 		"ai_difficulty": "normal",
 		"aka_dora": true,

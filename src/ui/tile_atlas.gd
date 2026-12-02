@@ -94,10 +94,13 @@ static func get_hand_tex_by_code(code: String, color_id: String = "") -> Texture
 
 	for y in range(h):
 		for x in range(w):
-			# On front tiles, ONLY recolor the 3D back-depth border (top y<=5, right x>=41)
-			# so green bamboo/hatsu glyphs inside the ivory front face are NEVER altered!
-			if (not is_back) and (y > 5 and x < w - 3):
-				continue
+			# On front tiles, ONLY recolor the top 3D back-depth cap (y <= 7 near corners)
+			# so green bamboo/hatsu glyphs inside the ivory face are NEVER altered!
+			if not is_back:
+				if y > 7:
+					continue
+				if y >= 6 and x >= 5 and x < w - 5:
+					continue
 			var c := img.get_pixel(x, y)
 			if c.a < 0.5:
 				continue
@@ -114,22 +117,31 @@ static func get_hd_back_tex(color_id: String = "") -> Texture2D:
 	var cid := _active_color() if color_id == "" else color_id
 	if _hd_back_cache.has(cid):
 		return _hd_back_cache[cid]
-	if cid == "green":
+	if cid == "green" or not PALETTE_MAPS.has(cid):
 		var base := get_hd_tex_by_code("back")
 		_hd_back_cache[cid] = base
 		return base
 
-	# Build razor-sharp 480x660 mipmapped 3D back texture directly from recolored 40x55 hand/back face (<1ms!)
-	var hand_back := get_hand_tex_by_code("back", cid)
-	if hand_back == null:
-		return get_hd_tex_by_code("back")
-	var src_img := hand_back.get_image()
+	# Recolor full-bleed 504x660 back texture cleanly via its exact 42x55 pixel grid (<1ms)
+	var base_hd := get_hd_tex_by_code("back")
+	if base_hd == null:
+		return base_hd
+	var src_img := base_hd.get_image()
 	if src_img == null:
-		return get_hd_tex_by_code("back")
-	var face_img := src_img.get_region(Rect2i(1, 6, 40, 55))
-	face_img.resize(480, 660, Image.INTERPOLATE_NEAREST)
-	face_img.generate_mipmaps()
-	var out_tex := ImageTexture.create_from_image(face_img)
+		return base_hd
+	var small: Image = src_img.duplicate() as Image
+	small.resize(42, 55, Image.INTERPOLATE_NEAREST)
+	var pmap: Dictionary = PALETTE_MAPS[cid]
+	for y in range(55):
+		for x in range(42):
+			var c: Color = small.get_pixel(x, y)
+			var hex: String = c.to_html(false).to_lower()
+			if pmap.has(hex):
+				var nc: Color = pmap[hex]
+				small.set_pixel(x, y, Color(nc.r, nc.g, nc.b, c.a))
+	small.resize(504, 660, Image.INTERPOLATE_NEAREST)
+	small.generate_mipmaps()
+	var out_tex := ImageTexture.create_from_image(small)
 	_hd_back_cache[cid] = out_tex
 	return out_tex
 

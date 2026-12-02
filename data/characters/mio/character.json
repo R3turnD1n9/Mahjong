@@ -1,0 +1,115 @@
+{
+  "id": "mio",
+  "sort_order": 6,
+  "names": {
+    "zh_CN": "秋山 澪",
+    "en": "Mio Akiyama",
+    "ja": "秋山 澪",
+    "zh_TW": "秋山 澪"
+  },
+  "titles": {
+    "zh_CN": "轻音部贝斯手 · 稳健守备",
+    "en": "HTT Bassist · Steady Rhythm",
+    "ja": "放課後ティータイム · 堅実リズム",
+    "zh_TW": "輕音部貝斯手 · 穩健守備"
+  },
+  "bios": {
+    "zh_CN": "留着黑长直姬发式的轻音部左手贝斯手。虽然非常怕黑和惊吓，但在牌桌上有着如低音贝斯般踏实稳健的防守。",
+    "en": "Ho-kago Tea Time's shy left-handed bassist. Easily startled by scares, yet rock-solid on defense.",
+    "ja": "黒髪ストレートの恥ずかしがり屋な左利きベーシスト。怖がりでも麻雀の守備は堅実そのもの。",
+    "zh_TW": "留著黑長直姬髮式的輕音部左手貝斯手。雖然非常怕黑和驚嚇，但在牌桌上有著如低音貝斯般踏實穩健的防守。"
+  },
+  "accent_color": "#7289ff",
+  "secondary_color": "#f2f5ff",
+  "vfx_theme": "bass_pulse",
+  "assets": {
+    "portrait_half": "res://assets/characters/mio/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/mio/avatar_neutral.png",
+      "confident": "res://assets/characters/mio/avatar_confident.png",
+      "sweat": "res://assets/characters/mio/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/mio/half_blink_1.png",
+        "res://assets/characters/mio/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/mio/half_act_0.png",
+        "res://assets/characters/mio/half_act_1.png",
+        "res://assets/characters/mio/half_act_2.png",
+        "res://assets/characters/mio/half_act_3.png",
+        "res://assets/characters/mio/half_act_4.png"
+      ],
+      "avatar_blink": "res://assets/characters/mio/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/mio/avatar_act_1.png",
+        "res://assets/characters/mio/avatar_act_2.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/mio/avatar_confident_2.png",
+        "sweat": "res://assets/characters/mio/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.2,
+    "defense_bias": 0.9,
+    "flush_weight": 0.3,
+    "dama_bias": 0.4,
+    "riichi_aggression": 0.5
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立、立直……！心跳好快啊……！",
+      "en": "R-Riichi...! M-my heart is racing...!",
+      "ja": "り、リーチっ…！緊張してきた…！",
+      "zh_TW": "立、立直……！心跳好快啊……！"
+    },
+    "ron": {
+      "zh_CN": "荣和！……太好了，稳稳拿下了！",
+      "en": "Ron! ...Phew, nailed the beat!",
+      "ja": "ロン！…やった、決められたっ！",
+      "zh_TW": "榮和！……太好了，穩穩拿下了！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸♪ 正好踩在节拍上呢！",
+      "en": "Tsumo♪ Right on tempo!",
+      "ja": "ツモっ♪ ぴったりのリズムだね！",
+      "zh_TW": "自摸♪ 正好踩在節拍上呢！"
+    },
+    "pon": {
+      "zh_CN": "碰……！别打乱我的节奏！",
+      "en": "Pon...! Don't throw off my groove!",
+      "ja": "ポン…！リズム乱さないでよ！",
+      "zh_TW": "碰……！別打亂我的節奏！"
+    },
+    "chi": {
+      "zh_CN": "吃……这样就能跟上节拍了！",
+      "en": "Chi... back in rhythm!",
+      "ja": "チー…これでテンポ通りに！",
+      "zh_TW": "吃……這樣就能跟上節拍了！"
+    },
+    "kan": {
+      "zh_CN": "杠！吓我一跳啊真是的！",
+      "en": "Kan! Don't startle me like that!",
+      "ja": "カンっ！びっくりしたじゃないか！",
+      "zh_TW": "槓！嚇我一跳啊真是的！"
+    },
+    "deal_in": {
+      "zh_CN": "呀啊啊啊！！这样我以后怎么嫁人啊……！",
+      "en": "Kyaaa!! Nobody will ever marry me now...!",
+      "ja": "いやああっ！！もうお嫁に行けないよぉ…！",
+      "zh_TW": "呀啊啊啊！！這樣我以後怎麼嫁人啊……！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/mio/riichi.ogg",
+    "pon": "res://assets/audio/voices/mio/pon.ogg",
+    "chi": "res://assets/audio/voices/mio/chi.ogg",
+    "kan": "res://assets/audio/voices/mio/kan.ogg",
+    "ron": "res://assets/audio/voices/mio/ron.ogg",
+    "tsumo": "res://assets/audio/voices/mio/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/mio/deal_in.ogg"
+  }
+}

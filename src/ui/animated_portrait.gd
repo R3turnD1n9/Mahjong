@@ -37,6 +37,7 @@ func _ready() -> void:
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_blink_cooldown = _rng.randf_range(1.6, 4.0)
 	_action_cooldown = _rng.randf_range(3.5, 6.5)
 	_ensure_layers()

@@ -45,6 +45,7 @@ var _wait_code_lbl: Label
 var _wait_rules_lbl: Label
 var _wait_seats_box: HBoxContainer
 var _wait_char_btns: Dictionary = {}
+var _wait_skin_btn: Button
 var _wait_add_ai_btn: Button
 var _wait_start_btn: Button
 var _wait_leave_btn: Button
@@ -434,23 +435,52 @@ func _build_ui() -> void:
 	# Character picker strip inside waiting room
 	var char_row := HBoxContainer.new()
 	char_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	char_row.add_theme_constant_override("separation", 8)
+	char_row.add_theme_constant_override("separation", 6)
 	wvb.add_child(char_row)
 	var clbl := Label.new()
 	clbl.text = I18n.t("home_char") + ":"
 	NeonStyle.apply_label(clbl, 12, NeonStyle.NEON_MAGENTA)
 	char_row.add_child(clbl)
+
+	var char_scroll := ScrollContainer.new()
+	char_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	char_scroll.custom_minimum_size = Vector2(0, 32)
+	char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	char_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	char_row.add_child(char_scroll)
+
+	var char_strip := HBoxContainer.new()
+	char_strip.add_theme_constant_override("separation", 4)
+	char_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	char_scroll.add_child(char_strip)
+
 	for prof in CharacterRegistry.get_all_characters():
-		var cb := NeonStyle.make_button(prof.get_display_name(), prof.accent_color, Vector2(96, 26), 12)
+		var cb := NeonStyle.make_button(prof.get_display_name(), prof.accent_color, Vector2(72, 24), 12)
 		var cap_cid := prof.id
 		cb.pressed.connect(func():
 			SfxManager.play("hover")
 			Settings.player_character_id = cap_cid
 			Settings.save_settings()
-			LanNetwork.change_my_character(cap_cid)
+			LanNetwork.change_my_character(Settings.get_character_spec(cap_cid))
 		)
-		char_row.add_child(cb)
+		char_strip.add_child(cb)
 		_wait_char_btns[prof.id] = cb
+
+	_wait_skin_btn = NeonStyle.make_button(I18n.t("char_skin_lbl"), NeonStyle.NEON_AMBER, Vector2(126, 24), 12)
+	_wait_skin_btn.visible = false
+	_wait_skin_btn.pressed.connect(func():
+		var p := CharacterRegistry.get_character(Settings.player_character_id)
+		if p == null or not p.has_skins():
+			return
+		var ids := p.get_skin_ids()
+		var cur_sid := Settings.get_character_skin(p.id)
+		var cur_idx := ids.find(cur_sid)
+		var next_sid := ids[0 if cur_idx < 0 else ((cur_idx + 1) % ids.size())]
+		SfxManager.play("clack")
+		Settings.set_character_skin(p.id, next_sid)
+		LanNetwork.change_my_character(Settings.get_character_spec(p.id))
+	)
+	char_row.add_child(_wait_skin_btn)
 
 	# Waiting room footer actions
 	var wfoot := HBoxContainer.new()
@@ -598,7 +628,7 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 	for i in range(seats.size()):
 		var sd: Dictionary = seats[i]
 		var stype := str(sd.get("type", "empty"))
-		var prof := CharacterRegistry.get_character(str(sd.get("char_id", "tsumugi")))
+		var prof := CharacterRegistry.resolve_character(str(sd.get("char_id", "rin")))
 		if prof == null:
 			prof = CharacterRegistry.get_default_character()
 		var accent := prof.accent_color if stype != "empty" else Color("#354766")
@@ -664,10 +694,19 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 			)
 			svb.add_child(rbtn)
 
+	var cur_base_id := CharacterRegistry.split_spec(Settings.player_character_id)[0]
 	for cid in _wait_char_btns.keys():
-		var p := CharacterRegistry.get_character(cid)
-		var col := p.accent_color if (p != null and cid == Settings.player_character_id) else Color("#3a4966")
+		var p := CharacterRegistry.resolve_character(cid, Settings.get_character_skin(cid))
+		var col := p.accent_color if (p != null and cid == cur_base_id) else Color("#3a4966")
 		NeonStyle.apply_button_style(_wait_char_btns[cid], col, 12)
+	var sel_prof := CharacterRegistry.resolve_character(cur_base_id, Settings.get_character_skin(cur_base_id))
+	if _wait_skin_btn != null:
+		if sel_prof != null and sel_prof.has_skins():
+			_wait_skin_btn.visible = true
+			_wait_skin_btn.text = "%s: %s" % [I18n.t("char_skin_lbl"), sel_prof.get_skin_display_name()]
+			NeonStyle.apply_button_style(_wait_skin_btn, sel_prof.accent_color, 12)
+		else:
+			_wait_skin_btn.visible = false
 
 	var has_empty := false
 	for sd in seats:
@@ -687,7 +726,7 @@ func _on_create_room_pressed() -> void:
 	LanNetwork.host_room({
 		"room_name": _room_name_input.text,
 		"nick": _nick_input.text,
-		"char_id": Settings.player_character_id,
+		"char_id": Settings.get_character_spec(),
 		"mode": _create_mode,
 		"ai_difficulty": _create_diff,
 		"aka_dora": _create_aka,
@@ -701,7 +740,7 @@ func _on_direct_connect_pressed() -> void:
 	var target := _ip_input.text.strip_edges()
 	if target == "":
 		target = "127.0.0.1:%d" % LanNetwork.DEFAULT_GAME_PORT
-	LanNetwork.join_room(target, LanNetwork.DEFAULT_GAME_PORT, _nick_input.text, Settings.player_character_id)
+	LanNetwork.join_room(target, LanNetwork.DEFAULT_GAME_PORT, _nick_input.text, Settings.get_character_spec())
 
 func _on_join_by_code_pressed() -> void:
 	SfxManager.play("clack")
@@ -711,7 +750,7 @@ func _on_join_by_code_pressed() -> void:
 		_on_status_message(I18n.t("lan_err_code"), true)
 		return
 	_save_nickname()
-	LanNetwork.join_room(str(found.get("ip", "127.0.0.1")), int(found.get("port", LanNetwork.DEFAULT_GAME_PORT)), _nick_input.text, Settings.player_character_id)
+	LanNetwork.join_room(str(found.get("ip", "127.0.0.1")), int(found.get("port", LanNetwork.DEFAULT_GAME_PORT)), _nick_input.text, Settings.get_character_spec())
 
 func _on_room_state_changed(state: Dictionary) -> void:
 	if LanNetwork.in_room:

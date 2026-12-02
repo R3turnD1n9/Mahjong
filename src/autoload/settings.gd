@@ -16,8 +16,15 @@ var helper_enabled: bool = true
 var sound_enabled: bool = true
 var bgm_enabled: bool = true
 var voice_enabled: bool = true
+var sound_volume: float = 1.0
+var bgm_volume: float = 1.0
+var voice_volume: float = 1.0
 var discard_shake_enabled: bool = false
 var ai_speed_fast: bool = false
+var auto_sort_enabled: bool = true
+var auto_win_enabled: bool = false
+var no_call_enabled: bool = false
+var auto_tsumogiri_enabled: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
 
 # Solo match rule defaults (configurable inside Settings modal)
@@ -25,7 +32,8 @@ var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_s
 var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true
-var player_character_id: String = "tsumugi"
+var player_character_id: String = "rin"
+var player_character_skins: Dictionary = {}
 var player_nickname: String = ""
 
 func _ready() -> void:
@@ -45,8 +53,15 @@ func load_settings() -> void:
 	sound_enabled = bool(cfg.get_value("audio", "sound_enabled", true))
 	bgm_enabled = bool(cfg.get_value("audio", "bgm_enabled", true))
 	voice_enabled = bool(cfg.get_value("audio", "voice_enabled", true))
+	sound_volume = clampf(float(cfg.get_value("audio", "sound_volume", 1.0)), 0.0, 1.0)
+	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", 1.0)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
 	discard_shake_enabled = bool(cfg.get_value("gameplay", "discard_shake_enabled", false))
 	ai_speed_fast = bool(cfg.get_value("gameplay", "ai_speed_fast", false))
+	auto_sort_enabled = bool(cfg.get_value("gameplay", "auto_sort_enabled", true))
+	auto_win_enabled = bool(cfg.get_value("gameplay", "auto_win_enabled", false))
+	no_call_enabled = bool(cfg.get_value("gameplay", "no_call_enabled", false))
+	auto_tsumogiri_enabled = bool(cfg.get_value("gameplay", "auto_tsumogiri_enabled", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
 
@@ -54,7 +69,11 @@ func load_settings() -> void:
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
 	aka_dora_enabled = bool(cfg.get_value("rules", "aka_dora_enabled", true))
 	kuitan_allowed = bool(cfg.get_value("rules", "kuitan_allowed", true))
-	player_character_id = str(cfg.get_value("profile", "character_id", "tsumugi"))
+	player_character_id = str(cfg.get_value("profile", "character_id", "rin"))
+	if player_character_id in ["tsumugi", "momo", ""]:
+		player_character_id = "rin"
+	var raw_skins = cfg.get_value("profile", "character_skins", {})
+	player_character_skins = raw_skins.duplicate() if typeof(raw_skins) == TYPE_DICTIONARY else {}
 	player_nickname = str(cfg.get_value("profile", "nickname", ""))
 
 func save_settings() -> void:
@@ -66,8 +85,15 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
 	cfg.set_value("audio", "bgm_enabled", bgm_enabled)
 	cfg.set_value("audio", "voice_enabled", voice_enabled)
+	cfg.set_value("audio", "sound_volume", sound_volume)
+	cfg.set_value("audio", "bgm_volume", bgm_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("gameplay", "discard_shake_enabled", discard_shake_enabled)
 	cfg.set_value("gameplay", "ai_speed_fast", ai_speed_fast)
+	cfg.set_value("gameplay", "auto_sort_enabled", auto_sort_enabled)
+	cfg.set_value("gameplay", "auto_win_enabled", auto_win_enabled)
+	cfg.set_value("gameplay", "no_call_enabled", no_call_enabled)
+	cfg.set_value("gameplay", "auto_tsumogiri_enabled", auto_tsumogiri_enabled)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
 
 	cfg.set_value("rules", "match_mode", match_mode)
@@ -75,8 +101,12 @@ func save_settings() -> void:
 	cfg.set_value("rules", "aka_dora_enabled", aka_dora_enabled)
 	cfg.set_value("rules", "kuitan_allowed", kuitan_allowed)
 	cfg.set_value("profile", "character_id", player_character_id)
+	cfg.set_value("profile", "character_skins", player_character_skins)
 	cfg.set_value("profile", "nickname", player_nickname)
 	cfg.save(CFG_PATH)
+	settings_changed.emit()
+
+func notify_settings_changed() -> void:
 	settings_changed.emit()
 
 static func normalize_match_mode(raw: String) -> String:
@@ -142,3 +172,24 @@ func set_fullscreen(enabled: bool) -> void:
 	if not DisplayServer.get_name().to_lower().contains("headless"):
 		apply_display()
 	save_settings()
+
+func get_character_skin(char_id: String) -> String:
+	var parts := CharacterRegistry.split_spec(char_id)
+	if parts[1] != "":
+		return parts[1]
+	return str(player_character_skins.get(parts[0], ""))
+
+func set_character_skin(char_id: String, skin_id: String) -> void:
+	var base_id := CharacterRegistry.split_spec(char_id)[0]
+	if skin_id == "":
+		player_character_skins.erase(base_id)
+	else:
+		player_character_skins[base_id] = skin_id
+	save_settings()
+
+func get_character_spec(char_id: String = "") -> String:
+	var cid := char_id if char_id != "" else player_character_id
+	var prof := CharacterRegistry.resolve_character(cid, get_character_skin(cid))
+	if prof != null:
+		return prof.get_full_spec()
+	return CharacterRegistry.split_spec(cid)[0]

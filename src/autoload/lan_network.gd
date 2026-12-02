@@ -35,7 +35,7 @@ var _udp_bcast: PacketPeerUDP = null
 var _bcast_timer: float = 0.0
 var _discovered_rooms: Dictionary = {} # "ip:port" -> Dictionary (with last_seen_ms)
 var _pending_join_nick: String = ""
-var _pending_join_char: String = "tsumugi"
+var _pending_join_char: String = "rin"
 var _peer_to_seat: Dictionary = {}     # peer_id -> seat index (Host authoritative)
 var _my_seat: int = 0
 
@@ -225,7 +225,7 @@ func host_room(cfg: Dictionary) -> int:
 	for i in range(1, max_p):
 		if prefill_ai:
 			var cid: String = ai_chars[i - 1]
-			var prof := CharacterRegistry.get_character(cid)
+			var prof := CharacterRegistry.resolve_character(cid)
 			seats.append({
 				"type": "ai",
 				"peer_id": 0,
@@ -311,7 +311,7 @@ func host_add_ai() -> void:
 	for i in range(seats.size()):
 		if str(seats[i].get("type", "")) == "empty":
 			var cid := _pick_unused_char_id(seats)
-			var prof := CharacterRegistry.get_character(cid)
+			var prof := CharacterRegistry.resolve_character(cid)
 			seats[i] = {
 				"type": "ai",
 				"peer_id": 0,
@@ -351,7 +351,7 @@ func host_start_match() -> void:
 	for i in range(seats.size()):
 		if str(seats[i].get("type", "")) == "empty":
 			var cid := _pick_unused_char_id(seats)
-			var prof := CharacterRegistry.get_character(cid)
+			var prof := CharacterRegistry.resolve_character(cid)
 			seats[i] = {
 				"type": "ai",
 				"peer_id": 0,
@@ -377,15 +377,18 @@ func get_seat_for_peer(peer_id: int) -> int:
 	return int(_peer_to_seat.get(peer_id, -1))
 
 func _pick_distinct_char_ids(exclude_id: String, count: int) -> Array[String]:
+	var excl_base := CharacterRegistry.split_spec(exclude_id)[0]
 	var all_p := CharacterRegistry.get_all_characters()
 	var pool: Array[String] = []
 	for p in all_p:
-		if p.id != exclude_id:
+		if p.id != excl_base:
 			pool.append(p.id)
+	if pool.size() > 1:
+		pool.shuffle()
 	var out: Array[String] = []
 	for i in range(count):
 		if pool.is_empty():
-			out.append(exclude_id)
+			out.append(excl_base)
 		else:
 			out.append(pool[i % pool.size()])
 	return out
@@ -394,7 +397,7 @@ func _pick_unused_char_id(seats: Array) -> String:
 	var used := {}
 	for s in seats:
 		if str(s.get("type", "")) != "empty":
-			used[str(s.get("char_id", ""))] = true
+			used[CharacterRegistry.split_spec(str(s.get("char_id", "")))[0]] = true
 	for p in CharacterRegistry.get_all_characters():
 		if not used.has(p.id):
 			return p.id
@@ -534,7 +537,7 @@ func _rpc_match_starting(final_room: Dictionary) -> void:
 	GameSession.lan_seat_names.clear()
 	GameSession.lan_seat_is_human.clear()
 	for s in final_room.get("seats", []):
-		GameSession.lan_seat_char_ids.append(str(s.get("char_id", "tsumugi")))
+		GameSession.lan_seat_char_ids.append(str(s.get("char_id", "rin")))
 		GameSession.lan_seat_names.append(str(s.get("name", "Player")))
 		GameSession.lan_seat_is_human.append(str(s.get("type", "")) == "human")
 

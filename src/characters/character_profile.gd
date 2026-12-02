@@ -17,6 +17,9 @@ extends Resource
 @export var accent_color: Color = Color("#ffb84d")
 @export var secondary_color: Color = Color("#38e8ff")
 @export var vfx_theme: String = "amber_sparks"
+var sort_order: int = 100
+var active_skin_id: String = ""
+var skins: Array[Dictionary] = [] # Optional skin descriptors [{id, names, accent_color, secondary_color, vfx_theme, portrait_half, avatars, ...}]
 
 ## Loaded Texture2D resources
 var portrait_half: Texture2D = null
@@ -73,3 +76,70 @@ func get_voice(event_key: String) -> AudioStream:
 	if voices.has(event_key) and voices[event_key] != null:
 		return voices[event_key]
 	return null
+
+func has_skins() -> bool:
+	return skins.size() > 1
+
+func get_default_skin_id() -> String:
+	if skins.is_empty():
+		return ""
+	return str(skins[0].get("id", ""))
+
+func get_skin_ids() -> Array[String]:
+	var out: Array[String] = []
+	for sk in skins:
+		out.append(str(sk.get("id", "")))
+	return out
+
+func get_skin_display_name(skin_id: String = "") -> String:
+	var target := skin_id if skin_id != "" else active_skin_id
+	for sk in skins:
+		if str(sk.get("id", "")) == target:
+			var nd = sk.get("names", {})
+			if typeof(nd) == TYPE_DICTIONARY:
+				return I18n.pick_localized(nd, target)
+			return target
+	return ""
+
+func get_full_spec() -> String:
+	if active_skin_id != "" and active_skin_id != get_default_skin_id():
+		return "%s:%s" % [id, active_skin_id]
+	return id
+
+func resolve_skin(skin_id: String = "") -> CharacterProfile:
+	if skins.is_empty():
+		return self
+	var target := skin_id if skin_id != "" else get_default_skin_id()
+	var chosen: Dictionary = skins[0]
+	for sk in skins:
+		if str(sk.get("id", "")) == target:
+			chosen = sk
+			break
+	if str(chosen.get("id", "")) == active_skin_id and active_skin_id != "":
+		return self
+
+	var copy := CharacterProfile.new()
+	copy.id = id
+	copy.names = names
+	copy.titles = titles
+	copy.bios = bios
+	copy.lines = lines
+	copy.voices = voices
+	copy.ai_profile = ai_profile
+	copy.sort_order = sort_order
+	copy.skins = skins
+	copy.active_skin_id = str(chosen.get("id", ""))
+	copy.accent_color = chosen.get("accent_color", accent_color)
+	copy.secondary_color = chosen.get("secondary_color", secondary_color)
+	copy.vfx_theme = str(chosen.get("vfx_theme", vfx_theme))
+	copy.portrait_half = chosen.get("portrait_half", portrait_half)
+	copy.avatars = chosen.get("avatars", avatars)
+	copy.half_blink_frames = chosen.get("half_blink_frames", half_blink_frames)
+	copy.half_action_frames = chosen.get("half_action_frames", half_action_frames)
+	copy.avatar_blink_half_tex = chosen.get("avatar_blink_half_tex", avatar_blink_half_tex)
+	copy.avatar_blink_tex = chosen.get("avatar_blink_tex", avatar_blink_tex)
+	copy.avatar_action_lead_in = chosen.get("avatar_action_lead_in", avatar_action_lead_in)
+	copy.avatar_action_frames = chosen.get("avatar_action_frames", avatar_action_frames)
+	copy.avatar_action_lead_out = chosen.get("avatar_action_lead_out", avatar_action_lead_out)
+	copy.avatar_expr_alts = chosen.get("avatar_expr_alts", avatar_expr_alts)
+	return copy

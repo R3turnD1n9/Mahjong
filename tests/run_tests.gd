@@ -18,6 +18,7 @@ func _init() -> void:
 	_test_i18n_and_characters()
 	_test_full_ai_matches()
 	_test_sanma_rules_and_matches()
+	_test_meld_variants_and_draw_reveal()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -152,13 +153,19 @@ func _test_i18n_and_characters() -> void:
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.has("game_title") and parsed.has("yaku_riichi"), "Locale %s valid" % code)
 
-	# Verify all 4 character manifests exist and parse cleanly
-	for cid in ["tsumugi", "rin", "momo", "yoi"]:
+	# Verify all 6 character manifests exist and parse cleanly
+	for cid in ["rin", "yoi", "roxy", "mio", "neco_arc", "sakiko"]:
 		var txt := FileAccess.get_file_as_string("res://data/characters/%s/character.json" % cid)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.get("id", "") == cid, "Character manifest %s valid" % cid)
 		for lang in ["zh_CN", "en", "ja", "zh_TW"]:
 			_assert_true(parsed.get("names", {}).has(lang), "Character %s has name in %s" % [cid, lang])
+		var voices: Dictionary = parsed.get("voices", {})
+		_assert_true(voices.size() == 7, "Character %s has 7 voices" % cid)
+		if cid == "sakiko":
+			var skins: Array = parsed.get("skins", [])
+			_assert_true(skins.size() == 2, "Sakiko manifest defines 2 skins")
+			_assert_true(str(skins[0].get("id", "")) == "oblivionis" and str(skins[1].get("id", "")) == "uniform", "Sakiko skins ids are oblivionis & uniform")
 
 func _test_full_ai_matches() -> void:
 	var profiles := [
@@ -330,3 +337,66 @@ func _test_sanma_rules_and_matches() -> void:
 		_assert_eq(eng3.phase, MatchEngine.Phase.MATCH_OVER, "%s full AI match finished cleanly" % mode_name)
 		_assert_true(kitas_called > 0, "%s exercised Sanma Kita (%d times)" % [mode_name, kitas_called])
 		print("  [%s] Sanma completed: %d rounds, %d kitas, final scores=%s" % [mode_name, rounds, kitas_called, str(eng3.scores)])
+
+func _test_meld_variants_and_draw_reveal() -> void:
+	# 1. Chi & Pon with vs without Red 5 (Aka-5)
+	var eng := MatchEngine.new()
+	var cfg := RulesConfig.from_mode("4p_east")
+	cfg.aka_dora_enabled = true
+	eng.start_match(cfg, 9091)
+	eng.phase = MatchEngine.Phase.WAIT_CLAIMS
+	eng.turn_seat = 3
+	eng.last_discard_seat = 3
+	eng.last_discard_tile_id = 12 # 4m (type 3) discarded by Kamicha (3) for seat 0
+	eng.hands[0] = MahjongTile.parse_hand_notation("123p456p789s11z")
+	eng.hands[0].append(16) # 0m (Red 5m)
+	eng.hands[0].append(17) # 5m (Black 5m)
+	eng.hands[0].append(20) # 6m
+	eng.melds[0].clear()
+	eng.is_riichi[0] = false
+	eng.pending_claim_seats.assign([0])
+	eng.submitted_claims.clear()
+	var chi_opts := eng.get_claim_options(0)
+	_assert_true(chi_opts["chi_combos"].size() >= 2, "Chi offers both Red-5 and normal-5 options (%d)" % chi_opts["chi_combos"].size())
+	var has_red_chi := false
+	var has_norm_chi := false
+	for cc in chi_opts["chi_combos"]:
+		if 16 in cc and 20 in cc:
+			has_red_chi = true
+		if 17 in cc and 20 in cc:
+			has_norm_chi = true
+	_assert_true(has_red_chi and has_norm_chi, "Chi distinguishes [0m,6m] and [5m,6m]")
+
+	# Pon choice with 0m + 5m + 5m against discarded 5m (19)
+	eng.last_discard_seat = 1
+	eng.last_discard_tile_id = 19 # 5m
+	eng.hands[0] = MahjongTile.parse_hand_notation("123p456p789s1z")
+	eng.hands[0].append(16) # 0m
+	eng.hands[0].append(17) # 5m
+	eng.hands[0].append(18) # 5m
+	var pon_opts := eng.get_claim_options(0)
+	_assert_eq(pon_opts["pon_combos"].size(), 2, "Pon offers both non-red and red-5 variants when holding 0m+5m+5m")
+	_assert_true((17 in pon_opts["pon_combos"][0]) and (18 in pon_opts["pon_combos"][0]), "Pon option 0 uses normal 5m pairs")
+	_assert_true((16 in pon_opts["pon_combos"][1]), "Pon option 1 uses Red 0m")
+
+	# 2. Exhaustive draw reveals hands strictly for Tenpai players
+	eng.start_match(cfg, 9092)
+	eng.hands[0] = MahjongTile.parse_hand_notation("111234567m123p5s") # Tenpai on 5s
+	eng.hands[1] = MahjongTile.parse_hand_notation("159m159p159s1234z") # Noten
+	eng.hands[2] = MahjongTile.parse_hand_notation("123456789p234s1z") # Tenpai on 1z
+	eng.hands[3] = MahjongTile.parse_hand_notation("147m258p369s1234z") # Noten
+	eng.wall.clear()
+	eng._draw_for_turn(0, false)
+	_assert_eq(eng.phase, MatchEngine.Phase.ROUND_OVER, "Empty wall triggers ROUND_OVER")
+	_assert_eq(eng.last_round_result["type"], "draw", "Exhaustive draw sets result type='draw'")
+	var rev: Array = eng.last_round_result.get("revealed_hands", [])
+	_assert_eq(rev.size(), 2, "Only the 2 Tenpai players have revealed hands on exhaustive draw")
+	var rev_seats := []
+	for rh in rev:
+		rev_seats.append(int(rh["seat"]))
+	_assert_true((0 in rev_seats) and (2 in rev_seats) and not (1 in rev_seats), "Tenpai reveal matches seats 0 & 2 only")
+
+	# 3. Replay log captures initial hands & round_draw result
+	_assert_true(not eng.replay_log.is_empty(), "Replay log is populated")
+	_assert_true(eng.replay_log[0].has("hands") and eng.replay_log[0]["hands"].size() == 4, "round_start logs all 4 starting hands")
+	_assert_eq(eng.replay_log[-1]["event"], "round_draw", "Exhaustive draw logs distinct 'round_draw' event")

@@ -41,24 +41,30 @@ func _exit_tree() -> void:
 	stop_all()
 	_streams.clear()
 
+func _target_db(is_ducked: bool = false) -> float:
+	if not Settings.bgm_enabled or Settings.bgm_volume <= 0.001:
+		return SILENT_DB
+	var base := DUCK_DB if is_ducked else BASE_DB
+	return clampf(base + linear_to_db(Settings.bgm_volume), SILENT_DB, 6.0)
+
 func _process(delta: float) -> void:
 	if _is_headless or _duck_timer <= 0.0:
 		return
 	_duck_timer -= delta
-	if _duck_timer <= 0.0 and Settings.bgm_enabled and _active_player != null and _active_player.playing:
+	if _duck_timer <= 0.0 and Settings.bgm_enabled and Settings.bgm_volume > 0.001 and _active_player != null and _active_player.playing:
 		var tw := create_tween()
-		tw.tween_property(_active_player, "volume_db", BASE_DB, 0.35)
+		tw.tween_property(_active_player, "volume_db", _target_db(false), 0.35)
 
 func play_track(track_id: String, fade_sec: float = 0.55) -> void:
 	if _is_headless:
 		_current_track = track_id
 		return
 	if track_id == _current_track and _active_player.playing:
-		if not Settings.bgm_enabled:
+		if not Settings.bgm_enabled or Settings.bgm_volume <= 0.001:
 			_active_player.stop()
 		return
 	_current_track = track_id
-	if not Settings.bgm_enabled:
+	if not Settings.bgm_enabled or Settings.bgm_volume <= 0.001:
 		stop_all()
 		return
 
@@ -78,7 +84,7 @@ func play_track(track_id: String, fade_sec: float = 0.55) -> void:
 		_fade_tween.kill()
 	_fade_tween = create_tween()
 	_fade_tween.set_parallel(true)
-	_fade_tween.tween_property(incoming, "volume_db", BASE_DB, fade_sec)
+	_fade_tween.tween_property(incoming, "volume_db", _target_db(_duck_timer > 0.0), fade_sec)
 	if outgoing.playing:
 		_fade_tween.tween_property(outgoing, "volume_db", SILENT_DB, fade_sec)
 		_fade_tween.chain().tween_callback(func(): outgoing.stop())
@@ -94,22 +100,26 @@ func stop_all() -> void:
 		_player_b.stop()
 
 func duck_briefly(duration: float = 1.4) -> void:
-	if _is_headless or not Settings.bgm_enabled:
+	if _is_headless or not Settings.bgm_enabled or Settings.bgm_volume <= 0.001:
 		return
 	if _active_player == null or not _active_player.playing:
 		return
 	_duck_timer = maxf(_duck_timer, duration)
 	var tw := create_tween()
-	tw.tween_property(_active_player, "volume_db", DUCK_DB, 0.12)
+	tw.tween_property(_active_player, "volume_db", _target_db(true), 0.12)
 
 func _on_settings_changed() -> void:
 	if _is_headless:
 		return
-	if Settings.bgm_enabled:
+	if Settings.bgm_enabled and Settings.bgm_volume > 0.001:
 		if _current_track != "" and not _active_player.playing:
 			var t := _current_track
 			_current_track = ""
 			play_track(t, 0.35)
+		elif _active_player != null and _active_player.playing:
+			if _fade_tween != null and _fade_tween.is_valid():
+				_fade_tween.kill()
+			_active_player.volume_db = _target_db(_duck_timer > 0.0)
 	else:
 		stop_all()
 

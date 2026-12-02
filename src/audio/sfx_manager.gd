@@ -19,6 +19,20 @@ func _ready() -> void:
 	_voice_player.volume_db = 2.0
 	add_child(_voice_player)
 	_build_all_sounds()
+	Settings.settings_changed.connect(_on_settings_changed)
+
+func _on_settings_changed() -> void:
+	if _voice_player != null:
+		if not Settings.voice_enabled or Settings.voice_volume <= 0.001:
+			_voice_player.stop()
+		else:
+			_voice_player.volume_db = clampf(2.0 + linear_to_db(Settings.voice_volume), -48.0, 6.0)
+	var sdb := linear_to_db(maxf(0.001, Settings.sound_volume))
+	for p in _players:
+		if not Settings.sound_enabled or Settings.sound_volume <= 0.001:
+			p.stop()
+		else:
+			p.volume_db = sdb
 
 func _exit_tree() -> void:
 	_streams.clear()
@@ -52,23 +66,26 @@ func _build_all_sounds() -> void:
 	])
 
 func play(sfx_name: String) -> void:
-	if not Settings.sound_enabled:
+	if not Settings.sound_enabled or Settings.sound_volume <= 0.001:
 		return
 	if not _streams.has(sfx_name):
 		return
+	var db := clampf(linear_to_db(Settings.sound_volume), -48.0, 6.0)
 	for p in _players:
 		if not p.playing:
 			p.stream = _streams[sfx_name]
+			p.volume_db = db
 			p.play()
 			return
 	if not _players.is_empty():
 		_players[0].stream = _streams[sfx_name]
+		_players[0].volume_db = db
 		_players[0].play()
 
 func play_voice(profile: CharacterProfile, event_key: String) -> void:
 	if _voice_player == null or profile == null:
 		return
-	if not Settings.voice_enabled:
+	if not Settings.voice_enabled or Settings.voice_volume <= 0.001:
 		return
 	var stream := profile.get_voice(event_key)
 	if stream == null:
@@ -76,6 +93,7 @@ func play_voice(profile: CharacterProfile, event_key: String) -> void:
 	BgmManager.duck_briefly(1.3)
 	_voice_player.stop()
 	_voice_player.stream = stream
+	_voice_player.volume_db = clampf(2.0 + linear_to_db(Settings.voice_volume), -48.0, 6.0)
 	_voice_player.play()
 
 func _make_tile_clack(duration: float, f1: float, f2: float) -> AudioStreamWAV:
