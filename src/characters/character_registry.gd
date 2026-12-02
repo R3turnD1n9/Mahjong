@@ -113,6 +113,11 @@ func _load_character_manifest(manifest_path: String, folder_path: String) -> Cha
 					p.half_action_frames.append(t)
 			var ab_path := _resolve_asset_path(str(anim_map.get("avatar_blink", "")), folder_path)
 			p.avatar_blink_tex = _load_texture(ab_path)
+			if ab_path != "":
+				var av_dir := ab_path.get_base_dir()
+				p.avatar_blink_half_tex = _load_texture("%s/avatar_blink_1.png" % av_dir)
+				p.avatar_action_lead_in = _load_texture("%s/avatar_act_0.png" % av_dir)
+				p.avatar_action_lead_out = _load_texture("%s/avatar_act_3.png" % av_dir)
 			for rel in anim_map.get("avatar_action", []):
 				var t := _load_texture(_resolve_asset_path(str(rel), folder_path))
 				if t != null:

@@ -25,8 +25,11 @@ var avatars: Dictionary = {} # "neutral", "confident", "sweat" (extensible: "win
 ## Optional multi-frame pixel animation textures (blinking + signature actions)
 var half_blink_frames: Array[Texture2D] = []
 var half_action_frames: Array[Texture2D] = []
+var avatar_blink_half_tex: Texture2D = null
 var avatar_blink_tex: Texture2D = null
+var avatar_action_lead_in: Texture2D = null
 var avatar_action_frames: Array[Texture2D] = []
+var avatar_action_lead_out: Texture2D = null
 var avatar_expr_alts: Dictionary = {} # "confident" -> Texture2D, "sweat" -> Texture2D
 
 ## Loaded per-character AudioStream voice clips ("riichi", "pon", "chi", "kan", "ron", "tsumo", "deal_in")

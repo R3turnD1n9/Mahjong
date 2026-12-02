@@ -13,6 +13,31 @@
 * **角色动态演出与声乐氛围**：四位角色均配有独立表情动画、日语角色语音与满贯 / 役满专属特效演出；背景音乐随对局节奏在惬意爵士夜曲与立直高潮变奏间自然切换。
 * **四语支持**：完整支持 **简体中文 / 繁體中文 / English / 日本語** 实时切换。
 
+## 游戏下载
+
+前往本仓库的 [Releases 页面](https://github.com/xuda-ye-math/Mahjong/releases)（查看最新 Release Tag）即可直接下载免安装单文件版：
+
+* **Windows**：下载 `NeonMahjongParlor.exe`，双击即可运行。
+* **Linux (`x86_64`)**：下载 `NeonMahjongParlor.x86_64`，赋予可执行权限后运行：
+
+```bash
+chmod +x NeonMahjongParlor.x86_64
+./NeonMahjongParlor.x86_64
+```
+
+## 使用源码运行
+
+适用于 Linux / macOS 环境，需预先安装 **Godot 4**（推荐 4.7+，确保 `godot` 命令可用）。下载或克隆源码后，在项目根目录执行：
+
+```bash
+git clone https://github.com/xuda-ye-math/Mahjong.git
+cd Mahjong
+godot --headless --path . --import --quit
+godot --path .
+```
+
+首次运行先执行 `--import` 导入资源，之后直接运行 `godot --path .` 即可启动游戏。
+
 ## 致谢
 
 感谢以下优秀开源项目的创作者与社区贡献：
