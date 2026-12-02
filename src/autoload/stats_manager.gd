@@ -68,12 +68,12 @@ func record_player_win(eval: Dictionary) -> void:
 			yaku_counts[k] = int(yaku_counts.get(k, 0)) + 1
 	save_stats()
 
-func record_match_finish(player_rank_1_based: int, replay_log: Array) -> void:
+func record_match_finish(player_rank_1_based: int, replay_log: Array, meta: Dictionary = {}) -> void:
 	matches_played += 1
 	if player_rank_1_based == 1:
 		first_place_count += 1
 	save_stats()
-	_save_replay(replay_log)
+	_save_replay(replay_log, meta)
 
 func get_unlocked_yaku_count() -> int:
 	var cnt := 0
@@ -82,13 +82,73 @@ func get_unlocked_yaku_count() -> int:
 			cnt += 1
 	return cnt
 
-func _save_replay(replay_log: Array) -> void:
+func save_match_replay(match_id: int, meta: Dictionary, replay_log: Array) -> void:
 	if replay_log.is_empty():
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPLAY_DIR))
-	var ts := Time.get_unix_time_from_system()
-	var path := "%s/match_%d.json" % [REPLAY_DIR, int(ts)]
+	var path := "%s/match_%d.json" % [REPLAY_DIR, match_id]
+	var payload := {
+		"timestamp": match_id,
+		"match_mode": str(meta.get("match_mode", "4p_east")),
+		"player_count": int(meta.get("player_count", 4)),
+		"chars": meta.get("chars", []),
+		"events": replay_log,
+	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"timestamp": ts, "events": replay_log}, "  "))
+		f.store_string(JSON.stringify(payload, "  "))
 		f.close()
+
+func _save_replay(replay_log: Array, meta: Dictionary = {}) -> void:
+	if replay_log.is_empty():
+		return
+	var ts := int(Time.get_unix_time_from_system())
+	save_match_replay(ts, meta, replay_log)
+
+func list_replays() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var abs_dir := ProjectSettings.globalize_path(REPLAY_DIR)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return out
+	var dir := DirAccess.open(abs_dir)
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while fname != "":
+		if not dir.current_is_dir() and fname.ends_with(".json"):
+			var fpath := "%s/%s" % [abs_dir, fname]
+			var data = JSON.parse_string(FileAccess.get_file_as_string(fpath))
+			if typeof(data) == TYPE_DICTIONARY and typeof(data.get("events", null)) == TYPE_ARRAY:
+				var evs: Array = data["events"]
+				var r_cnt := 0
+				for ev in evs:
+					if str(ev.get("event", "")) == "round_start":
+						r_cnt += 1
+				if r_cnt > 0:
+					out.append({
+						"path": fpath,
+						"filename": fname,
+						"timestamp": int(data.get("timestamp", 0)),
+						"match_mode": str(data.get("match_mode", "4p_east")),
+						"player_count": int(data.get("player_count", 4)),
+						"chars": data.get("chars", []),
+						"round_count": r_cnt,
+						"event_count": evs.size(),
+					})
+		fname = dir.get_next()
+	dir.list_dir_end()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a["timestamp"]) > int(b["timestamp"])
+	)
+	if out.size() > 30:
+		out.resize(30)
+	return out
+
+func load_replay(fpath: String) -> Dictionary:
+	if not FileAccess.file_exists(fpath):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(fpath))
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	return data

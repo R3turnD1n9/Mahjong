@@ -183,10 +183,10 @@ func _init_shared_materials() -> void:
 
 	_mat_hl_collar = StandardMaterial3D.new()
 	_mat_hl_collar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_hl_collar.albedo_color = Color("#54f0ff")
+	_mat_hl_collar.albedo_color = Color("#ffffff")
 	_mat_hl_collar.emission_enabled = true
-	_mat_hl_collar.emission = Color("#2ce4ff")
-	_mat_hl_collar.emission_energy_multiplier = 1.4
+	_mat_hl_collar.emission = Color("#ffffff")
+	_mat_hl_collar.emission_energy_multiplier = 1.15
 
 func _get_face_mat(code: String, is_last: bool = false) -> StandardMaterial3D:
 	var cache: Dictionary = _face_last_mat_cache if is_last else _face_mat_cache

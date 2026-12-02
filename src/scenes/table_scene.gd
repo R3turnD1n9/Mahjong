@@ -32,6 +32,8 @@ var _hovered_tile_id: int = -1
 var _bg_time: float = 0.0
 var _round_stats_recorded: bool = false
 var _match_stats_recorded: bool = false
+var _match_replay_id: int = 0
+var _manual_hand_order: Array[int] = []
 var _seat_exprs: Array[String] = ["neutral", "neutral", "neutral", "neutral"]
 
 # Scene layers
@@ -171,6 +173,8 @@ func _start_new_match() -> void:
 	_riichi_arm_mode = false
 	_round_stats_recorded = false
 	_match_stats_recorded = false
+	_match_replay_id = int(Time.get_unix_time_from_system())
+	_manual_hand_order.clear()
 	_result_overlay.visible = false
 	var cfg := GameSession.build_rules_config()
 	engine.start_match(cfg)
@@ -197,12 +201,12 @@ func _build_scene_tree() -> void:
 	_player_hand_layer.size = Vector2(624, 74)
 	_shake_root.add_child(_player_hand_layer)
 
-	# Tenpai wait helper tooltip bar
+	# Tenpai wait helper tooltip bar (white highlight theme)
 	_wait_helper_panel = PanelContainer.new()
 	_wait_helper_panel.position = Vector2(104, 424)
 	_wait_helper_panel.visible = false
 	_wait_helper_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_wait_helper_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0b1222", 0.95), 2, 4))
+	_wait_helper_panel.add_theme_stylebox_override("panel", NeonStyle.panel(Color.WHITE, Color("#0b1222", 0.95), 2, 4))
 	_shake_root.add_child(_wait_helper_panel)
 
 	_wait_helper_box = HBoxContainer.new()
@@ -403,9 +407,9 @@ func _build_settings_overlay() -> void:
 
 	var pnl := PanelContainer.new()
 	pnl.name = "SettingsPanel"
-	pnl.position = Vector2(230, 56)
-	pnl.size = Vector2(500, 428)
-	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#7c8aa3"), Color("#0e1628", 0.97), 2, 12))
+	pnl.position = Vector2(230, 38)
+	pnl.size = Vector2(500, 464)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#7c8aa3"), Color("#0e1628", 0.97), 2, 11))
 	_settings_overlay.add_child(pnl)
 
 func _open_settings_overlay() -> void:
@@ -414,7 +418,7 @@ func _open_settings_overlay() -> void:
 		c.queue_free()
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 4)
 	pnl.add_child(vb)
 
 	var title := Label.new()
@@ -428,7 +432,7 @@ func _open_settings_overlay() -> void:
 	l_lbl.text = I18n.t("menu_language")
 	NeonStyle.apply_label(l_lbl, 12, NeonStyle.NEON_GREEN)
 	vb.add_child(l_lbl)
-	var lang_res := NeonStyle.make_language_row(true, 24, func():
+	var lang_res := NeonStyle.make_language_row(true, 23, func():
 		_open_settings_overlay()
 	)
 	vb.add_child(lang_res["row"])
@@ -442,14 +446,16 @@ func _open_settings_overlay() -> void:
 		var actrl := NeonStyle.make_setting_audio_row(audio_kind)
 		vb.add_child(actrl["row"])
 
-	# 3. In-Game Assist & Display Settings (Auto Win, No Calls, Speed, Wait Helper, Shake, Display Mode)
+	# 3. In-Game Assist (Ri-Ho-Naki-Kiri + Speed, Helper, Shake, Display Mode)
 	var g_lbl := Label.new()
 	g_lbl.text = I18n.t("sec_gameplay")
 	NeonStyle.apply_label(g_lbl, 12, NeonStyle.NEON_CYAN)
 	vb.add_child(g_lbl)
-	var assist_res := NeonStyle.make_assist_display_grid(24, func(cid: String):
+	var assist_res := NeonStyle.make_assist_display_grid(23, func(cid: String):
 		if cid == "helper":
 			_update_wait_helper(-1)
+		elif cid == "auto_sort":
+			_refresh_player_hand()
 		_refresh_top_bar()
 	)
 	vb.add_child(assist_res["grid"])
@@ -459,7 +465,7 @@ func _open_settings_overlay() -> void:
 	tc_lbl.text = I18n.t("opt_tile_color")
 	NeonStyle.apply_label(tc_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(tc_lbl)
-	var tc_res := NeonStyle.make_tile_color_row(24)
+	var tc_res := NeonStyle.make_tile_color_row(23)
 	vb.add_child(tc_res["row"])
 
 	# 5. Exit Current Match + Close Settings
@@ -538,6 +544,9 @@ func _try_auto_human_action() -> bool:
 			if Settings.auto_win_enabled and bool(_client_self_actions.get("can_tsumo", false)):
 				_submit_local_self_action({"action": "tsumo"})
 				return true
+			if Settings.auto_tsumogiri_enabled and engine.drawn_tile_id != -1 and (not bool(_client_self_actions.get("can_tsumo", false))) and (engine.drawn_tile_id in _client_legal_discards):
+				_submit_local_self_action({"action": "discard", "tile_id": engine.drawn_tile_id, "riichi": false})
+				return true
 		elif engine.phase == MatchEngine.Phase.WAIT_CLAIMS and bool(_client_claim_options.get("has_any", false)):
 			if Settings.auto_win_enabled and bool(_client_claim_options.get("can_ron", false)):
 				_submit_local_claim({"type": "ron"})
@@ -552,6 +561,11 @@ func _try_auto_human_action() -> bool:
 		if Settings.auto_win_enabled and bool(acts.get("can_tsumo", false)):
 			_apply_authoritative_self_action(_local_seat, {"action": "tsumo"})
 			return true
+		if Settings.auto_tsumogiri_enabled and engine.drawn_tile_id != -1 and (not bool(acts.get("can_tsumo", false))):
+			var legals := engine.get_legal_discards(_local_seat)
+			if engine.drawn_tile_id in legals:
+				_apply_authoritative_self_action(_local_seat, {"action": "discard", "tile_id": engine.drawn_tile_id, "riichi": false})
+				return true
 	elif engine.phase == MatchEngine.Phase.WAIT_CLAIMS and _is_human_seat(_local_seat) and (_local_seat in engine.pending_claim_seats) and not engine.submitted_claims.has(_local_seat):
 		var opts := engine.get_claim_options(_local_seat)
 		if Settings.auto_win_enabled and bool(opts.get("can_ron", false)):
@@ -820,7 +834,7 @@ func _highlight_dora_tray(tile_type: int) -> void:
 		if not is_instance_valid(r):
 			continue
 		var matched: bool = (tile_type >= 0 and int(entry["type"]) == tile_type)
-		r.modulate = Color(0.68, 1.15, 1.22, 1.0) if matched else Color.WHITE
+		r.modulate = Color(1.22, 1.22, 1.22, 1.0) if matched else Color.WHITE
 
 func _sync_table_3d() -> void:
 	if _table_3d == null:
@@ -945,10 +959,21 @@ func _refresh_player_hand() -> void:
 
 	var display_order: Array[int] = []
 	var drawn_id := engine.drawn_tile_id if is_my_turn else -1
+	var pool: Array[int] = []
 	for tid in h:
 		if tid != drawn_id:
-			display_order.append(tid)
-	MahjongTile.sort_ids(display_order)
+			pool.append(tid)
+	if Settings.auto_sort_enabled:
+		MahjongTile.sort_ids(pool)
+		display_order = pool
+	else:
+		for prev_tid in _manual_hand_order:
+			if prev_tid in pool:
+				display_order.append(prev_tid)
+				pool.erase(prev_tid)
+		for rem_tid in pool:
+			display_order.append(rem_tid)
+	_manual_hand_order = display_order.duplicate()
 	var has_drawn := (drawn_id != -1 and drawn_id in h)
 	if has_drawn:
 		display_order.append(drawn_id)
@@ -1051,7 +1076,7 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 
 	var lbl := Label.new()
 	lbl.text = I18n.t("wait_hint") + ":"
-	NeonStyle.apply_label(lbl, 12, NeonStyle.NEON_CYAN)
+	NeonStyle.apply_label(lbl, 12, Color.WHITE)
 	_wait_helper_box.add_child(lbl)
 
 	var visible: Array[int] = _client_visible_counts34 if (_is_lan_client and _client_visible_counts34.size() == 34) else engine.get_visible_counts34(_local_seat)
@@ -1103,7 +1128,7 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 			NeonStyle.apply_label(cnt_lbl, 12, NeonStyle.NEON_CRIMSON)
 		else:
 			cnt_lbl.text = left_txt
-			NeonStyle.apply_label(cnt_lbl, 12, NeonStyle.NEON_AMBER)
+			NeonStyle.apply_label(cnt_lbl, 12, Color.WHITE)
 		item.add_child(cnt_lbl)
 		_wait_helper_box.add_child(item)
 
@@ -1184,9 +1209,16 @@ func _refresh_action_buttons() -> void:
 			_action_bar.add_child(b)
 
 		if bool(opts.get("can_pon", false)):
-			var ptiles: Array = opts["pon_tiles"]
+			var p_combos: Array = opts.get("pon_combos", [])
+			if p_combos.is_empty():
+				p_combos = [opts["pon_tiles"]]
 			var b := NeonStyle.make_button(I18n.t("act_pon"), NeonStyle.NEON_CYAN, Vector2(98, 30), 12)
-			b.pressed.connect(func(): _submit_local_claim({"type": "pon", "tiles": ptiles}))
+			b.pressed.connect(func():
+				if p_combos.size() == 1:
+					_submit_local_claim({"type": "pon", "tiles": p_combos[0]})
+				else:
+					_show_meld_picker("pon", p_combos)
+			)
 			_action_bar.add_child(b)
 
 		if bool(opts.get("can_daiminkan", false)):
@@ -1202,7 +1234,7 @@ func _refresh_action_buttons() -> void:
 				if c_combos.size() == 1:
 					_submit_local_claim({"type": "chi", "tiles": c_combos[0]})
 				else:
-					_show_chi_picker(c_combos)
+					_show_meld_picker("chi", c_combos)
 			)
 			_action_bar.add_child(b)
 
@@ -1213,14 +1245,15 @@ func _refresh_action_buttons() -> void:
 		)
 		_action_bar.add_child(skip_b)
 
-func _show_chi_picker(combos: Array) -> void:
+func _show_meld_picker(claim_type: String, combos: Array) -> void:
 	for c in _chi_picker_box.get_children():
 		c.queue_free()
+	var accent := NeonStyle.NEON_CYAN if claim_type == "pon" else NeonStyle.NEON_GREEN
 	for combo in combos:
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(64, 42)
 		btn.focus_mode = Control.FOCUS_NONE
-		NeonStyle.apply_button_style(btn, NeonStyle.NEON_GREEN, 12)
+		NeonStyle.apply_button_style(btn, accent, 12)
 		var hb := HBoxContainer.new()
 		hb.alignment = BoxContainer.ALIGNMENT_CENTER
 		hb.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1236,12 +1269,19 @@ func _show_chi_picker(combos: Array) -> void:
 			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			hb.add_child(tr)
 		var cap_combo: Array = combo
+		var cap_type := claim_type
 		btn.pressed.connect(func():
 			_chi_picker_panel.visible = false
-			_submit_local_claim({"type": "chi", "tiles": cap_combo})
+			_submit_local_claim({"type": cap_type, "tiles": cap_combo})
 		)
 		_chi_picker_box.add_child(btn)
 	_chi_picker_panel.visible = true
+	_chi_picker_panel.reset_size()
+	var est_w := maxf(_chi_picker_panel.size.x, float(combos.size()) * 72.0 + 16.0)
+	_chi_picker_panel.position = Vector2(clampf(944.0 - est_w, 24.0, 720.0), 412.0)
+
+func _show_chi_picker(combos: Array) -> void:
+	_show_meld_picker("chi", combos)
 
 # ==================== ROUND RESULT & MATCH END ====================
 
@@ -1255,6 +1295,16 @@ func _show_round_result() -> void:
 	_result_panel.add_child(vb)
 
 	var rtype: String = str(res.get("type", "draw"))
+
+	if not _is_lan_client and not _round_stats_recorded and _match_replay_id > 0:
+		var r_chars: Array = []
+		for sc in seat_chars:
+			r_chars.append({"id": sc.id, "names": sc.names})
+		StatsManager.save_match_replay(_match_replay_id, {
+			"match_mode": engine.rules.match_mode,
+			"player_count": engine.player_count,
+			"chars": r_chars,
+		}, engine.replay_log)
 
 	if rtype == "tsumo" or rtype == "ron":
 		if not _round_stats_recorded:
@@ -1392,22 +1442,69 @@ func _show_round_result() -> void:
 		vb.add_child(title_l)
 
 		var tenpai_arr: Array = res.get("tenpai", [false, false, false, false])
-		var sp := Control.new()
-		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		vb.add_child(sp)
+		var rev_by_seat: Dictionary = {}
+		for rh in res.get("revealed_hands", []):
+			rev_by_seat[int(rh.get("seat", -1))] = rh
+
 		var tgrid := VBoxContainer.new()
-		tgrid.add_theme_constant_override("separation", 6)
+		tgrid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		tgrid.alignment = BoxContainer.ALIGNMENT_CENTER
+		tgrid.add_theme_constant_override("separation", 5)
 		vb.add_child(tgrid)
+
 		for s in range(engine.player_count):
+			var is_tp := bool(tenpai_arr[s])
+			var row_card := PanelContainer.new()
+			row_card.add_theme_stylebox_override(
+				"panel",
+				NeonStyle.panel(NeonStyle.NEON_GREEN.darkened(0.2) if is_tp else Color("#24314a"), Color("#121c33", 0.92), 1, 5)
+			)
+			var rhb := HBoxContainer.new()
+			rhb.add_theme_constant_override("separation", 6)
+			row_card.add_child(rhb)
+
+			var status_s := I18n.t("tenpai_label") if is_tp else I18n.t("noten_label")
 			var l := Label.new()
-			var status_s := I18n.t("tenpai_label") if bool(tenpai_arr[s]) else I18n.t("noten_label")
-			l.text = "%s (%s): %s" % [seat_chars[s].get_display_name(), I18n.t("wind_%d" % engine.seat_wind_of(s)), status_s]
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			NeonStyle.apply_label(l, 12, NeonStyle.NEON_GREEN if bool(tenpai_arr[s]) else NeonStyle.TEXT_DIM)
-			tgrid.add_child(l)
-		var sp2 := Control.new()
-		sp2.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		vb.add_child(sp2)
+			l.text = "%s (%s) · %s" % [seat_chars[s].get_display_name(), I18n.t("wind_%d" % engine.seat_wind_of(s)), status_s]
+			l.custom_minimum_size = Vector2(150, 0)
+			NeonStyle.apply_label(l, 12, NeonStyle.NEON_GREEN if is_tp else NeonStyle.TEXT_DIM)
+			rhb.add_child(l)
+
+			if rev_by_seat.has(s):
+				var info: Dictionary = rev_by_seat[s]
+				var hand_strip := HBoxContainer.new()
+				hand_strip.add_theme_constant_override("separation", 1)
+				rhb.add_child(hand_strip)
+				for tid in info.get("hand", []):
+					hand_strip.add_child(_make_result_tile(int(tid), Vector2(21, 29)))
+				for m in info.get("melds", []):
+					var mg := Control.new()
+					mg.custom_minimum_size = Vector2(5, 1)
+					hand_strip.add_child(mg)
+					for mtid in m.get("tiles", []):
+						hand_strip.add_child(_make_result_tile(int(mtid), Vector2(21, 29)))
+				for ktid in info.get("kitas", []):
+					var kg := Control.new()
+					kg.custom_minimum_size = Vector2(4, 1)
+					hand_strip.add_child(kg)
+					hand_strip.add_child(_make_result_tile(int(ktid), Vector2(21, 29)))
+
+				var waits: Array = info.get("waits", [])
+				if not waits.is_empty():
+					var w_lbl := Label.new()
+					w_lbl.text = "  %s:" % I18n.t("wait_hint")
+					NeonStyle.apply_label(w_lbl, 12, Color.WHITE)
+					rhb.add_child(w_lbl)
+					for wt in waits:
+						var wtr := TextureRect.new()
+						wtr.texture = TileAtlas.get_hand_tex_by_code(MahjongTile.type_code(int(wt)))
+						wtr.custom_minimum_size = Vector2(18, 25)
+						wtr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+						wtr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+						wtr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+						rhb.add_child(wtr)
+
+			tgrid.add_child(row_card)
 
 	# Player Score Delta Bar
 	var deltas: Array = res.get("deltas", [0, 0, 0, 0])
@@ -1463,7 +1560,15 @@ func _show_match_end() -> void:
 				my_rank = idx + 1
 				break
 		if not _is_lan_client:
-			StatsManager.record_match_finish(my_rank, engine.replay_log)
+			var r_chars: Array = []
+			for sc in seat_chars:
+				r_chars.append({"id": sc.id, "names": sc.names})
+			var r_meta := {"match_mode": engine.rules.match_mode, "player_count": engine.player_count, "chars": r_chars}
+			if _match_replay_id > 0:
+				StatsManager.record_match_finish(my_rank, [])
+				StatsManager.save_match_replay(_match_replay_id, r_meta, engine.replay_log)
+			else:
+				StatsManager.record_match_finish(my_rank, engine.replay_log, r_meta)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
@@ -1613,6 +1718,7 @@ func _apply_authoritative_claim(seat: int, claim: Dictionary) -> void:
 func _advance_round_as_authority() -> void:
 	_result_overlay.visible = false
 	_round_stats_recorded = false
+	_manual_hand_order.clear()
 	var cont := engine.advance_next_round()
 	if cont:
 		_update_dynamic_bgm()
@@ -1688,10 +1794,15 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	engine.rules.aka_dora_enabled = bool(snap.get("aka_dora_enabled", true))
 	engine.rules.kuitan_allowed = bool(snap.get("kuitan_allowed", true))
 	engine.player_count = pcount
-	engine.round_wind = int(snap.get("round_wind", 0))
-	engine.round_index = int(snap.get("round_index", 0))
+	var next_rw := int(snap.get("round_wind", 0))
+	var next_ri := int(snap.get("round_index", 0))
+	var next_hb := int(snap.get("honba", 0))
+	if next_rw != engine.round_wind or next_ri != engine.round_index or next_hb != engine.honba:
+		_manual_hand_order.clear()
+	engine.round_wind = next_rw
+	engine.round_index = next_ri
 	engine.dealer_seat = int(snap.get("dealer_seat", 0))
-	engine.honba = int(snap.get("honba", 0))
+	engine.honba = next_hb
 	engine.riichi_sticks = int(snap.get("riichi_sticks", 0))
 	engine.phase = int(snap.get("phase", 0)) as MatchEngine.Phase
 	engine.turn_seat = int(snap.get("turn_seat", 0))

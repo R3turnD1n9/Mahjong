@@ -68,6 +68,7 @@ static func apply_button_style(btn: Button, accent: Color, font_size: int = 12) 
 static var _speaker_tex_cache: Dictionary = {}
 static var _grabber_tex_cache: Dictionary = {}
 static var _gear_tex_cache: Dictionary = {}
+static var _question_tex_cache: Dictionary = {}
 
 static func apply_label(lbl: Label, size: int = 12, color: Color = TEXT_MAIN) -> void:
 	lbl.add_theme_font_size_override("font_size", snap_font_size(size))
@@ -419,6 +420,53 @@ static func get_gear_icon(tint: Color = Color("#9aa6ba")) -> ImageTexture:
 	_gear_tex_cache[key] = tex
 	return tex
 
+static func get_question_icon(accent: Color = NEON_AMBER) -> ImageTexture:
+	## Bold 18x18 pixel-art '?' icon for the square top-right Guide button.
+	var key := accent.to_html(false)
+	if _question_tex_cache.has(key):
+		return _question_tex_cache[key]
+	var rows := [
+		"..................",
+		".....########.....",
+		"...############...",
+		"..####......####..",
+		"..###........###..",
+		"..###........###..",
+		"............###...",
+		"..........####....",
+		"........####......",
+		".......###........",
+		".......###........",
+		".......###........",
+		"..................",
+		".......###........",
+		".......###........",
+		".......###........",
+		"..................",
+		"..................",
+	]
+	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	for y in range(18):
+		var r: String = rows[y]
+		for x in range(18):
+			if r[x] == "#":
+				var c := Color("#fff3db") if (x + y <= 14 or y <= 2) else accent.lightened(0.35)
+				im.set_pixel(x, y, c)
+			else:
+				var adj := false
+				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nx: int = x + off.x
+					var ny: int = y + off.y
+					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
+						adj = true
+						break
+				if adj:
+					im.set_pixel(x, y, Color("#111722"))
+	var tex := ImageTexture.create_from_image(im)
+	_question_tex_cache[key] = tex
+	return tex
+
 static func make_language_row(compact: bool = false, height: int = 25, on_changed: Callable = Callable()) -> Dictionary:
 	## Shared 4-locale button row ordered strictly: zh_CN -> zh_TW -> en -> ja.
 	var row := HBoxContainer.new()
@@ -479,7 +527,7 @@ static func make_tile_color_row(height: int = 25, on_changed: Callable = Callabl
 	return {"row": row, "buttons": buttons, "sync": sync_fn}
 
 static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable = Callable()) -> Dictionary:
-	## Shared 2-column grid of common in-match assists (auto-win, no-call, 2x speed, wait helper, shake, display mode).
+	## Shared 2-column grid: Ri-Ho-Naki-Kiri controls (理/和/鸣/切) + speed, helper, shake, display.
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 6)
@@ -488,8 +536,10 @@ static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable 
 
 	var sync_fn := func() -> void:
 		var entries := [
+			["auto_sort", "%s: %s" % [I18n.t("opt_auto_sort"), "ON" if Settings.auto_sort_enabled else "OFF"], NEON_GREEN, Settings.auto_sort_enabled],
 			["auto_win", "%s: %s" % [I18n.t("opt_auto_win"), "ON" if Settings.auto_win_enabled else "OFF"], NEON_CRIMSON, Settings.auto_win_enabled],
 			["no_call", "%s: %s" % [I18n.t("opt_no_call"), "ON" if Settings.no_call_enabled else "OFF"], NEON_MAGENTA, Settings.no_call_enabled],
+			["auto_tsumogiri", "%s: %s" % [I18n.t("opt_auto_tsumogiri"), "ON" if Settings.auto_tsumogiri_enabled else "OFF"], NEON_AMBER, Settings.auto_tsumogiri_enabled],
 			["speed", "%s: %s" % [I18n.t("opt_speed_short"), "2x" if Settings.ai_speed_fast else "1x"], NEON_AMBER, Settings.ai_speed_fast],
 			["helper", "%s: %s" % [I18n.t("opt_helper"), "ON" if Settings.helper_enabled else "OFF"], NEON_CYAN, Settings.helper_enabled],
 			["shake", "%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"], NEON_GREEN, Settings.discard_shake_enabled],
@@ -501,11 +551,17 @@ static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable 
 			apply_button_style(b, e[2] if e[3] else Color("#3a4966"), 12)
 
 	var toggle_actions := {
+		"auto_sort": func():
+			Settings.auto_sort_enabled = not Settings.auto_sort_enabled
+			Settings.save_settings(),
 		"auto_win": func():
 			Settings.auto_win_enabled = not Settings.auto_win_enabled
 			Settings.save_settings(),
 		"no_call": func():
 			Settings.no_call_enabled = not Settings.no_call_enabled
+			Settings.save_settings(),
+		"auto_tsumogiri": func():
+			Settings.auto_tsumogiri_enabled = not Settings.auto_tsumogiri_enabled
 			Settings.save_settings(),
 		"speed": func():
 			Settings.ai_speed_fast = not Settings.ai_speed_fast
@@ -520,7 +576,7 @@ static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable 
 			Settings.set_fullscreen(not Settings.fullscreen),
 	}
 
-	for id: String in ["auto_win", "no_call", "speed", "helper", "shake", "display"]:
+	for id: String in ["auto_sort", "auto_win", "no_call", "auto_tsumogiri", "speed", "helper", "shake", "display"]:
 		var b := make_button("", NEON_CYAN, Vector2(0, btn_height), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_id := id

@@ -33,8 +33,10 @@ var _sound_btn: Button
 var _bgm_ctrl: Dictionary = {}
 var _voice_ctrl: Dictionary = {}
 var _sound_ctrl: Dictionary = {}
+var _auto_sort_btn: Button
 var _auto_win_btn: Button
 var _no_call_btn: Button
+var _auto_tsumogiri_btn: Button
 var _speed_btn: Button
 var _helper_btn: Button
 var _shake_btn: Button
@@ -63,13 +65,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	_panel = PanelContainer.new()
-	_panel.position = Vector2(140, 18)
-	_panel.size = Vector2(680, 504)
-	_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0d1626", 0.98), 2, 10))
+	_panel.position = Vector2(140, 12)
+	_panel.size = Vector2(680, 516)
+	_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0d1626", 0.98), 2, 8))
 	add_child(_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
+	vb.add_theme_constant_override("separation", 3)
 	_panel.add_child(vb)
 
 	_title_lbl = Label.new()
@@ -82,7 +84,7 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_lang_lbl, 12, NeonStyle.NEON_GREEN)
 	vb.add_child(_lang_lbl)
 
-	_lang_ctrl = NeonStyle.make_language_row(false, 23, func():
+	_lang_ctrl = NeonStyle.make_language_row(false, 22, func():
 		refresh()
 		settings_updated.emit()
 	)
@@ -111,12 +113,14 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_gameplay_lbl, 12, NeonStyle.NEON_CYAN)
 	vb.add_child(_gameplay_lbl)
 
-	_assist_ctrl = NeonStyle.make_assist_display_grid(22, func(_id: String):
+	_assist_ctrl = NeonStyle.make_assist_display_grid(21, func(_id: String):
 		settings_updated.emit()
 	)
 	var ab: Dictionary = _assist_ctrl["buttons"]
+	_auto_sort_btn = ab["auto_sort"]
 	_auto_win_btn = ab["auto_win"]
 	_no_call_btn = ab["no_call"]
+	_auto_tsumogiri_btn = ab["auto_tsumogiri"]
 	_speed_btn = ab["speed"]
 	_helper_btn = ab["helper"]
 	_shake_btn = ab["shake"]
@@ -131,7 +135,7 @@ func _build_ui() -> void:
 	mode_row.add_theme_constant_override("separation", 6)
 	vb.add_child(mode_row)
 	for m_id: String in ["4p_east", "4p_south", "3p_east", "3p_south"]:
-		var b := NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+		var b := NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 21), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_m := m_id
 		b.pressed.connect(func():
@@ -148,7 +152,7 @@ func _build_ui() -> void:
 	diff_row.add_theme_constant_override("separation", 6)
 	vb.add_child(diff_row)
 	for d_id: String in ["easy", "normal", "hard"]:
-		var b := NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 22), 12)
+		var b := NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 21), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_d := d_id
 		b.pressed.connect(func():
@@ -165,7 +169,7 @@ func _build_ui() -> void:
 	rule_row.add_theme_constant_override("separation", 6)
 	vb.add_child(rule_row)
 
-	_aka_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(0, 22), 12)
+	_aka_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(0, 21), 12)
 	_aka_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_aka_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -176,7 +180,7 @@ func _build_ui() -> void:
 	)
 	rule_row.add_child(_aka_btn)
 
-	_kuitan_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 22), 12)
+	_kuitan_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 21), 12)
 	_kuitan_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_kuitan_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -192,7 +196,7 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_tile_color_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_tile_color_lbl)
 
-	_tc_ctrl = NeonStyle.make_tile_color_row(23, func():
+	_tc_ctrl = NeonStyle.make_tile_color_row(22, func():
 		settings_updated.emit()
 	)
 	_tile_color_buttons = _tc_ctrl["buttons"]
@@ -206,7 +210,7 @@ func _build_ui() -> void:
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(foot)
 
-	_close_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(150, 26), 12)
+	_close_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(150, 24), 12)
 	_close_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		close_modal()

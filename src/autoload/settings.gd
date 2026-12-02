@@ -21,8 +21,10 @@ var bgm_volume: float = 1.0
 var voice_volume: float = 1.0
 var discard_shake_enabled: bool = false
 var ai_speed_fast: bool = false
+var auto_sort_enabled: bool = true
 var auto_win_enabled: bool = false
 var no_call_enabled: bool = false
+var auto_tsumogiri_enabled: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
 
 # Solo match rule defaults (configurable inside Settings modal)
@@ -55,8 +57,10 @@ func load_settings() -> void:
 	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
 	discard_shake_enabled = bool(cfg.get_value("gameplay", "discard_shake_enabled", false))
 	ai_speed_fast = bool(cfg.get_value("gameplay", "ai_speed_fast", false))
+	auto_sort_enabled = bool(cfg.get_value("gameplay", "auto_sort_enabled", true))
 	auto_win_enabled = bool(cfg.get_value("gameplay", "auto_win_enabled", false))
 	no_call_enabled = bool(cfg.get_value("gameplay", "no_call_enabled", false))
+	auto_tsumogiri_enabled = bool(cfg.get_value("gameplay", "auto_tsumogiri_enabled", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
 
@@ -81,8 +85,10 @@ func save_settings() -> void:
 	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("gameplay", "discard_shake_enabled", discard_shake_enabled)
 	cfg.set_value("gameplay", "ai_speed_fast", ai_speed_fast)
+	cfg.set_value("gameplay", "auto_sort_enabled", auto_sort_enabled)
 	cfg.set_value("gameplay", "auto_win_enabled", auto_win_enabled)
 	cfg.set_value("gameplay", "no_call_enabled", no_call_enabled)
+	cfg.set_value("gameplay", "auto_tsumogiri_enabled", auto_tsumogiri_enabled)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
 
 	cfg.set_value("rules", "match_mode", match_mode)
