@@ -231,5 +231,13 @@
   "tile_color_blue": "琉璃蓝",
   "tile_color_yellow": "琥珀黄",
   "tile_color_pink": "樱花粉",
-  "no_yaku_warn": "无役"
+  "no_yaku_warn": "无役",
+  "opt_auto_win": "自动和牌",
+  "opt_no_call": "不吃碰杠",
+  "opt_speed_short": "倍速",
+  "sec_audio": "音效与音量调节",
+  "sec_gameplay": "游戏内设置与常见辅助",
+  "menu_exit_match": "退出本局",
+  "home_stats_sub_fmt": "完赛 {matches} 场 · 已收集役种 {got}/{total}",
+  "home_stats_badge": "图鉴"
 }

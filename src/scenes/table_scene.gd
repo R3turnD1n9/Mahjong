@@ -42,10 +42,7 @@ var _dora_lbl: Label
 var _dora_box: HBoxContainer
 var _dora_tile_entries: Array[Dictionary] = []
 var _top_bar: HBoxContainer
-var _btn_helper: Button
-var _btn_speed: Button
 var _btn_settings: Button
-var _btn_menu: Button
 
 # Seat HUDs
 var _seat_panels: Array[PanelContainer] = []
@@ -194,10 +191,10 @@ func _build_scene_tree() -> void:
 	_build_top_bar()
 	_build_seat_huds()
 
-	# Player interactive hand container (14 standing tiles, 44x62 each)
+	# Player interactive hand container (14 flush standing tiles, 44x62 each)
 	_player_hand_layer = Control.new()
-	_player_hand_layer.position = Vector2(102, 466)
-	_player_hand_layer.size = Vector2(640, 74)
+	_player_hand_layer.position = Vector2(112, 466)
+	_player_hand_layer.size = Vector2(624, 74)
 	_shake_root.add_child(_player_hand_layer)
 
 	# Tenpai wait helper tooltip bar
@@ -253,66 +250,73 @@ func _build_scene_tree() -> void:
 
 func _build_dora_tray() -> void:
 	_dora_tray = PanelContainer.new()
-	_dora_tray.position = Vector2(8, 8)
-	_dora_tray.size = Vector2(178, 70)
-	_dora_tray.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0c1424", 0.95), 2, 5))
+	_dora_tray.position = Vector2(10, 8)
+	_dora_tray.size = Vector2(156, 62)
+	var sb := StyleBoxTexture.new()
+	sb.texture = NeonStyle.make_rounded_bezel_tex(80, 36, 5.5)
+	sb.texture_margin_left = 0
+	sb.texture_margin_right = 0
+	sb.texture_margin_top = 0
+	sb.texture_margin_bottom = 0
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 5
+	sb.content_margin_bottom = 6
+	_dora_tray.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_dora_tray.add_theme_stylebox_override("panel", sb)
 	_shake_root.add_child(_dora_tray)
 
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	_dora_tray.add_child(vb)
 
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	vb.add_child(hdr)
+
+	var pip := ColorRect.new()
+	pip.custom_minimum_size = Vector2(4, 4)
+	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	pip.color = NeonStyle.NEON_AMBER
+	hdr.add_child(pip)
+
 	_dora_lbl = Label.new()
 	NeonStyle.apply_label(_dora_lbl, 12, NeonStyle.NEON_AMBER)
-	vb.add_child(_dora_lbl)
+	hdr.add_child(_dora_lbl)
+
+	var well := PanelContainer.new()
+	well.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#2d436e"), Color("#080d18", 0.96), 1, 6))
+	vb.add_child(well)
 
 	_dora_box = HBoxContainer.new()
-	_dora_box.add_theme_constant_override("separation", 3)
-	vb.add_child(_dora_box)
+	_dora_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_dora_box.add_theme_constant_override("separation", 2)
+	well.add_child(_dora_box)
 
 func _build_top_bar() -> void:
 	_top_bar = HBoxContainer.new()
-	_top_bar.position = Vector2(674, 8)
-	_top_bar.size = Vector2(278, 28)
+	_top_bar.position = Vector2(912, 8)
+	_top_bar.size = Vector2(38, 36)
 	_top_bar.alignment = BoxContainer.ALIGNMENT_END
-	_top_bar.add_theme_constant_override("separation", 4)
 	_shake_root.add_child(_top_bar)
 
-	_btn_helper = NeonStyle.make_button("?", NeonStyle.NEON_CYAN, Vector2(68, 26), 12)
-	_btn_helper.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.helper_enabled = not Settings.helper_enabled
-		Settings.save_settings()
-		_refresh_top_bar()
-		_update_wait_helper(-1)
-	)
-	_top_bar.add_child(_btn_helper)
-
-	_btn_speed = NeonStyle.make_button("1x", NeonStyle.NEON_AMBER, Vector2(36, 26), 12)
-	_btn_speed.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.ai_speed_fast = not Settings.ai_speed_fast
-		Settings.save_settings()
-		_refresh_top_bar()
-	)
-	_top_bar.add_child(_btn_speed)
-
-	_btn_settings = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(54, 26), 12)
+	_btn_settings = NeonStyle.make_button("", Color("#7c8aa3"), Vector2(34, 34), 12)
 	_btn_settings.pressed.connect(func():
 		SfxManager.play("hover")
 		_open_settings_overlay()
 	)
+	var gear_icon := TextureRect.new()
+	gear_icon.texture = NeonStyle.get_gear_icon(Color("#9aa6ba"))
+	gear_icon.set_anchors_preset(Control.PRESET_CENTER)
+	gear_icon.custom_minimum_size = Vector2(18, 18)
+	gear_icon.size = Vector2(18, 18)
+	gear_icon.position = Vector2(-9, -9)
+	gear_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gear_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gear_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_btn_settings.add_child(gear_icon)
 	_top_bar.add_child(_btn_settings)
-
-	_btn_menu = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(68, 26), 12)
-	_btn_menu.pressed.connect(func():
-		SfxManager.play("clack")
-		if _is_lan_match:
-			LanNetwork.leave_room()
-			GameSession.is_lan_match = false
-		SceneTransition.transition_to("res://src/scenes/title_screen.tscn", NeonStyle.NEON_CYAN)
-	)
-	_top_bar.add_child(_btn_menu)
 
 func _build_seat_huds() -> void:
 	# All 4 players share the exact same compact vertical portrait card style (84x88),
@@ -393,14 +397,15 @@ func _build_settings_overlay() -> void:
 	_settings_overlay = ColorRect.new()
 	_settings_overlay.color = Color(0.03, 0.05, 0.10, 0.78)
 	_settings_overlay.size = Vector2(960, 540)
+	_settings_overlay.z_index = 120
 	_settings_overlay.visible = false
 	add_child(_settings_overlay)
 
 	var pnl := PanelContainer.new()
 	pnl.name = "SettingsPanel"
-	pnl.position = Vector2(266, 74)
-	pnl.size = Vector2(428, 390)
-	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0e1628", 0.96), 2, 14))
+	pnl.position = Vector2(230, 56)
+	pnl.size = Vector2(500, 428)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#7c8aa3"), Color("#0e1628", 0.97), 2, 12))
 	_settings_overlay.add_child(pnl)
 
 func _open_settings_overlay() -> void:
@@ -409,156 +414,80 @@ func _open_settings_overlay() -> void:
 		c.queue_free()
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 5)
 	pnl.add_child(vb)
 
 	var title := Label.new()
 	title.text = I18n.t("menu_settings")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(title, 24, NeonStyle.NEON_MAGENTA)
+	NeonStyle.apply_label(title, 20, NeonStyle.NEON_CYAN)
 	vb.add_child(title)
 
-	# Language buttons — strictly ordered: 简体 / 繁體 / EN / 日本語
+	# 1. Language Selection
 	var l_lbl := Label.new()
 	l_lbl.text = I18n.t("menu_language")
 	NeonStyle.apply_label(l_lbl, 12, NeonStyle.NEON_GREEN)
 	vb.add_child(l_lbl)
-	var l_row := HBoxContainer.new()
-	l_row.add_theme_constant_override("separation", 4)
-	vb.add_child(l_row)
-	var lang_names := {"zh_CN": "简体", "zh_TW": "繁體", "en": "EN", "ja": "日本語"}
-	for code in I18n.SUPPORTED_LOCALES:
-		var b := NeonStyle.make_button(lang_names[code], NeonStyle.NEON_GREEN if code == I18n.current_locale else Color("#3c4b66"), Vector2(0, 26), 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap: String = code
-		b.pressed.connect(func():
-			I18n.set_locale(cap)
-			Settings.locale = cap
-			Settings.save_settings()
-			_open_settings_overlay()
-		)
-		l_row.add_child(b)
+	var lang_res := NeonStyle.make_language_row(true, 24, func():
+		_open_settings_overlay()
+	)
+	vb.add_child(lang_res["row"])
 
-	# Hot-swappable Tile Back Color (Green / Blue / Yellow / Pink)
+	# 2. Audio Volume Sliders & Mute Toggles (BGM, Voice, SFX)
+	var a_lbl := Label.new()
+	a_lbl.text = I18n.t("sec_audio")
+	NeonStyle.apply_label(a_lbl, 12, NeonStyle.NEON_MAGENTA)
+	vb.add_child(a_lbl)
+	for audio_kind: String in ["bgm", "voice", "sound"]:
+		var actrl := NeonStyle.make_setting_audio_row(audio_kind)
+		vb.add_child(actrl["row"])
+
+	# 3. In-Game Assist & Display Settings (Auto Win, No Calls, Speed, Wait Helper, Shake, Display Mode)
+	var g_lbl := Label.new()
+	g_lbl.text = I18n.t("sec_gameplay")
+	NeonStyle.apply_label(g_lbl, 12, NeonStyle.NEON_CYAN)
+	vb.add_child(g_lbl)
+	var assist_res := NeonStyle.make_assist_display_grid(24, func(cid: String):
+		if cid == "helper":
+			_update_wait_helper(-1)
+		_refresh_top_bar()
+	)
+	vb.add_child(assist_res["grid"])
+
+	# 4. Mahjong Tile Back Color
 	var tc_lbl := Label.new()
 	tc_lbl.text = I18n.t("opt_tile_color")
 	NeonStyle.apply_label(tc_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(tc_lbl)
-	var tc_row := HBoxContainer.new()
-	tc_row.add_theme_constant_override("separation", 4)
-	vb.add_child(tc_row)
-	for cid: String in Settings.TILE_BACK_COLORS:
-		var b := NeonStyle.make_button(
-			I18n.t("tile_color_" + cid),
-			TileAtlas.get_color_accent(cid) if cid == Settings.tile_back_color else Color("#3c4b66"),
-			Vector2(0, 26), 12
-		)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap_c := cid
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			Settings.set_tile_back_color(cap_c)
-			_open_settings_overlay()
-		)
-		tc_row.add_child(b)
+	var tc_res := NeonStyle.make_tile_color_row(24)
+	vb.add_child(tc_res["row"])
 
-	# Display mode buttons (Windowed / Fullscreen)
-	var r_lbl := Label.new()
-	r_lbl.text = I18n.t("menu_resolution")
-	NeonStyle.apply_label(r_lbl, 12, NeonStyle.NEON_CYAN)
-	vb.add_child(r_lbl)
-	var disp_row := HBoxContainer.new()
-	disp_row.add_theme_constant_override("separation", 6)
-	vb.add_child(disp_row)
+	# 5. Exit Current Match + Close Settings
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	vb.add_child(foot)
 
-	var win_btn := NeonStyle.make_button(
-		I18n.t("res_windowed"),
-		NeonStyle.NEON_CYAN if not Settings.fullscreen else Color("#3c4b66"),
-		Vector2(0, 26), 12
+	var exit_btn := NeonStyle.make_button(I18n.t("menu_exit_match"), NeonStyle.NEON_CRIMSON, Vector2(0, 28), 12)
+	exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	exit_btn.pressed.connect(func():
+		SfxManager.play("clack")
+		_settings_overlay.visible = false
+		if _is_lan_match:
+			LanNetwork.leave_room()
+			GameSession.is_lan_match = false
+		SceneTransition.transition_to("res://src/scenes/title_screen.tscn", NeonStyle.NEON_CYAN)
 	)
-	win_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	win_btn.pressed.connect(func():
-		Settings.set_fullscreen(false)
-		_open_settings_overlay()
-	)
-	disp_row.add_child(win_btn)
+	foot.add_child(exit_btn)
 
-	var full_btn := NeonStyle.make_button(
-		I18n.t("res_fullscreen"),
-		NeonStyle.NEON_CYAN if Settings.fullscreen else Color("#3c4b66"),
-		Vector2(0, 26), 12
-	)
-	full_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	full_btn.pressed.connect(func():
-		Settings.set_fullscreen(true)
-		_open_settings_overlay()
-	)
-	disp_row.add_child(full_btn)
-
-	# Audio & Shake toggles (2x2 crisp pixel buttons)
-	var row1 := HBoxContainer.new()
-	row1.add_theme_constant_override("separation", 6)
-	vb.add_child(row1)
-
-	var bgm_btn := NeonStyle.make_button(
-		"%s: %s" % [I18n.t("opt_bgm"), "ON" if Settings.bgm_enabled else "OFF"],
-		NeonStyle.NEON_MAGENTA if Settings.bgm_enabled else Color("#3c4b66"),
-		Vector2(0, 26), 12
-	)
-	bgm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bgm_btn.pressed.connect(func():
-		Settings.bgm_enabled = not Settings.bgm_enabled
+	var close_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CYAN, Vector2(0, 28), 12)
+	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	close_btn.pressed.connect(func():
+		SfxManager.play("hover")
 		Settings.save_settings()
-		_open_settings_overlay()
+		_settings_overlay.visible = false
+		_try_auto_human_action()
 	)
-	row1.add_child(bgm_btn)
-
-	var voice_btn := NeonStyle.make_button(
-		"%s: %s" % [I18n.t("opt_voice"), "ON" if Settings.voice_enabled else "OFF"],
-		NeonStyle.NEON_AMBER if Settings.voice_enabled else Color("#3c4b66"),
-		Vector2(0, 26), 12
-	)
-	voice_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	voice_btn.pressed.connect(func():
-		Settings.voice_enabled = not Settings.voice_enabled
-		Settings.save_settings()
-		_open_settings_overlay()
-	)
-	row1.add_child(voice_btn)
-
-	var row2 := HBoxContainer.new()
-	row2.add_theme_constant_override("separation", 6)
-	vb.add_child(row2)
-
-	var snd_btn := NeonStyle.make_button(
-		"%s: %s" % [I18n.t("opt_sound"), "ON" if Settings.sound_enabled else "OFF"],
-		NeonStyle.NEON_GREEN if Settings.sound_enabled else Color("#3c4b66"),
-		Vector2(0, 26), 12
-	)
-	snd_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	snd_btn.pressed.connect(func():
-		Settings.sound_enabled = not Settings.sound_enabled
-		Settings.save_settings()
-		_open_settings_overlay()
-	)
-	row2.add_child(snd_btn)
-
-	var shake_btn := NeonStyle.make_button(
-		"%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"],
-		NeonStyle.NEON_AMBER if Settings.discard_shake_enabled else Color("#3c4b66"),
-		Vector2(0, 26), 12
-	)
-	shake_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shake_btn.pressed.connect(func():
-		Settings.discard_shake_enabled = not Settings.discard_shake_enabled
-		Settings.save_settings()
-		_open_settings_overlay()
-	)
-	row2.add_child(shake_btn)
-
-	var close_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_AMBER, Vector2(0, 30), 12)
-	close_btn.pressed.connect(func(): _settings_overlay.visible = false)
-	vb.add_child(close_btn)
+	foot.add_child(close_btn)
 
 	_settings_overlay.visible = true
 
@@ -601,6 +530,38 @@ func _schedule_next_step(delay_normal: float = 0.28) -> void:
 	_ai_timer = delay_normal * (0.42 if Settings.ai_speed_fast else 1.0)
 	_busy_waiting = true
 
+func _try_auto_human_action() -> bool:
+	if _is_lan_client:
+		if _client_action_sent:
+			return false
+		if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == _local_seat:
+			if Settings.auto_win_enabled and bool(_client_self_actions.get("can_tsumo", false)):
+				_submit_local_self_action({"action": "tsumo"})
+				return true
+		elif engine.phase == MatchEngine.Phase.WAIT_CLAIMS and bool(_client_claim_options.get("has_any", false)):
+			if Settings.auto_win_enabled and bool(_client_claim_options.get("can_ron", false)):
+				_submit_local_claim({"type": "ron"})
+				return true
+			if Settings.no_call_enabled and not bool(_client_claim_options.get("can_ron", false)):
+				_submit_local_claim({"type": "skip"})
+				return true
+		return false
+
+	if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == _local_seat and _is_human_seat(_local_seat):
+		var acts := engine.get_self_actions(_local_seat)
+		if Settings.auto_win_enabled and bool(acts.get("can_tsumo", false)):
+			_apply_authoritative_self_action(_local_seat, {"action": "tsumo"})
+			return true
+	elif engine.phase == MatchEngine.Phase.WAIT_CLAIMS and _is_human_seat(_local_seat) and (_local_seat in engine.pending_claim_seats) and not engine.submitted_claims.has(_local_seat):
+		var opts := engine.get_claim_options(_local_seat)
+		if Settings.auto_win_enabled and bool(opts.get("can_ron", false)):
+			_apply_authoritative_claim(_local_seat, {"type": "ron"})
+			return true
+		if Settings.no_call_enabled and not bool(opts.get("can_ron", false)):
+			_apply_authoritative_claim(_local_seat, {"type": "skip"})
+			return true
+	return false
+
 func _step_game_loop() -> void:
 	if _is_lan_client:
 		return
@@ -618,6 +579,8 @@ func _step_game_loop() -> void:
 	if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION:
 		var s := engine.turn_seat
 		if _is_human_seat(s):
+			if _try_auto_human_action():
+				return
 			var acts := engine.get_self_actions(s)
 			if engine.is_riichi[s] and (not acts["can_tsumo"]) and acts["ankan_types"].is_empty() and acts["kita_tiles"].is_empty():
 				_execute_discard_with_fx(s, engine.drawn_tile_id, false)
@@ -645,6 +608,8 @@ func _step_game_loop() -> void:
 				_announce_call_fx(s, ctype)
 
 		if engine.phase == MatchEngine.Phase.WAIT_CLAIMS:
+			if _try_auto_human_action():
+				return
 			for s in engine.pending_claim_seats:
 				if _is_human_seat(s) and not engine.submitted_claims.has(s):
 					_refresh_all()
@@ -827,11 +792,8 @@ func _refresh_all() -> void:
 		_broadcast_lan_snapshots()
 
 func _refresh_top_bar() -> void:
-	_btn_helper.text = I18n.t("wait_hint") + (":ON" if Settings.helper_enabled else ":OFF")
-	NeonStyle.apply_button_style(_btn_helper, NeonStyle.NEON_CYAN if Settings.helper_enabled else Color("#46536b"), 12)
-	_btn_speed.text = "2x" if Settings.ai_speed_fast else "1x"
-	_btn_settings.text = I18n.t("menu_settings")
-	_btn_menu.text = I18n.t("menu_back")
+	if _btn_settings != null:
+		_btn_settings.tooltip_text = I18n.t("menu_settings")
 
 func _refresh_dora_tray() -> void:
 	_dora_lbl.text = I18n.t("dora_label")
@@ -841,7 +803,7 @@ func _refresh_dora_tray() -> void:
 	var inds := engine.get_dora_indicators()
 	for i in range(5):
 		var tr := TextureRect.new()
-		tr.custom_minimum_size = Vector2(30, 42)
+		tr.custom_minimum_size = Vector2(26, 36)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -995,15 +957,7 @@ func _refresh_player_hand() -> void:
 	for idx in range(display_order.size()):
 		var tid := display_order[idx]
 		if has_drawn and idx == display_order.size() - 1:
-			x += 10.0
-
-		# Crisp standing drop shadow underneath each player tile
-		var tshad := ColorRect.new()
-		tshad.color = Color(0.0, 0.0, 0.0, 0.45)
-		tshad.position = Vector2(x + 2.0, 12.0)
-		tshad.size = Vector2(44, 60)
-		tshad.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_player_hand_layer.add_child(tshad)
+			x += 8.0
 
 		var btn := TextureButton.new()
 		btn.texture_normal = TileAtlas.get_hand_tex(tid, engine.rules.aka_dora_enabled)
@@ -1038,6 +992,7 @@ func _refresh_player_hand() -> void:
 		btn.mouse_entered.connect(func():
 			_hovered_tile_id = cap_tid
 			cap_mat.set_shader_parameter("is_hovered", true)
+			cap_btn.z_index = 5
 			if _table_3d != null:
 				_table_3d.highlight_tile_type(cap_tid >> 2)
 			_highlight_dora_tray(cap_tid >> 2)
@@ -1054,6 +1009,7 @@ func _refresh_player_hand() -> void:
 					_table_3d.highlight_tile_type(-1)
 				_highlight_dora_tray(-1)
 			cap_mat.set_shader_parameter("is_hovered", false)
+			cap_btn.z_index = 0
 			var tw := create_tween()
 			tw.tween_property(cap_btn, "position:y", 8.0, 0.07)
 			_update_wait_helper(-1)
@@ -1068,7 +1024,7 @@ func _refresh_player_hand() -> void:
 		)
 
 		_player_hand_layer.add_child(btn)
-		x += 44.0
+		x += 43.0
 
 	_update_wait_helper(-1)
 
@@ -1795,6 +1751,8 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 
 	_update_dynamic_bgm()
 	_refresh_all()
+	if _try_auto_human_action():
+		return
 
 	if engine.phase == MatchEngine.Phase.ROUND_OVER and not engine.last_round_result.is_empty():
 		_show_round_result()

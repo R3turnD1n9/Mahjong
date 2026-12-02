@@ -231,5 +231,13 @@
   "tile_color_blue": "瑠璃ブルー",
   "tile_color_yellow": "琥珀イエロー",
   "tile_color_pink": "桜ピンク",
-  "no_yaku_warn": "役無"
+  "no_yaku_warn": "役無",
+  "opt_auto_win": "自動和了",
+  "opt_no_call": "鳴き無し",
+  "opt_speed_short": "倍速",
+  "sec_audio": "音声・音量設定",
+  "sec_gameplay": "対局アシスト・表示設定",
+  "menu_exit_match": "対局を終了",
+  "home_stats_sub_fmt": "対局 {matches} 回 · 役図鑑 {got}/{total}",
+  "home_stats_badge": "戦績"
 }

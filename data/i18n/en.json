@@ -231,5 +231,13 @@
   "tile_color_blue": "Sapphire",
   "tile_color_yellow": "Amber",
   "tile_color_pink": "Sakura",
-  "no_yaku_warn": "No Yaku"
+  "no_yaku_warn": "No Yaku",
+  "opt_auto_win": "Auto Win",
+  "opt_no_call": "No Calls",
+  "opt_speed_short": "Speed",
+  "sec_audio": "Audio & Volume",
+  "sec_gameplay": "In-Game Assist & Display",
+  "menu_exit_match": "EXIT MATCH",
+  "home_stats_sub_fmt": "{matches} Matches · {got}/{total} Yaku Unlocked",
+  "home_stats_badge": "STATS"
 }

@@ -30,6 +30,9 @@ var _settings_sub_lbl: Label
 
 var _guide_btn: Button
 var _stats_btn: Button
+var _stats_title_lbl: Label
+var _stats_sub_lbl: Label
+var _stats_badge_lbl: Label
 var _quit_btn: Button
 
 var _vfx: VfxOverlay
@@ -112,23 +115,76 @@ func _make_menu_card(accent: Color, bg_fill: Color, sz: Vector2, border_w: int =
 	btn.add_theme_stylebox_override("pressed", press_sb)
 	return btn
 
+func _make_wide_card(
+	parent: Control,
+	accent: Color,
+	bg_fill: Color,
+	height: int,
+	icon_txt: String,
+	sub_color: Color,
+	on_pressed: Callable
+) -> Dictionary:
+	var btn := _make_menu_card(accent, bg_fill, Vector2(416, height))
+	btn.pressed.connect(on_pressed)
+	parent.add_child(btn)
+
+	var hb := HBoxContainer.new()
+	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb.add_theme_constant_override("separation", 12)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(hb)
+
+	var pad_l := Control.new()
+	pad_l.custom_minimum_size = Vector2(6, 0)
+	pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(pad_l)
+
+	var icon := Label.new()
+	icon.text = icon_txt
+	icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(icon, 12, accent)
+	hb.add_child(icon)
+
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	mid.add_theme_constant_override("separation", 3)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(mid)
+
+	var title_l := Label.new()
+	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(title_l, 24, Color.WHITE)
+	mid.add_child(title_l)
+
+	var sub_l := Label.new()
+	sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(sub_l, 12, sub_color)
+	mid.add_child(sub_l)
+
+	var badge_l := Label.new()
+	badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(badge_l, 12, accent)
+	hb.add_child(badge_l)
+
+	var pad_r := Control.new()
+	pad_r.custom_minimum_size = Vector2(8, 0)
+	pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(pad_r)
+
+	return {"btn": btn, "title": title_l, "sub": sub_l, "badge": badge_l}
+
 func _build_ui() -> void:
-	# Top-right utility shortcuts (Game Guide + Stats & Yaku)
-	_guide_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(112, 28), 12)
-	_guide_btn.position = Vector2(704, 18)
+	# Top-right single '?' button opening Game Guide
+	_guide_btn = NeonStyle.make_button("?", NeonStyle.NEON_AMBER, Vector2(36, 36), 24)
+	_guide_btn.position = Vector2(906, 16)
 	_guide_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_guide_modal.open_guide(0)
 	)
 	add_child(_guide_btn)
-
-	_stats_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(112, 28), 12)
-	_stats_btn.position = Vector2(824, 18)
-	_stats_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_open_stats_modal()
-	)
-	add_child(_stats_btn)
 
 	# Bottom-right clean Quit button (24px crisp pixel font!)
 	_quit_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(132, 36), 24)
@@ -136,10 +192,10 @@ func _build_ui() -> void:
 	_quit_btn.pressed.connect(func(): get_tree().quit())
 	add_child(_quit_btn)
 
-	# === CENTERED ELEGANT STACK (1.png layout) ===
+	# === CENTERED ELEGANT STACK ===
 	# 1. Three-tile Mahjong emblem (1m / 7z elevated / 6z)
 	var emblem := Control.new()
-	emblem.position = Vector2(422, 46)
+	emblem.position = Vector2(422, 34)
 	emblem.size = Vector2(116, 56)
 	emblem.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(emblem)
@@ -149,9 +205,12 @@ func _build_ui() -> void:
 		{"code": "7z", "pos": Vector2(40, 0), "sz": Vector2(36, 50)},
 		{"code": "6z", "pos": Vector2(84, 8), "sz": Vector2(32, 44)},
 	]
+	var sh_sb := StyleBoxFlat.new()
+	sh_sb.bg_color = Color(0.0, 0.0, 0.0, 0.48)
+	sh_sb.set_corner_radius_all(6)
 	for td in emblem_tiles:
-		var sh := ColorRect.new()
-		sh.color = Color(0.0, 0.0, 0.0, 0.50)
+		var sh := Panel.new()
+		sh.add_theme_stylebox_override("panel", sh_sb)
 		sh.position = td["pos"] + Vector2(2, 3)
 		sh.size = td["sz"]
 		emblem.add_child(sh)
@@ -167,134 +226,56 @@ func _build_ui() -> void:
 
 	# 2. Title & Subtitle
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(180, 108)
+	_title_lbl.position = Vector2(180, 94)
 	_title_lbl.size = Vector2(600, 40)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(_title_lbl, 36, NeonStyle.NEON_AMBER)
 	add_child(_title_lbl)
 
 	_subtitle_lbl = Label.new()
-	_subtitle_lbl.position = Vector2(180, 152)
+	_subtitle_lbl.position = Vector2(180, 136)
 	_subtitle_lbl.size = Vector2(600, 18)
 	_subtitle_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(_subtitle_lbl, 12, NeonStyle.NEON_CYAN)
 	add_child(_subtitle_lbl)
 
-	# 3. Centered Menu Card Stack (416px wide at x=272, y=194)
+	# 3. Centered Menu Card Stack (416px wide at x=272, y=166)
 	var menu_vb := VBoxContainer.new()
-	menu_vb.position = Vector2(272, 192)
-	menu_vb.size = Vector2(416, 250)
-	menu_vb.add_theme_constant_override("separation", 12)
+	menu_vb.position = Vector2(272, 166)
+	menu_vb.size = Vector2(416, 290)
+	menu_vb.add_theme_constant_override("separation", 10)
 	add_child(menu_vb)
 
 	# Card 1: SOLO MODE (Amber)
-	_solo_btn = _make_menu_card(NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), Vector2(416, 72))
-	_solo_btn.pressed.connect(_on_solo_pressed)
-	menu_vb.add_child(_solo_btn)
-
-	var solo_hb := HBoxContainer.new()
-	solo_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	solo_hb.add_theme_constant_override("separation", 12)
-	solo_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_solo_btn.add_child(solo_hb)
-
-	var solo_pad_l := Control.new()
-	solo_pad_l.custom_minimum_size = Vector2(6, 0)
-	solo_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_pad_l)
-
-	var solo_icon := Label.new()
-	solo_icon.text = "▶"
-	solo_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	solo_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(solo_icon, 12, NeonStyle.NEON_AMBER)
-	solo_hb.add_child(solo_icon)
-
-	var solo_mid := VBoxContainer.new()
-	solo_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	solo_mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	solo_mid.add_theme_constant_override("separation", 4)
-	solo_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_mid)
-
-	_solo_title_lbl = Label.new()
-	_solo_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_title_lbl, 24, Color.WHITE)
-	solo_mid.add_child(_solo_title_lbl)
-
-	_solo_sub_lbl = Label.new()
-	_solo_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_sub_lbl, 12, Color("#d4b483"))
-	solo_mid.add_child(_solo_sub_lbl)
-
-	_solo_badge_lbl = Label.new()
-	_solo_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_solo_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_solo_badge_lbl, 12, NeonStyle.NEON_AMBER)
-	solo_hb.add_child(_solo_badge_lbl)
-
-	var solo_pad_r := Control.new()
-	solo_pad_r.custom_minimum_size = Vector2(8, 0)
-	solo_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	solo_hb.add_child(solo_pad_r)
+	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 66, "▶", Color("#d4b483"), _on_solo_pressed)
+	_solo_btn = solo_c["btn"]
+	_solo_title_lbl = solo_c["title"]
+	_solo_sub_lbl = solo_c["sub"]
+	_solo_badge_lbl = solo_c["badge"]
 
 	# Card 2: LAN MULTIPLAYER (Cyan)
-	_lan_btn = _make_menu_card(NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), Vector2(416, 72))
-	_lan_btn.pressed.connect(_on_lan_pressed)
-	menu_vb.add_child(_lan_btn)
+	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 66, "◈", Color("#88c4dc"), _on_lan_pressed)
+	_lan_btn = lan_c["btn"]
+	_lan_title_lbl = lan_c["title"]
+	_lan_sub_lbl = lan_c["sub"]
+	_lan_badge_lbl = lan_c["badge"]
 
-	var lan_hb := HBoxContainer.new()
-	lan_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lan_hb.add_theme_constant_override("separation", 12)
-	lan_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_lan_btn.add_child(lan_hb)
+	# Card 3: STATS & YAKU GALLERY (directly under Multiplayer!)
+	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 60, "★", Color("#8fb4e0"), func():
+		SfxManager.play("hover")
+		_open_stats_modal()
+	)
+	_stats_btn = stats_c["btn"]
+	_stats_title_lbl = stats_c["title"]
+	_stats_sub_lbl = stats_c["sub"]
+	_stats_badge_lbl = stats_c["badge"]
 
-	var lan_pad_l := Control.new()
-	lan_pad_l.custom_minimum_size = Vector2(6, 0)
-	lan_pad_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_pad_l)
-
-	var lan_icon := Label.new()
-	lan_icon.text = "◈"
-	lan_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lan_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(lan_icon, 12, NeonStyle.NEON_CYAN)
-	lan_hb.add_child(lan_icon)
-
-	var lan_mid := VBoxContainer.new()
-	lan_mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lan_mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	lan_mid.add_theme_constant_override("separation", 4)
-	lan_mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_mid)
-
-	_lan_title_lbl = Label.new()
-	_lan_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_title_lbl, 24, Color.WHITE)
-	lan_mid.add_child(_lan_title_lbl)
-
-	_lan_sub_lbl = Label.new()
-	_lan_sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_sub_lbl, 12, Color("#88c4dc"))
-	lan_mid.add_child(_lan_sub_lbl)
-
-	_lan_badge_lbl = Label.new()
-	_lan_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lan_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NeonStyle.apply_label(_lan_badge_lbl, 12, NeonStyle.NEON_CYAN)
-	lan_hb.add_child(_lan_badge_lbl)
-
-	var lan_pad_r := Control.new()
-	lan_pad_r.custom_minimum_size = Vector2(8, 0)
-	lan_pad_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lan_hb.add_child(lan_pad_r)
-
-	# Row 3: Character Select (left) + Settings (right)
+	# Row 4: Character Select (left) + Settings (right)
 	var bottom_row := HBoxContainer.new()
 	bottom_row.add_theme_constant_override("separation", 12)
 	menu_vb.add_child(bottom_row)
 
-	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#1f0f24", 0.88), Vector2(202, 70))
+	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#1f0f24", 0.88), Vector2(202, 64))
 	_char_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_char_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -321,7 +302,7 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_char_sub_lbl, 12, Color("#d49fc8"))
 	char_vb.add_child(_char_sub_lbl)
 
-	_settings_btn = _make_menu_card(NeonStyle.NEON_GREEN, Color("#0c221a", 0.88), Vector2(202, 70))
+	_settings_btn = _make_menu_card(NeonStyle.NEON_GREEN, Color("#0c221a", 0.88), Vector2(202, 64))
 	_settings_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_settings_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -485,8 +466,8 @@ func _on_locale_changed(_code: String) -> void:
 func _refresh_texts() -> void:
 	_title_lbl.text = I18n.t("title_main_short")
 	_subtitle_lbl.text = I18n.t("title_sub_elegant")
-	_guide_btn.text = I18n.t("menu_guide")
-	_stats_btn.text = I18n.t("menu_stats")
+	_guide_btn.text = "?"
+	_guide_btn.tooltip_text = I18n.t("menu_guide")
 	_quit_btn.text = I18n.t("menu_quit")
 
 	var norm_mode := Settings.normalize_match_mode(Settings.match_mode)
@@ -503,6 +484,14 @@ func _refresh_texts() -> void:
 	_lan_title_lbl.text = I18n.t("home_lan")
 	_lan_sub_lbl.text = I18n.t("home_lan_sub")
 	_lan_badge_lbl.text = I18n.t("home_lan_badge")
+
+	_stats_title_lbl.text = I18n.t("menu_stats")
+	_stats_sub_lbl.text = I18n.t("home_stats_sub_fmt", {
+		"matches": StatsManager.matches_played,
+		"got": StatsManager.get_unlocked_yaku_count(),
+		"total": StatsManager.ALL_YAKU_KEYS.size(),
+	})
+	_stats_badge_lbl.text = I18n.t("home_stats_badge")
 
 	var prof := CharacterRegistry.get_character(Settings.player_character_id)
 	if prof == null:

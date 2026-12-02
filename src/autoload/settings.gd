@@ -16,8 +16,13 @@ var helper_enabled: bool = true
 var sound_enabled: bool = true
 var bgm_enabled: bool = true
 var voice_enabled: bool = true
+var sound_volume: float = 1.0
+var bgm_volume: float = 1.0
+var voice_volume: float = 1.0
 var discard_shake_enabled: bool = false
 var ai_speed_fast: bool = false
+var auto_win_enabled: bool = false
+var no_call_enabled: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
 
 # Solo match rule defaults (configurable inside Settings modal)
@@ -45,8 +50,13 @@ func load_settings() -> void:
 	sound_enabled = bool(cfg.get_value("audio", "sound_enabled", true))
 	bgm_enabled = bool(cfg.get_value("audio", "bgm_enabled", true))
 	voice_enabled = bool(cfg.get_value("audio", "voice_enabled", true))
+	sound_volume = clampf(float(cfg.get_value("audio", "sound_volume", 1.0)), 0.0, 1.0)
+	bgm_volume = clampf(float(cfg.get_value("audio", "bgm_volume", 1.0)), 0.0, 1.0)
+	voice_volume = clampf(float(cfg.get_value("audio", "voice_volume", 1.0)), 0.0, 1.0)
 	discard_shake_enabled = bool(cfg.get_value("gameplay", "discard_shake_enabled", false))
 	ai_speed_fast = bool(cfg.get_value("gameplay", "ai_speed_fast", false))
+	auto_win_enabled = bool(cfg.get_value("gameplay", "auto_win_enabled", false))
+	no_call_enabled = bool(cfg.get_value("gameplay", "no_call_enabled", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
 
@@ -66,8 +76,13 @@ func save_settings() -> void:
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
 	cfg.set_value("audio", "bgm_enabled", bgm_enabled)
 	cfg.set_value("audio", "voice_enabled", voice_enabled)
+	cfg.set_value("audio", "sound_volume", sound_volume)
+	cfg.set_value("audio", "bgm_volume", bgm_volume)
+	cfg.set_value("audio", "voice_volume", voice_volume)
 	cfg.set_value("gameplay", "discard_shake_enabled", discard_shake_enabled)
 	cfg.set_value("gameplay", "ai_speed_fast", ai_speed_fast)
+	cfg.set_value("gameplay", "auto_win_enabled", auto_win_enabled)
+	cfg.set_value("gameplay", "no_call_enabled", no_call_enabled)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
 
 	cfg.set_value("rules", "match_mode", match_mode)
@@ -77,6 +92,9 @@ func save_settings() -> void:
 	cfg.set_value("profile", "character_id", player_character_id)
 	cfg.set_value("profile", "nickname", player_nickname)
 	cfg.save(CFG_PATH)
+	settings_changed.emit()
+
+func notify_settings_changed() -> void:
 	settings_changed.emit()
 
 static func normalize_match_mode(raw: String) -> String:
