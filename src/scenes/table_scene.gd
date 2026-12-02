@@ -67,7 +67,7 @@ var _chi_picker_box: HBoxContainer
 var _vfx: VfxOverlay
 var _result_overlay: Control
 var _result_panel: PanelContainer
-var _settings_overlay: Control
+var _settings_overlay: SettingsModal
 
 func _ready() -> void:
 	theme = I18n.get_theme()
@@ -398,104 +398,29 @@ func _build_seat_huds() -> void:
 		_seat_bubble_lbls.append(bl)
 
 func _build_settings_overlay() -> void:
-	_settings_overlay = ColorRect.new()
-	_settings_overlay.color = Color(0.03, 0.05, 0.10, 0.78)
-	_settings_overlay.size = Vector2(960, 540)
+	_settings_overlay = SettingsModal.new()
+	_settings_overlay.in_match_mode = true
 	_settings_overlay.z_index = 120
-	_settings_overlay.visible = false
-	add_child(_settings_overlay)
-
-	var pnl := PanelContainer.new()
-	pnl.name = "SettingsPanel"
-	pnl.position = Vector2(230, 38)
-	pnl.size = Vector2(500, 464)
-	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#7c8aa3"), Color("#0e1628", 0.97), 2, 11))
-	_settings_overlay.add_child(pnl)
-
-func _open_settings_overlay() -> void:
-	var pnl: PanelContainer = _settings_overlay.get_node("SettingsPanel")
-	for c in pnl.get_children():
-		c.queue_free()
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	pnl.add_child(vb)
-
-	var title := Label.new()
-	title.text = I18n.t("menu_settings")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(title, 20, NeonStyle.NEON_CYAN)
-	vb.add_child(title)
-
-	# 1. Language Selection
-	var l_lbl := Label.new()
-	l_lbl.text = I18n.t("menu_language")
-	NeonStyle.apply_label(l_lbl, 12, NeonStyle.NEON_GREEN)
-	vb.add_child(l_lbl)
-	var lang_res := NeonStyle.make_language_row(true, 23, func():
-		_open_settings_overlay()
-	)
-	vb.add_child(lang_res["row"])
-
-	# 2. Audio Volume Sliders & Mute Toggles (BGM, Voice, SFX)
-	var a_lbl := Label.new()
-	a_lbl.text = I18n.t("sec_audio")
-	NeonStyle.apply_label(a_lbl, 12, NeonStyle.NEON_MAGENTA)
-	vb.add_child(a_lbl)
-	for audio_kind: String in ["bgm", "voice", "sound"]:
-		var actrl := NeonStyle.make_setting_audio_row(audio_kind)
-		vb.add_child(actrl["row"])
-
-	# 3. In-Game Assist (Ri-Ho-Naki-Kiri + Speed, Helper, Shake, Display Mode)
-	var g_lbl := Label.new()
-	g_lbl.text = I18n.t("sec_gameplay")
-	NeonStyle.apply_label(g_lbl, 12, NeonStyle.NEON_CYAN)
-	vb.add_child(g_lbl)
-	var assist_res := NeonStyle.make_assist_display_grid(23, func(cid: String):
+	_settings_overlay.assist_option_changed.connect(func(cid: String):
 		if cid == "helper":
 			_update_wait_helper(-1)
 		elif cid == "auto_sort":
 			_refresh_player_hand()
 		_refresh_top_bar()
 	)
-	vb.add_child(assist_res["grid"])
-
-	# 4. Mahjong Tile Back Color
-	var tc_lbl := Label.new()
-	tc_lbl.text = I18n.t("opt_tile_color")
-	NeonStyle.apply_label(tc_lbl, 12, NeonStyle.NEON_AMBER)
-	vb.add_child(tc_lbl)
-	var tc_res := NeonStyle.make_tile_color_row(23)
-	vb.add_child(tc_res["row"])
-
-	# 5. Exit Current Match + Close Settings
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 8)
-	vb.add_child(foot)
-
-	var exit_btn := NeonStyle.make_button(I18n.t("menu_exit_match"), NeonStyle.NEON_CRIMSON, Vector2(0, 28), 12)
-	exit_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	exit_btn.pressed.connect(func():
-		SfxManager.play("clack")
-		_settings_overlay.visible = false
+	_settings_overlay.exit_match_requested.connect(func():
 		if _is_lan_match:
 			LanNetwork.leave_room()
 			GameSession.is_lan_match = false
 		SceneTransition.transition_to("res://src/scenes/title_screen.tscn", NeonStyle.NEON_CYAN)
 	)
-	foot.add_child(exit_btn)
-
-	var close_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CYAN, Vector2(0, 28), 12)
-	close_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	close_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		Settings.save_settings()
-		_settings_overlay.visible = false
+	_settings_overlay.modal_closed.connect(func():
 		_try_auto_human_action()
 	)
-	foot.add_child(close_btn)
+	add_child(_settings_overlay)
 
-	_settings_overlay.visible = true
+func _open_settings_overlay() -> void:
+	_settings_overlay.open_modal()
 
 func _process(delta: float) -> void:
 	_bg_time += delta

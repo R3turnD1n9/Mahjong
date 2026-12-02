@@ -232,6 +232,7 @@
   "tile_color_blue": "琉璃藍",
   "tile_color_yellow": "琥珀黃",
   "tile_color_pink": "櫻花粉",
+  "tile_color_purple": "水晶紫",
   "no_yaku_warn": "無役",
   "opt_auto_win": "和·自動和牌",
   "opt_no_call": "鳴·不吃碰槓",
@@ -253,5 +254,16 @@
   "replay_next": "下一步 ▶",
   "replay_start": "|◀ 開局",
   "replay_end": "局末 ▶|",
-  "replay_back_list": "◀ 牌譜列表"
+  "replay_back_list": "◀ 牌譜列表",
+  "tab_general": "一般",
+  "tab_audio": "音量",
+  "tab_appearance": "外觀",
+  "tab_gameplay": "玩法",
+  "sec_display": "顯示與回饋",
+  "sec_assist": "局內輔助操作",
+  "opt_table_style": "牌桌風格",
+  "table_style_hd": "高畫質風格",
+  "table_style_pixel": "像素風格",
+  "table_style_hd_desc": "原生高畫質 3D 牌桌 · 圓角紅木桌框與柔和陰影",
+  "table_style_pixel_desc": "復古像素 3D 牌桌 · 八邊形像素桌面與緊湊牌河"
 }

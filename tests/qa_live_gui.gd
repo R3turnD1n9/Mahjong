@@ -89,7 +89,10 @@ func _run_qa_flow() -> void:
 	print("=== LIVE M2 GUI QA TEST START ===")
 
 	# 1. Verify Locale Order, Default Maximized & Fullscreen->Maximized Restore, and M2 Audio Assets
+	var prev_table_style := Settings.table_style
+	Settings.set_table_style("hd")
 	_assert_true(I18n.SUPPORTED_LOCALES == ["zh_CN", "zh_TW", "en", "ja"], "Locale order is zh_CN -> zh_TW -> en -> ja")
+	_assert_true(Settings.TILE_BACK_COLORS.size() == 5 and ("purple" in Settings.TILE_BACK_COLORS), "Tile back colors include purple (5 colors)")
 	_assert_true(Settings.discard_shake_enabled == false, "Discard shake defaults to OFF")
 	await _wait_frames(5)
 	_assert_true(DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED, "Startup defaults to Maximized window mode")
@@ -148,8 +151,21 @@ func _run_qa_flow() -> void:
 		title_scene._settings_modal.open_modal()
 		await _wait_frames(4)
 	_assert_true(title_scene._settings_modal.visible, "Settings modal opened")
+	_assert_true(title_scene._settings_modal._tab_buttons.size() == 4, "Settings modal split into 4 functional tabs")
 	_assert_true(title_scene._settings_modal._mode_buttons.size() == 4, "Settings modal exposes 4P East/South & 3P East/South")
+	_assert_true(Settings.table_style == "hd", "Default 3D table style is HD Classic")
 	await _snap("qa_m3_03_settings.png")
+	await _click_control(title_scene._settings_modal._tab_buttons["audio"])
+	await _wait_frames(3)
+	await _snap("qa_m3_03_settings_audio.png")
+	await _click_control(title_scene._settings_modal._tab_buttons["appearance"])
+	await _wait_frames(3)
+	await _snap("qa_m3_03_settings_appearance.png")
+	await _click_control(title_scene._settings_modal._tab_buttons["gameplay"])
+	await _wait_frames(3)
+	await _snap("qa_m3_03_settings_gameplay.png")
+	await _click_control(title_scene._settings_modal._tab_buttons["general"])
+	await _wait_frames(3)
 	await _click_control(title_scene._settings_modal._lang_buttons["zh_TW"])
 	_assert_true(I18n.current_locale == "zh_TW", "Switched to Traditional Chinese")
 	await _click_control(title_scene._settings_modal._lang_buttons["en"])
@@ -214,15 +230,15 @@ func _run_qa_flow() -> void:
 				shook = true
 	_assert_true(not shook, "Default discard_shake_enabled=OFF produces zero shake on discard")
 
-	# Open In-Game Settings modal (verify 4 audio/shake toggles & language order)
+	# Open In-Game Settings modal (verify 4 tabs including Appearance HD/Pixel switch)
 	await _click_control(table._btn_settings)
 	await _wait_frames(5)
 	_assert_true(table._settings_overlay.visible, "In-game Settings modal opened")
+	_assert_true(table._table_3d.get_active_style() == "hd", "Table3DView initializes in default HD style")
+	await _click_control(table._settings_overlay._tab_buttons["appearance"])
+	await _wait_frames(4)
 	await _snap("qa_m2_03_settings.png")
-	for b in table._settings_overlay.find_children("*", "Button", true, false):
-		if b is Button and b.text == I18n.t("menu_close"):
-			await _click_control(b)
-			break
+	await _click_control(table._settings_overlay._close_btn)
 
 	# Toggle fast AI speed and play full round to finish, capturing early / mid / hover-highlight / late table states
 	Settings.ai_speed_fast = true
@@ -266,8 +282,15 @@ func _run_qa_flow() -> void:
 					await _wait_frames(5)
 					_assert_true(table._table_3d._current_hl_type == (match_tid >> 2), "Hovering hand tile highlighted matching river tiles (type=%d)" % (match_tid >> 2))
 					await _snap("qa_m3_05_hover_highlight.png")
-			# Test in-game hot-swappable tile back colors (Blue -> Yellow -> Pink -> Green)
+			# Test in-game hot-swappable table styles (HD -> Pixel -> HD) and tile back colors
 			await _mouse_move(Vector2(10, 10))
+			Settings.set_table_style("pixel")
+			await _wait_frames(6)
+			_assert_true(table._table_3d.get_active_style() == "pixel", "Hot-switched 3D table to Pixel style mid-match")
+			await _snap("qa_m3_11_table_pixel.png")
+			Settings.set_table_style("hd")
+			await _wait_frames(6)
+			_assert_true(table._table_3d.get_active_style() == "hd", "Hot-switched 3D table back to HD style mid-match")
 			Settings.set_tile_back_color("blue")
 			await _wait_frames(5)
 			await _snap("qa_m3_08_color_blue.png")
@@ -277,6 +300,9 @@ func _run_qa_flow() -> void:
 			Settings.set_tile_back_color("yellow")
 			await _wait_frames(5)
 			await _snap("qa_m3_10_color_yellow.png")
+			Settings.set_tile_back_color("purple")
+			await _wait_frames(5)
+			await _snap("qa_m3_12_color_purple.png")
 			Settings.set_tile_back_color("green")
 			await _wait_frames(4)
 		if (not late_snapped) and total_disc >= 34 and table.engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and table.engine.turn_seat == 0:

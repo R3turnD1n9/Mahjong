@@ -232,6 +232,7 @@
   "tile_color_blue": "Sapphire",
   "tile_color_yellow": "Amber",
   "tile_color_pink": "Sakura",
+  "tile_color_purple": "Amethyst",
   "no_yaku_warn": "No Yaku",
   "opt_auto_win": "Auto Win",
   "opt_no_call": "No Calls",
@@ -253,5 +254,16 @@
   "replay_next": "Next ▶",
   "replay_start": "|◀ Start",
   "replay_end": "End ▶|",
-  "replay_back_list": "◀ Replay List"
+  "replay_back_list": "◀ Replay List",
+  "tab_general": "General",
+  "tab_audio": "Audio",
+  "tab_appearance": "Appearance",
+  "tab_gameplay": "Gameplay",
+  "sec_display": "Display & Feedback",
+  "sec_assist": "In-Match Assist",
+  "opt_table_style": "Table Style",
+  "table_style_hd": "HD Classic",
+  "table_style_pixel": "Pixel Art",
+  "table_style_hd_desc": "Native HD 3D table · rounded mahogany frame & soft shadows",
+  "table_style_pixel_desc": "Retro pixel-art 3D table · octagonal felt & compact river"
 }

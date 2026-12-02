@@ -232,6 +232,7 @@
   "tile_color_blue": "瑠璃ブルー",
   "tile_color_yellow": "琥珀イエロー",
   "tile_color_pink": "桜ピンク",
+  "tile_color_purple": "アメジスト",
   "no_yaku_warn": "役無",
   "opt_auto_win": "自動和了",
   "opt_no_call": "鳴き無し",
@@ -253,5 +254,16 @@
   "replay_next": "進む ▶",
   "replay_start": "|◀ 開始",
   "replay_end": "終局 ▶|",
-  "replay_back_list": "◀ 牌譜一覧"
+  "replay_back_list": "◀ 牌譜一覧",
+  "tab_general": "一般",
+  "tab_audio": "音量",
+  "tab_appearance": "外観",
+  "tab_gameplay": "対局",
+  "sec_display": "表示と演出",
+  "sec_assist": "対局アシスト",
+  "opt_table_style": "卓スタイル",
+  "table_style_hd": "HDクラシック",
+  "table_style_pixel": "ドット絵",
+  "table_style_hd_desc": "ネイティブHD 3D卓 · 滑らかな木枠と柔らかシャドウ",
+  "table_style_pixel_desc": "レトロドット絵 3D卓 · 八角形マットとコンパクト河"
 }

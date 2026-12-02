@@ -5,9 +5,11 @@ extends Node
 
 signal settings_changed
 signal tile_back_color_changed(color_id: String)
+signal table_style_changed(style_id: String)
 
 const CFG_PATH := "user://settings.cfg"
-const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink"]
+const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink", "purple"]
+const TABLE_STYLES: Array[String] = ["hd", "pixel"]
 
 var fullscreen: bool = false
 var was_maximized: bool = true
@@ -26,6 +28,7 @@ var auto_win_enabled: bool = false
 var no_call_enabled: bool = false
 var auto_tsumogiri_enabled: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
+var table_style: String = "hd"          # "hd" (default) | "pixel"
 
 # Solo match rule defaults (configurable inside Settings modal)
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south"
@@ -64,6 +67,8 @@ func load_settings() -> void:
 	auto_tsumogiri_enabled = bool(cfg.get_value("gameplay", "auto_tsumogiri_enabled", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
+	var raw_ts := str(cfg.get_value("visual", "table_style", "hd"))
+	table_style = raw_ts if raw_ts in TABLE_STYLES else "hd"
 
 	match_mode = normalize_match_mode(str(cfg.get_value("rules", "match_mode", "4p_east")))
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
@@ -95,6 +100,7 @@ func save_settings() -> void:
 	cfg.set_value("gameplay", "no_call_enabled", no_call_enabled)
 	cfg.set_value("gameplay", "auto_tsumogiri_enabled", auto_tsumogiri_enabled)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
+	cfg.set_value("visual", "table_style", table_style)
 
 	cfg.set_value("rules", "match_mode", match_mode)
 	cfg.set_value("rules", "ai_difficulty", ai_difficulty)
@@ -158,6 +164,15 @@ func set_tile_back_color(color_id: String) -> void:
 	tile_back_color = color_id
 	save_settings()
 	tile_back_color_changed.emit(tile_back_color)
+
+func set_table_style(style_id: String) -> void:
+	if style_id not in TABLE_STYLES:
+		return
+	if table_style == style_id:
+		return
+	table_style = style_id
+	save_settings()
+	table_style_changed.emit(table_style)
 
 func set_fullscreen(enabled: bool) -> void:
 	if fullscreen == enabled:

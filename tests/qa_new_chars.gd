@@ -1,7 +1,7 @@
 extends Node
 ## GPU Visual & Functional QA for the 4 new crossover characters & skin selector.
 
-var _out_dir := "C:/Users/21849/.gemini/antigravity/brain/c4e1ee7f-b89c-4b29-9c5e-64ba37933e42/scratch"
+var _out_dir := (OS.get_environment("TEMP") if OS.get_name() == "Windows" else "/tmp").path_join("mahjong_qa")
 var _passed := 0
 var _failed := 0
 
