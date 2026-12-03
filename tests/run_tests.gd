@@ -19,6 +19,7 @@ func _init() -> void:
 	_test_full_ai_matches()
 	_test_sanma_rules_and_matches()
 	_test_meld_variants_and_draw_reveal()
+	_test_replay_ai_analysis()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -404,3 +405,48 @@ func _test_meld_variants_and_draw_reveal() -> void:
 	_assert_true(not eng.replay_log.is_empty(), "Replay log is populated")
 	_assert_true(eng.replay_log[0].has("hands") and eng.replay_log[0]["hands"].size() == 4, "round_start logs all 4 starting hands")
 	_assert_eq(eng.replay_log[-1]["event"], "round_draw", "Exhaustive draw logs distinct 'round_draw' event")
+
+func _test_replay_ai_analysis() -> void:
+	for mode in ["4p_east", "3p_east"]:
+		var eng := MatchEngine.new()
+		eng.start_match(RulesConfig.from_mode(mode), 7777 if mode == "4p_east" else 8888)
+		var steps := 0
+		while eng.phase != MatchEngine.Phase.ROUND_OVER and eng.phase != MatchEngine.Phase.MATCH_OVER and steps < 600:
+			steps += 1
+			if eng.phase == MatchEngine.Phase.WAIT_SELF_ACTION:
+				var act := AiPlayer.choose_self_action(eng, eng.turn_seat, "master", {})
+				match act["action"]:
+					"tsumo": eng.do_tsumo(eng.turn_seat)
+					"ankan": eng.do_ankan(eng.turn_seat, act["tile_type"])
+					"shouminkan": eng.do_shouminkan(eng.turn_seat, act["tile_id"])
+					"kita": eng.do_kita(eng.turn_seat, act["tile_id"])
+					"kyuushu": eng.do_kyuushu_abort(eng.turn_seat)
+					_: eng.do_discard(eng.turn_seat, act["tile_id"], act.get("riichi", false))
+			elif eng.phase == MatchEngine.Phase.WAIT_CLAIMS:
+				var pend := eng.pending_claim_seats.duplicate()
+				for s in pend:
+					var cl := AiPlayer.choose_claim_action(eng, s, "master", {})
+					eng.submit_claim(s, cl)
+
+		var rdata := {"start": eng.replay_log[0], "steps": eng.replay_log.slice(1)}
+		var analyzer := ReplayAnalyzer.new()
+		analyzer.bind_round(rdata, mode + ":0")
+		while not analyzer.step_background_scan(0, 16):
+			pass
+		var summary := analyzer.get_round_summary(0)
+		_assert_true(int(summary["decisions"]) > 0, "[%s] ReplayAnalyzer found seat-0 decisions (%d)" % [mode, int(summary["decisions"])])
+		_assert_eq(int(summary["optimal"]), int(summary["decisions"]), "[%s] Master-played round achieves 100%% replay reconstruction parity (%d/%d)" % [mode, int(summary["optimal"]), int(summary["decisions"])])
+
+		# Verify Softmax probability sum on first valid decision step
+		var checked_prob := false
+		for sidx in analyzer.get_decision_steps(0):
+			var res := analyzer.analyze_step(sidx, 0, false)
+			if bool(res.get("valid", false)):
+				var psum := 0.0
+				for cd in res["candidates"]:
+					psum += float(cd["prob"])
+				_assert_true(absf(psum - 1.0) < 0.002, "[%s] Replay candidate policy softmax sums to 1.0 (%.4f)" % [mode, psum])
+				checked_prob = true
+				break
+		_assert_true(checked_prob, "[%s] Verified at least one valid analyzed decision step" % mode)
+		print("  [%s] ReplayAnalyzer parity verified: %d/%d optimal (100%%)" % [mode, int(summary["optimal"]), int(summary["decisions"])])

@@ -152,3 +152,33 @@ func load_replay(fpath: String) -> Dictionary:
 	if typeof(data) != TYPE_DICTIONARY:
 		return {}
 	return data
+
+func delete_replay(fpath: String) -> bool:
+	var abs_dir := ProjectSettings.globalize_path(REPLAY_DIR).simplify_path()
+	var abs_path := ProjectSettings.globalize_path(fpath).simplify_path()
+	if not abs_path.begins_with(abs_dir + "/") or not abs_path.ends_with(".json"):
+		return false
+	if not FileAccess.file_exists(abs_path):
+		return false
+	return DirAccess.remove_absolute(abs_path) == OK
+
+func delete_all_replays() -> int:
+	var abs_dir := ProjectSettings.globalize_path(REPLAY_DIR)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		return 0
+	var dir := DirAccess.open(abs_dir)
+	if dir == null:
+		return 0
+	var to_remove: Array[String] = []
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while fname != "":
+		if not dir.current_is_dir() and fname.ends_with(".json"):
+			to_remove.append("%s/%s" % [abs_dir, fname])
+		fname = dir.get_next()
+	dir.list_dir_end()
+	var removed := 0
+	for p in to_remove:
+		if DirAccess.remove_absolute(p) == OK:
+			removed += 1
+	return removed

@@ -9,7 +9,7 @@ signal table_style_changed(style_id: String)
 
 const CFG_PATH := "user://settings.cfg"
 const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink", "purple"]
-const TABLE_STYLES: Array[String] = ["hd", "pixel"]
+const TABLE_STYLES: Array[String] = ["pixel", "hd"]
 
 var fullscreen: bool = false
 var was_maximized: bool = true
@@ -27,8 +27,8 @@ var auto_sort_enabled: bool = true
 var auto_win_enabled: bool = false
 var no_call_enabled: bool = false
 var auto_tsumogiri_enabled: bool = false
-var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink"
-var table_style: String = "hd"          # "hd" (default) | "pixel"
+var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink", "purple"
+var table_style: String = "pixel"       # "pixel" (default) | "hd"
 
 # Solo match rule defaults (configurable inside Settings modal)
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south"
@@ -67,8 +67,8 @@ func load_settings() -> void:
 	auto_tsumogiri_enabled = bool(cfg.get_value("gameplay", "auto_tsumogiri_enabled", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
-	var raw_ts := str(cfg.get_value("visual", "table_style", "hd"))
-	table_style = raw_ts if raw_ts in TABLE_STYLES else "hd"
+	var raw_ts := str(cfg.get_value("visual", "table_style", "pixel"))
+	table_style = raw_ts if raw_ts in TABLE_STYLES else "pixel"
 
 	match_mode = normalize_match_mode(str(cfg.get_value("rules", "match_mode", "4p_east")))
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))

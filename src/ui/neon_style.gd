@@ -70,6 +70,7 @@ static var _grabber_tex_cache: Dictionary = {}
 static var _gear_tex_cache: Dictionary = {}
 static var _question_tex_cache: Dictionary = {}
 static var _power_tex_cache: Dictionary = {}
+static var _close_x_tex_cache: Dictionary = {}
 
 static func apply_label(lbl: Label, size: int = 12, color: Color = TEXT_MAIN) -> void:
 	lbl.add_theme_font_size_override("font_size", snap_font_size(size))
@@ -369,54 +370,80 @@ static func make_rounded_bezel_tex(w: int, h: int, radius: float = 5.5) -> Image
 			im.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(im)
 
-static func get_gear_icon(tint: Color = Color("#9aa6ba")) -> ImageTexture:
-	## 18x18 pixel-art metallic grey gear icon for the consolidated top-right table button.
-	var key := tint.to_html(false)
+static func get_gear_icon(tint: Color = Color("#b8c8df")) -> ImageTexture:
+	## 24x24 symmetrical 8-tooth metallic pixel-art gear icon for the top-right table button.
+	var key := "24:" + tint.to_html(false)
 	if _gear_tex_cache.has(key):
 		return _gear_tex_cache[key]
-	var rows := [
-		"..................".strip_edges(),
-		".......####.......",
-		"...##..####..##...",
-		"..###.######.###..",
-		"..##############..",
-		"...############...",
-		"..#####....#####..",
-		".######....######.",
-		".#####......#####.",
-		".#####......#####.",
-		".######....######.",
-		"..#####....#####..",
-		"...############...",
-		"..##############..",
-		"..###.######.###..",
-		"...##..####..##...",
-		".......####.......",
-		"..................".strip_edges(),
-	]
-	var im := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+	var sz := 24
+	var center := 11.5
+	var r_hole := 3.35
+	var r_ring := 5.45
+	var r_body := 7.65
+	var r_tip := 10.65
+
+	var mask: Array[bool] = []
+	mask.resize(sz * sz)
+	mask.fill(false)
+
+	for y in range(sz):
+		var dy := float(y) - center
+		for x in range(sz):
+			var dx := float(x) - center
+			var r := sqrt(dx * dx + dy * dy)
+			if r < r_hole or r > r_tip:
+				continue
+			var inside := false
+			if r <= r_body:
+				inside = true
+			else:
+				var ang := atan2(dy, dx)
+				var step := PI * 0.25
+				var d_ang := absf(fposmod(ang + step * 0.5, step) - step * 0.5)
+				var t := clampf((r - r_body) / (r_tip - r_body), 0.0, 1.0)
+				var half_w := lerpf(0.215, 0.140, t)
+				if d_ang <= half_w:
+					inside = true
+			mask[y * sz + x] = inside
+
+	var im := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0, 0, 0, 0))
-	for y in range(18):
-		var r: String = rows[y]
-		for x in range(18):
-			if r[x] == "#":
-				var d2 := (float(x) - 8.5) * (float(x) - 8.5) + (float(y) - 8.5) * (float(y) - 8.5)
+	for y in range(sz):
+		var dy := float(y) - center
+		for x in range(sz):
+			var dx := float(x) - center
+			if mask[y * sz + x]:
+				var r := sqrt(dx * dx + dy * dy)
+				# Top-left metallic light direction
+				var lit := (-dx * 0.68 - dy * 0.73) / r_tip
 				var c := tint
-				if x + y <= 14:
-					c = tint.lightened(0.28)
-				elif x + y >= 21 or (d2 < 14.0 and x + y >= 17):
-					c = tint.darkened(0.26)
+				if r < r_ring:
+					# Slightly recessed inner hub collar with crisp rim contrast
+					c = tint.darkened(0.14)
+					if lit > 0.12:
+						c = tint.lightened(0.08)
+					elif lit < -0.18:
+						c = tint.darkened(0.30)
+				else:
+					if lit > 0.32:
+						c = tint.lightened(0.30)
+					elif lit > 0.05:
+						c = tint.lightened(0.12)
+					elif lit < -0.35:
+						c = tint.darkened(0.30)
+					elif lit < -0.10:
+						c = tint.darkened(0.14)
 				im.set_pixel(x, y, c)
 			else:
 				var adj := false
 				for off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					var nx: int = x + off.x
 					var ny: int = y + off.y
-					if nx >= 0 and nx < 18 and ny >= 0 and ny < 18 and rows[ny][nx] == "#":
+					if nx >= 0 and nx < sz and ny >= 0 and ny < sz and mask[ny * sz + nx]:
 						adj = true
 						break
 				if adj:
-					im.set_pixel(x, y, Color("#111722"))
+					im.set_pixel(x, y, Color("#0d1422", 0.92))
 	var tex := ImageTexture.create_from_image(im)
 	_gear_tex_cache[key] = tex
 	return tex
@@ -497,6 +524,35 @@ static func get_power_icon(accent: Color = NEON_CRIMSON) -> ImageTexture:
 	]
 	var tex := _rasterize_outlined_icon_18x18(rows, Color("#ffe6eb"), accent.lightened(0.38))
 	_power_tex_cache[key] = tex
+	return tex
+
+static func get_close_x_icon(accent: Color = NEON_CRIMSON) -> ImageTexture:
+	## Crisp symmetrical 18x18 pixel-art red 'X' icon for square delete buttons.
+	var key := accent.to_html(false)
+	if _close_x_tex_cache.has(key):
+		return _close_x_tex_cache[key]
+	var rows := [
+		"..................",
+		"..................",
+		"..###........###..",
+		"..####......####..",
+		"...####....####...",
+		"....####..####....",
+		".....########.....",
+		"......######......",
+		".......####.......",
+		".......####.......",
+		"......######......",
+		".....########.....",
+		"....####..####....",
+		"...####....####...",
+		"..####......####..",
+		"..###........###..",
+		"..................",
+		"..................",
+	]
+	var tex := _rasterize_outlined_icon_18x18(rows, accent.lightened(0.32), accent)
+	_close_x_tex_cache[key] = tex
 	return tex
 
 static func make_language_row(compact: bool = false, height: int = 25, on_changed: Callable = Callable()) -> Dictionary:

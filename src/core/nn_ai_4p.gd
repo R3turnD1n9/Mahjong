@@ -884,44 +884,52 @@ static func _extract_v2_features(
 	return [tf, gf]
 
 # =============================================================================
-# PUBLIC DECISION API
+# PUBLIC DECISION & REPLAY ANALYSIS API
 # =============================================================================
 
-static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
-		return AiPlayer._choose_self_action_hard(engine, seat, acts, profile)
+static func _pick_hand_tile_id(engine: MatchEngine, hand: Array[int], tile_type: int) -> int:
+	var chosen_tid := -1
+	for tid in hand:
+		if (tid >> 2) == tile_type:
+			if chosen_tid == -1:
+				chosen_tid = tid
+			else:
+				var pr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(chosen_tid)
+				var cr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid)
+				if pr and not cr:
+					chosen_tid = tid
+				elif (not cr) and tid == engine.drawn_tile_id:
+					chosen_tid = tid
+	return chosen_tid
 
-	if acts["can_tsumo"]:
-		return {"action": "tsumo"}
+static func _rank_candidates(raw: Array[Dictionary]) -> Array[Dictionary]:
+	if raw.is_empty():
+		return []
+	var ranked: Array[Dictionary] = raw.duplicate()
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["logit"]) > float(b["logit"])
+	)
+	var max_lg := float(ranked[0]["logit"])
+	var sum_exp := 0.0
+	var exps: Array[float] = []
+	for c in ranked:
+		var e := exp(clampf(float(c["logit"]) - max_lg, -30.0, 0.0))
+		exps.append(e)
+		sum_exp += e
+	var inv_sum := 1.0 / maxf(1e-9, sum_exp)
+	for i in range(ranked.size()):
+		var c: Dictionary = ranked[i]
+		c["prob"] = exps[i] * inv_sum
+		c["delta"] = maxf(0.0, max_lg - float(c["logit"]))
+		c["rank_idx"] = i
+	return ranked
+
+static func _score_self_candidates(engine: MatchEngine, seat: int, acts: Dictionary, tier: String = "master") -> Dictionary:
 	var hand: Array[int] = engine.hands[seat]
-	if engine.is_riichi[seat]:
-		var fb: int = engine.drawn_tile_id if engine.drawn_tile_id != -1 else hand[hand.size() - 1]
-		return {"action": "discard", "tile_id": fb, "riichi": false}
-	if acts["can_kyuushu"]:
-		var sh_k := ShantenCalc.calc_shanten(MahjongTile.counts34_from_ids(hand), (engine.melds[seat] as Array).size())
-		if sh_k >= 3:
-			return {"action": "kyuushu"}
-
 	var h_cnt := MahjongTile.counts34_from_ids(hand)
 	var meld_cnt: int = (engine.melds[seat] as Array).size()
 	var vis := engine.get_visible_counts34(seat)
 	var forbid: Array = acts["forbidden_discard_types"]
-
-	# Safe Ankan/Shouminkan when no opponent is in Riichi
-	var any_opp_r := false
-	for s in range(4):
-		if s != seat and engine.is_riichi[s]: any_opp_r = true; break
-	if not any_opp_r and engine.get_wall_remaining() >= 12:
-		if not acts["ankan_types"].is_empty():
-			var bsh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
-			if bsh <= 1:
-				for kt in acts["ankan_types"]:
-					var t := int(kt)
-					if h_cnt[t] == 4:
-						h_cnt[t] = 0
-						var ash := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
-						h_cnt[t] = 4
-						if ash <= bsh: return {"action": "ankan", "tile_type": t}
 
 	var own_rset := {}
 	for d in engine.discards[seat]:
@@ -983,11 +991,22 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 
 	var cand_ids: Array[int] = []
 	var cand_scores: Array[float] = []
+	var raw_cands: Array[Dictionary] = []
 	for t in range(34):
 		if h_cnt[t] <= 0 or (t in forbid): continue
 		var d_lg := logits[t]
+		var rep_tid := _pick_hand_tile_id(engine, hand, t)
 		cand_ids.append(t)
 		cand_scores.append(d_lg)
+		raw_cands.append({
+			"key": "discard:%d" % t,
+			"action": "discard",
+			"tile_type": t,
+			"tile_id": rep_tid,
+			"logit": d_lg,
+			"shanten": sh_arr[t],
+			"ukeire": uk_arr[t],
+		})
 		if can_r_arr[t] > 0:
 			var r_lg := logits[34 + t]
 			# Guard 1: Never declare dead 0-live-tile Karaten Riichi
@@ -1023,6 +1042,78 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 					r_lg += 1.25
 			cand_ids.append(34 + t)
 			cand_scores.append(r_lg)
+			raw_cands.append({
+				"key": "riichi:%d" % t,
+				"action": "riichi",
+				"tile_type": t,
+				"tile_id": int(riichi_tid_by_type.get(t, rep_tid)),
+				"logit": r_lg,
+				"shanten": sh_arr[t],
+				"ukeire": uk_arr[t],
+			})
+
+	return {
+		"cand_ids": cand_ids,
+		"cand_scores": cand_scores,
+		"riichi_tid_by_type": riichi_tid_by_type,
+		"candidates": _rank_candidates(raw_cands),
+	}
+
+static func analyze_self_action(engine: MatchEngine, seat: int, acts: Dictionary, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
+		return {"valid": false}
+	if engine.is_riichi[seat]:
+		return {"valid": false}
+	var scored := _score_self_candidates(engine, seat, acts, tier)
+	var ranked: Array[Dictionary] = scored["candidates"]
+	if ranked.is_empty():
+		return {"valid": false}
+	return {
+		"valid": true,
+		"kind": "self",
+		"seat": seat,
+		"best": ranked[0],
+		"candidates": ranked,
+	}
+
+static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
+		return AiPlayer._choose_self_action_hard(engine, seat, acts, profile)
+
+	if acts["can_tsumo"]:
+		return {"action": "tsumo"}
+	var hand: Array[int] = engine.hands[seat]
+	if engine.is_riichi[seat]:
+		var fb: int = engine.drawn_tile_id if engine.drawn_tile_id != -1 else hand[hand.size() - 1]
+		return {"action": "discard", "tile_id": fb, "riichi": false}
+	if acts["can_kyuushu"]:
+		var sh_k := ShantenCalc.calc_shanten(MahjongTile.counts34_from_ids(hand), (engine.melds[seat] as Array).size())
+		if sh_k >= 3:
+			return {"action": "kyuushu"}
+
+	var h_cnt := MahjongTile.counts34_from_ids(hand)
+	var meld_cnt: int = (engine.melds[seat] as Array).size()
+
+	# Safe Ankan/Shouminkan when no opponent is in Riichi
+	var any_opp_r := false
+	for s in range(4):
+		if s != seat and engine.is_riichi[s]: any_opp_r = true; break
+	if not any_opp_r and engine.get_wall_remaining() >= 12:
+		if not acts["ankan_types"].is_empty():
+			var bsh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
+			if bsh <= 1:
+				for kt in acts["ankan_types"]:
+					var t := int(kt)
+					if h_cnt[t] == 4:
+						h_cnt[t] = 0
+						var ash := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
+						h_cnt[t] = 4
+						if ash <= bsh: return {"action": "ankan", "tile_type": t}
+
+	var scored := _score_self_candidates(engine, seat, acts, tier)
+	var cand_ids: Array[int] = scored["cand_ids"]
+	var cand_scores: Array[float] = scored["cand_scores"]
+	var riichi_tid_by_type: Dictionary = scored["riichi_tid_by_type"]
 
 	if cand_ids.is_empty():
 		return {"action": "discard", "tile_id": hand[0], "riichi": false}
@@ -1032,27 +1123,10 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 
 	var do_riichi := best_idx >= 34
 	var chosen_t := best_idx - 34 if do_riichi else best_idx
-	var chosen_tid := -1
-	if do_riichi and riichi_tid_by_type.has(chosen_t):
-		chosen_tid = int(riichi_tid_by_type[chosen_t])
-	else:
-		for tid in hand:
-			if (tid >> 2) == chosen_t:
-				if chosen_tid == -1: chosen_tid = tid
-				else:
-					var pr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(chosen_tid)
-					var cr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid)
-					if pr and not cr: chosen_tid = tid
-					elif (not cr) and tid == engine.drawn_tile_id: chosen_tid = tid
+	var chosen_tid: int = int(riichi_tid_by_type[chosen_t]) if (do_riichi and riichi_tid_by_type.has(chosen_t)) else _pick_hand_tile_id(engine, hand, chosen_t)
 	return {"action": "discard", "tile_id": chosen_tid, "riichi": do_riichi}
 
-static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
-		return AiPlayer._choose_claim_action_hard(engine, seat, opts, profile)
-
-	if opts["can_ron"]: return {"type": "ron"}
-	if not opts["has_any"]: return {"type": "skip"}
-
+static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master") -> Dictionary:
 	var claim_tid := engine.last_discard_tile_id
 	var claim_t := claim_tid >> 2
 	var src_seat := engine.last_discard_seat
@@ -1081,7 +1155,8 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 	var any_call := false
 	for i in range(1, 6):
 		if legal[i]: any_call = true; break
-	if not any_call: return {"type": "skip"}
+	if not any_call:
+		return {"any_call": false, "candidates": []}
 
 	var sh_before := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
 	var uk_res := ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)
@@ -1104,6 +1179,8 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 	var from_rel := float((src_seat - seat + 4) % 4) / 3.0
 
 	var op_arr := PackedFloat32Array(); op_arr.resize(6 * 10); op_arr.fill(0.0)
+	var sh_by_a: Array[int] = [sh_before, -1, -1, -1, -1, -1]
+	var uk_by_a: Array[int] = [uk_before, -1, -1, -1, -1, -1]
 	op_arr[0] = 1.0
 	op_arr[1] = float(sh_before) / 6.0
 	op_arr[2] = float(sh_before) / 6.0
@@ -1137,6 +1214,8 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 				h_cnt[dt] += 1
 		for rt in rem: h_cnt[rt] += 1
 
+		sh_by_a[k] = sh_a
+		uk_by_a[k] = uk_a
 		var yaku_v := _check_open_yaku_viable(h_cnt, own_meld_c, claim_t, k, engine.round_wind, sw)
 		var ob := k * 10
 		op_arr[ob + 0] = 1.0
@@ -1154,8 +1233,20 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 	var feats := _extract_v2_features(engine, seat, true, claim_t, cur_waits34, zeros34, zeros34, zeros34, zeros34, zeros34, sh_before, 0, ch_sh)
 	var logits := forward_claim(feats[0], feats[1], op_arr, tier)
 
+	var key_names := ["skip", "chi_low", "chi_mid", "chi_high", "pon", "daiminkan"]
+	var act_names := ["skip", "chi", "chi", "chi", "pon", "daiminkan"]
 	var cand_a: Array[int] = [0]
 	var cand_v: Array[float] = [logits[0]]
+	var raw_cands: Array[Dictionary] = [{
+		"key": "skip",
+		"action": "skip",
+		"claim_code": 0,
+		"tile_type": -1,
+		"tile_id": claim_tid,
+		"logit": logits[0],
+		"shanten": sh_by_a[0],
+		"ukeire": uk_by_a[0],
+	}]
 	for a in range(1, 6):
 		if not legal[a]: continue
 		var ob := a * 10
@@ -1164,6 +1255,61 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 			continue
 		cand_a.append(a)
 		cand_v.append(logits[a])
+		raw_cands.append({
+			"key": key_names[a],
+			"action": act_names[a],
+			"claim_code": a,
+			"tile_type": claim_t,
+			"tile_id": claim_tid,
+			"chi_tiles": chi_by_kind.get(a, []),
+			"logit": logits[a],
+			"shanten": sh_by_a[a],
+			"ukeire": uk_by_a[a],
+		})
+
+	return {
+		"any_call": true,
+		"cand_a": cand_a,
+		"cand_v": cand_v,
+		"chi_by_kind": chi_by_kind,
+		"candidates": _rank_candidates(raw_cands),
+	}
+
+static func analyze_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
+		return {"valid": false}
+	if opts.get("can_ron", false) or not opts.get("has_any", false):
+		return {"valid": false}
+	var scored := _score_claim_candidates(engine, seat, opts, tier)
+	if not bool(scored.get("any_call", false)):
+		return {"valid": false}
+	var ranked: Array[Dictionary] = scored["candidates"]
+	if ranked.size() <= 1:
+		return {"valid": false}
+	return {
+		"valid": true,
+		"kind": "claim",
+		"seat": seat,
+		"called_tile_id": engine.last_discard_tile_id,
+		"from_seat": engine.last_discard_seat,
+		"best": ranked[0],
+		"candidates": ranked,
+	}
+
+static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
+		return AiPlayer._choose_claim_action_hard(engine, seat, opts, profile)
+
+	if opts["can_ron"]: return {"type": "ron"}
+	if not opts["has_any"]: return {"type": "skip"}
+
+	var scored := _score_claim_candidates(engine, seat, opts, tier)
+	if not bool(scored.get("any_call", false)):
+		return {"type": "skip"}
+
+	var cand_a: Array[int] = scored["cand_a"]
+	var cand_v: Array[float] = scored["cand_v"]
+	var chi_by_kind: Dictionary = scored["chi_by_kind"]
 
 	var temp: float = float(tier_temperatures.get(tier, 0.0))
 	var best_a := _pick_logit_index(cand_v, cand_a, temp * 0.75, engine.rng, 1.5)

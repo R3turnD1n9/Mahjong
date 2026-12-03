@@ -299,22 +299,22 @@ func _build_dora_tray() -> void:
 
 func _build_top_bar() -> void:
 	_top_bar = HBoxContainer.new()
-	_top_bar.position = Vector2(912, 8)
-	_top_bar.size = Vector2(38, 36)
+	_top_bar.position = Vector2(908, 8)
+	_top_bar.size = Vector2(40, 38)
 	_top_bar.alignment = BoxContainer.ALIGNMENT_END
 	_shake_root.add_child(_top_bar)
 
-	_btn_settings = NeonStyle.make_button("", Color("#7c8aa3"), Vector2(34, 34), 12)
+	_btn_settings = NeonStyle.make_button("", Color("#8698b5"), Vector2(36, 36), 12)
 	_btn_settings.pressed.connect(func():
 		SfxManager.play("hover")
 		_open_settings_overlay()
 	)
 	var gear_icon := TextureRect.new()
-	gear_icon.texture = NeonStyle.get_gear_icon(Color("#9aa6ba"))
+	gear_icon.texture = NeonStyle.get_gear_icon(Color("#b8c8df"))
 	gear_icon.set_anchors_preset(Control.PRESET_CENTER)
-	gear_icon.custom_minimum_size = Vector2(18, 18)
-	gear_icon.size = Vector2(18, 18)
-	gear_icon.position = Vector2(-9, -9)
+	gear_icon.custom_minimum_size = Vector2(24, 24)
+	gear_icon.size = Vector2(24, 24)
+	gear_icon.position = Vector2(-12, -12)
 	gear_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gear_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gear_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

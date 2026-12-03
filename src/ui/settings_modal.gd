@@ -4,7 +4,7 @@ extends ColorRect
 ## Organizes settings cleanly into 4 uncluttered pages:
 ##   1. General    ("general"):    Language, Display Mode (Windowed/Fullscreen), Discard Shake
 ##   2. Audio      ("audio"):      BGM, Character Voice, Mahjong SFX (Mute toggles + sliders)
-##   3. Appearance ("appearance"): 3D Table Style (HD Classic default / Pixel Art), Tile Back Color (4 colors)
+##   3. Appearance ("appearance"): 3D Table Style (Pixel Art default / HD Classic), Tile Back Color (5 colors)
 ##   4. Gameplay   ("gameplay"):   In-Match Assist (Ri/Ho/Naki/Kiri/Speed/Helper) + Solo Match Rules (Title only)
 
 signal settings_updated

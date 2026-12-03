@@ -1,9 +1,9 @@
 class_name Table3DView
 extends Control
 ## Dual-style 3D Mahjong Table wrapper supporting live hot-switching between:
-##   - "hd" (default): Native-resolution (up to 4K MSAA 4X) classic rounded-rectangle table
-##                     with world-space analytical compact soft shadows
-##   - "pixel":        1440x810 nearest-neighbor octagonal pixel-art table
+##   - "pixel" (default): 1440x810 nearest-neighbor octagonal pixel-art table
+##   - "hd":              Native-resolution (up to 4K MSAA 4X) classic rounded-rectangle table
+##                        with world-space analytical compact soft shadows
 
 var _active_style: String = ""
 var _active_view: TextureRect = null
@@ -14,7 +14,7 @@ func _ready() -> void:
 	position = Vector2.ZERO
 	size = Vector2(960, 540)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_apply_table_style(Settings.table_style if Settings != null else "hd")
+	_apply_table_style(Settings.table_style if Settings != null else "pixel")
 	if Settings != null and not Settings.table_style_changed.is_connected(_apply_table_style):
 		Settings.table_style_changed.connect(_apply_table_style)
 
@@ -26,7 +26,7 @@ func get_active_style() -> String:
 	return _active_style
 
 func _apply_table_style(style_id: String = "") -> void:
-	var target := style_id if style_id in Settings.TABLE_STYLES else "hd"
+	var target := style_id if style_id in Settings.TABLE_STYLES else "pixel"
 	if target == _active_style and is_instance_valid(_active_view):
 		return
 	_active_style = target

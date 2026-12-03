@@ -8,6 +8,7 @@ var _panel: PanelContainer
 var _root_vb: VBoxContainer
 
 var _replays_meta: Array[Dictionary] = []
+var _current_path: String = ""
 var _current_data: Dictionary = {}
 var _rounds: Array[Dictionary] = []
 var _cur_round_idx: int = 0
@@ -16,10 +17,23 @@ var _playing: bool = false
 var _play_speed: float = 1.0
 var _play_accum: float = 0.0
 
+var _ai_enabled: bool = true
+var _analysis_seat: int = 0
+var _analyzer: ReplayAnalyzer = ReplayAnalyzer.new()
+var _scan_cooldown: float = 0.0
+var _last_summary_sig: String = ""
+var _confirm_clear_all: bool = false
+
 var _step_lbl: Label
 var _play_btn: Button
 var _speed_btn: Button
+var _ai_toggle_btn: Button
 var _arena: PanelContainer
+var _ai_panel: PanelContainer
+var _ai_rate_lbl: Label
+var _ai_body_box: VBoxContainer
+var _ai_prev_err_btn: Button
+var _ai_next_err_btn: Button
 
 func _ready() -> void:
 	color = Color(0.03, 0.05, 0.10, 0.86)
@@ -46,7 +60,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
-	if not visible or not _playing or _rounds.is_empty():
+	if not visible or _rounds.is_empty():
+		return
+	if _ai_enabled and _ai_panel != null and is_instance_valid(_ai_panel):
+		_scan_cooldown -= delta
+		if _scan_cooldown <= 0.0:
+			_scan_cooldown = 0.03
+			var summary := _analyzer.get_round_summary(_analysis_seat)
+			if not bool(summary["done"]):
+				_analyzer.step_background_scan(_analysis_seat, 1)
+				_refresh_ai_summary_header()
+	if not _playing:
 		return
 	var steps: Array = _rounds[_cur_round_idx]["steps"]
 	if _cur_step_idx >= steps.size():
@@ -74,6 +98,7 @@ func _build_shell() -> void:
 
 func open_replays() -> void:
 	_playing = false
+	_confirm_clear_all = false
 	_rounds.clear()
 	_current_data.clear()
 	_replays_meta = StatsManager.list_replays()
@@ -82,6 +107,7 @@ func open_replays() -> void:
 
 func close_modal() -> void:
 	_playing = false
+	_confirm_clear_all = false
 	visible = false
 
 func _clear_root() -> void:
@@ -93,12 +119,30 @@ func _show_list_view() -> void:
 	_clear_root()
 
 	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
 	_root_vb.add_child(hdr)
 	var title := Label.new()
 	title.text = I18n.t("replay_title")
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	NeonStyle.apply_label(title, 24, NeonStyle.NEON_CYAN)
 	hdr.add_child(title)
+
+	if not _replays_meta.is_empty():
+		var clear_txt := I18n.t("replay_delete_all_confirm") if _confirm_clear_all else I18n.t("replay_delete_all")
+		var clear_btn := NeonStyle.make_button(clear_txt, NeonStyle.NEON_AMBER if _confirm_clear_all else NeonStyle.NEON_CRIMSON, Vector2(124 if _confirm_clear_all else 96, 28), 12)
+		clear_btn.pressed.connect(func():
+			if not _confirm_clear_all:
+				SfxManager.play("hover")
+				_confirm_clear_all = true
+				_show_list_view()
+			else:
+				SfxManager.play("clack")
+				_confirm_clear_all = false
+				StatsManager.delete_all_replays()
+				_replays_meta = StatsManager.list_replays()
+				_show_list_view()
+		)
+		hdr.add_child(clear_btn)
 
 	var close_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_AMBER, Vector2(96, 28), 12)
 	close_btn.pressed.connect(func():
@@ -157,19 +201,46 @@ func _show_list_view() -> void:
 		NeonStyle.apply_label(sub_l, 12, NeonStyle.TEXT_MAIN)
 		info_vb.add_child(sub_l)
 
-		var open_b := NeonStyle.make_button(I18n.t("replay_play"), NeonStyle.NEON_CYAN, Vector2(96, 30), 12)
+		var open_b := NeonStyle.make_button(I18n.t("replay_play"), NeonStyle.NEON_CYAN, Vector2(92, 32), 12)
+		open_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var cap_path := str(entry["path"])
 		open_b.pressed.connect(func():
 			SfxManager.play("hover")
+			_confirm_clear_all = false
 			_open_replay_file(cap_path)
 		)
 		row.add_child(open_b)
+
+		var del_b := NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(32, 32), 12)
+		del_b.size = Vector2(32, 32)
+		del_b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		del_b.tooltip_text = I18n.t("replay_delete")
+		del_b.pressed.connect(func():
+			SfxManager.play("clack")
+			_confirm_clear_all = false
+			StatsManager.delete_replay(cap_path)
+			_replays_meta = StatsManager.list_replays()
+			_show_list_view()
+		)
+		var x_icon := TextureRect.new()
+		x_icon.texture = NeonStyle.get_close_x_icon(NeonStyle.NEON_CRIMSON)
+		x_icon.set_anchors_preset(Control.PRESET_CENTER)
+		x_icon.custom_minimum_size = Vector2(18, 18)
+		x_icon.size = Vector2(18, 18)
+		x_icon.position = Vector2(-9, -9)
+		x_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		x_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		x_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		x_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		del_b.add_child(x_icon)
+		row.add_child(del_b)
 		list_vb.add_child(card)
 
 func _open_replay_file(path: String) -> void:
 	var data := StatsManager.load_replay(path)
 	if data.is_empty():
 		return
+	_current_path = path
 	_current_data = data
 	_rounds.clear()
 	var events: Array = data.get("events", [])
@@ -190,19 +261,28 @@ func _open_replay_file(path: String) -> void:
 		return
 	_cur_round_idx = 0
 	_cur_step_idx = 0
+	_analysis_seat = 0
 	_playing = false
 	_show_viewer()
 
 func _show_viewer() -> void:
 	theme = I18n.get_theme()
 	_clear_root()
+	_ai_panel = null
+	_ai_rate_lbl = null
+	_ai_body_box = null
+	_last_summary_sig = ""
 
-	# Top bar: Back to list + Round selector tabs + Close
+	var pcount: int = int(_rounds[_cur_round_idx]["start"].get("player_count", 4))
+	_analysis_seat = clampi(_analysis_seat, 0, pcount - 1)
+	_analyzer.bind_round(_rounds[_cur_round_idx], "%s:%d" % [_current_path, _cur_round_idx])
+
+	# Top bar: Back to list + Round selector tabs + AI Review Toggle + Speed + Close
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	_root_vb.add_child(top)
 
-	var back_b := NeonStyle.make_button(I18n.t("replay_back_list"), NeonStyle.NEON_AMBER, Vector2(104, 26), 12)
+	var back_b := NeonStyle.make_button(I18n.t("replay_back_list"), NeonStyle.NEON_AMBER, Vector2(96, 26), 12)
 	back_b.pressed.connect(func():
 		SfxManager.play("hover")
 		_playing = false
@@ -214,10 +294,10 @@ func _show_viewer() -> void:
 	r_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	r_tabs.add_theme_constant_override("separation", 4)
 	top.add_child(r_tabs)
-	for i in range(mini(_rounds.size(), 10)):
+	for i in range(mini(_rounds.size(), 8)):
 		var rs: Dictionary = _rounds[i]["start"]
 		var rtxt := I18n.t("round_fmt", {"wind": I18n.t("wind_%d" % int(rs.get("round_wind", 0))), "num": int(rs.get("round_index", 0)) + 1})
-		var rb := NeonStyle.make_button(rtxt, NeonStyle.NEON_CYAN if i == _cur_round_idx else Color("#3a4966"), Vector2(58, 26), 12)
+		var rb := NeonStyle.make_button(rtxt, NeonStyle.NEON_CYAN if i == _cur_round_idx else Color("#3a4966"), Vector2(54, 26), 12)
 		var cap_i := i
 		rb.pressed.connect(func():
 			SfxManager.play("hover")
@@ -228,7 +308,20 @@ func _show_viewer() -> void:
 		)
 		r_tabs.add_child(rb)
 
-	_speed_btn = NeonStyle.make_button("%dx" % int(_play_speed), NeonStyle.NEON_AMBER, Vector2(44, 26), 12)
+	_ai_toggle_btn = NeonStyle.make_button(
+		"%s: %s" % [I18n.t("replay_ai_toggle"), "ON" if _ai_enabled else "OFF"],
+		NeonStyle.NEON_MAGENTA if _ai_enabled else Color("#3a4966"),
+		Vector2(106, 26),
+		12
+	)
+	_ai_toggle_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_ai_enabled = not _ai_enabled
+		_show_viewer()
+	)
+	top.add_child(_ai_toggle_btn)
+
+	_speed_btn = NeonStyle.make_button("%dx" % int(_play_speed), NeonStyle.NEON_AMBER, Vector2(40, 26), 12)
 	_speed_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		_play_speed = 2.0 if _play_speed == 1.0 else (4.0 if _play_speed == 2.0 else 1.0)
@@ -236,18 +329,27 @@ func _show_viewer() -> void:
 	)
 	top.add_child(_speed_btn)
 
-	var close_b := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CRIMSON, Vector2(72, 26), 12)
+	var close_b := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CRIMSON, Vector2(68, 26), 12)
 	close_b.pressed.connect(func():
 		SfxManager.play("hover")
 		close_modal()
 	)
 	top.add_child(close_b)
 
-	# Arena Panel with ScrollContainer safety for long 18+ discard rivers
+	# Body Row: Left Table Arena + Right Master AI Review Panel (when enabled)
+	var body_hb := HBoxContainer.new()
+	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_hb.add_theme_constant_override("separation", 6)
+	_root_vb.add_child(body_hb)
+
 	_arena = PanelContainer.new()
 	_arena.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_arena.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_arena.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#2a4d42"), Color("#0f2e24", 0.98), 2, 6))
-	_root_vb.add_child(_arena)
+	body_hb.add_child(_arena)
+
+	if _ai_enabled:
+		_build_ai_panel(body_hb, pcount)
 
 	# Bottom Playback Controls
 	var ctrl := HBoxContainer.new()
@@ -470,7 +572,30 @@ func _tile_icon(tid: int, aka: bool, sz: Vector2, dim: bool = false, hl: bool = 
 		tr.modulate = Color(0.55, 0.55, 0.62, 0.85)
 	return tr
 
-func _build_seat_strip(st: Dictionary, seat: int, compact: bool) -> Control:
+func _make_marked_hand_tile(tid: int, aka: bool, sz: Vector2, is_drawn: bool, mark_best: bool, mark_actual: bool) -> Control:
+	if not mark_best and not mark_actual:
+		return _tile_icon(tid, aka, sz, false, is_drawn)
+	var holder := Control.new()
+	holder.custom_minimum_size = sz + Vector2(2, 4)
+	var border_col := NeonStyle.NEON_CYAN if mark_best else NeonStyle.NEON_CRIMSON
+	var bg := ColorRect.new()
+	bg.color = Color(border_col.r, border_col.g, border_col.b, 0.90)
+	bg.position = Vector2(0, 0)
+	bg.size = sz + Vector2(2, 4)
+	holder.add_child(bg)
+	var ic := _tile_icon(tid, aka, sz, false, is_drawn or mark_best)
+	ic.position = Vector2(1, 2)
+	ic.size = sz
+	holder.add_child(ic)
+	if mark_best:
+		var bar_top := ColorRect.new()
+		bar_top.color = NeonStyle.NEON_AMBER
+		bar_top.position = Vector2(0, 0)
+		bar_top.size = Vector2(sz.x + 2, 2)
+		holder.add_child(bar_top)
+	return holder
+
+func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dictionary = {}) -> Control:
 	var aka: bool = bool(st["aka"])
 	var dealer: int = int(st["dealer"])
 	var pcount: int = int(st["player_count"])
@@ -479,9 +604,11 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool) -> Control:
 
 	var card := PanelContainer.new()
 	var is_turn := (int(st["drawn_seat"]) == seat)
+	var is_focused_seat := _ai_enabled and (seat == _analysis_seat)
+	var border_col := NeonStyle.NEON_AMBER if is_turn else (NeonStyle.NEON_MAGENTA if is_focused_seat else Color("#27463c"))
 	card.add_theme_stylebox_override(
 		"panel",
-		NeonStyle.panel(NeonStyle.NEON_AMBER if is_turn else Color("#27463c"), Color("#0a1a16", 0.92), 1, 5)
+		NeonStyle.panel(border_col, Color("#0a1a16", 0.92), 1, 5)
 	)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
@@ -504,6 +631,16 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool) -> Control:
 		NeonStyle.apply_label(rl, 12, NeonStyle.NEON_CRIMSON)
 		hdr.add_child(rl)
 
+	# Determine AI optimal & actual tile highlight on this seat's active hand
+	var hl_best_tid := -1
+	var hl_actual_tid := -1
+	if _ai_enabled and bool(analysis.get("valid", false)) and int(analysis.get("seat", -1)) == seat and str(analysis.get("kind", "")) == "self" and not bool(analysis.get("is_review_prev", false)):
+		var best_c: Dictionary = analysis["best"]
+		hl_best_tid = int(best_c.get("tile_id", -1))
+		if not bool(analysis.get("is_best", true)):
+			var act_d: Dictionary = analysis["actual"]
+			hl_actual_tid = int(act_d.get("tile_id", -1))
+
 	var hand_flow := HBoxContainer.new()
 	hand_flow.add_theme_constant_override("separation", 1)
 	vb.add_child(hand_flow)
@@ -511,13 +648,14 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool) -> Control:
 	var dt := int(st["drawn_tile"]) if int(st["drawn_seat"]) == seat else -1
 	var skipped_drawn := false
 	for tid in h:
-		if int(tid) == dt and not skipped_drawn:
+		var ti := int(tid)
+		if ti == dt and not skipped_drawn:
 			skipped_drawn = true
 			continue
-		hand_flow.add_child(_tile_icon(int(tid), aka, tsz))
+		hand_flow.add_child(_make_marked_hand_tile(ti, aka, tsz, false, ti == hl_best_tid, ti == hl_actual_tid))
 	if skipped_drawn:
 		var g := Control.new(); g.custom_minimum_size = Vector2(4, 1); hand_flow.add_child(g)
-		hand_flow.add_child(_tile_icon(dt, aka, tsz, false, true))
+		hand_flow.add_child(_make_marked_hand_tile(dt, aka, tsz, true, dt == hl_best_tid, dt == hl_actual_tid))
 	for m in st["melds"][seat]:
 		var mg := Control.new(); mg.custom_minimum_size = Vector2(5, 1); hand_flow.add_child(mg)
 		for mt in m.get("tiles", []):
@@ -542,6 +680,300 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool) -> Control:
 
 	return card
 
+func _build_ai_panel(parent: Control, pcount: int) -> void:
+	_ai_panel = PanelContainer.new()
+	_ai_panel.custom_minimum_size = Vector2(246, 0)
+	_ai_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_ai_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#11172a", 0.98), 2, 7))
+	parent.add_child(_ai_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 5)
+	_ai_panel.add_child(vb)
+
+	# Title + Seat cycle button
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 4)
+	vb.add_child(hdr)
+
+	var ttl := Label.new()
+	ttl.text = I18n.t("replay_ai_title")
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	NeonStyle.apply_label(ttl, 12, NeonStyle.NEON_MAGENTA)
+	hdr.add_child(ttl)
+
+	var seat_btn := NeonStyle.make_button(I18n.t("replay_ai_seat_fmt", {"name": _seat_name(_analysis_seat)}), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+	seat_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_playing = false
+		_analysis_seat = (_analysis_seat + 1) % pcount
+		_show_viewer()
+	)
+	hdr.add_child(seat_btn)
+
+	# Round match-rate / scan progress label
+	_ai_rate_lbl = Label.new()
+	NeonStyle.apply_label(_ai_rate_lbl, 12, NeonStyle.NEON_AMBER)
+	vb.add_child(_ai_rate_lbl)
+
+	# Quick Jump Controls (Decision & Mistake)
+	var jmp_grid := GridContainer.new()
+	jmp_grid.columns = 2
+	jmp_grid.add_theme_constant_override("h_separation", 4)
+	jmp_grid.add_theme_constant_override("v_separation", 4)
+	vb.add_child(jmp_grid)
+
+	var prev_dec := NeonStyle.make_button(I18n.t("replay_ai_prev_dec"), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+	prev_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prev_dec.pressed.connect(func(): _jump_decision(-1))
+	jmp_grid.add_child(prev_dec)
+
+	var next_dec := NeonStyle.make_button(I18n.t("replay_ai_next_dec"), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+	next_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	next_dec.pressed.connect(func(): _jump_decision(1))
+	jmp_grid.add_child(next_dec)
+
+	_ai_prev_err_btn = NeonStyle.make_button(I18n.t("replay_ai_prev_err"), NeonStyle.NEON_CRIMSON, Vector2(0, 22), 12)
+	_ai_prev_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_prev_err_btn.pressed.connect(func(): _jump_mistake(-1))
+	jmp_grid.add_child(_ai_prev_err_btn)
+
+	_ai_next_err_btn = NeonStyle.make_button(I18n.t("replay_ai_next_err"), NeonStyle.NEON_CRIMSON, Vector2(0, 22), 12)
+	_ai_next_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_next_err_btn.pressed.connect(func(): _jump_mistake(1))
+	jmp_grid.add_child(_ai_next_err_btn)
+
+	var div := ColorRect.new()
+	div.custom_minimum_size = Vector2(0, 1)
+	div.color = Color("#283654")
+	vb.add_child(div)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_child(scroll)
+
+	_ai_body_box = VBoxContainer.new()
+	_ai_body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_body_box.add_theme_constant_override("separation", 5)
+	scroll.add_child(_ai_body_box)
+
+func _refresh_ai_summary_header() -> void:
+	if _ai_rate_lbl == null or not is_instance_valid(_ai_rate_lbl):
+		return
+	var s := _analyzer.get_round_summary(_analysis_seat)
+	var sig := "%s:%d:%d:%d" % [str(s["done"]), int(s["scanned"]), int(s["decisions"]), int(s["optimal"])]
+	if sig == _last_summary_sig:
+		return
+	_last_summary_sig = sig
+	if not bool(s["done"]):
+		_ai_rate_lbl.text = I18n.t("replay_ai_scanning", {"cur": int(s["scanned"]), "total": int(s["total_candidates"])})
+		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+	elif int(s["decisions"]) <= 0:
+		_ai_rate_lbl.text = I18n.t("replay_ai_no_decisions")
+		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+	else:
+		var pct := int(roundf(float(s["match_rate"]) * 100.0))
+		_ai_rate_lbl.text = I18n.t("replay_ai_rate_fmt", {"rate": pct, "opt": int(s["optimal"]), "total": int(s["decisions"])})
+		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.NEON_GREEN if pct >= 70 else (NeonStyle.NEON_AMBER if pct >= 45 else NeonStyle.NEON_CRIMSON))
+
+func _jump_decision(direction: int) -> void:
+	SfxManager.play("hover")
+	_playing = false
+	var dsteps := _analyzer.get_decision_steps(_analysis_seat)
+	if dsteps.is_empty():
+		return
+	var target := -1
+	if direction >= 0:
+		for sidx in dsteps:
+			if sidx > _cur_step_idx:
+				target = sidx
+				break
+		if target == -1:
+			target = dsteps[0]
+	else:
+		for i in range(dsteps.size() - 1, -1, -1):
+			if dsteps[i] < _cur_step_idx:
+				target = dsteps[i]
+				break
+		if target == -1:
+			target = dsteps[-1]
+	_cur_step_idx = target
+	_render_board()
+
+func _jump_mistake(direction: int) -> void:
+	SfxManager.play("hover")
+	_playing = false
+	var target := _analyzer.find_next_mistake(_analysis_seat, _cur_step_idx, direction)
+	_refresh_ai_summary_header()
+	if target >= 0:
+		_cur_step_idx = target
+		_render_board()
+
+func _format_cand_label(cand: Dictionary, aka: bool) -> String:
+	var act := str(cand.get("action", "discard"))
+	var tid := int(cand.get("tile_id", -1))
+	var act_txt := I18n.t("replay_ai_act_" + act)
+	if act == "skip":
+		return act_txt
+	if act == "kita":
+		return act_txt
+	if tid >= 0:
+		return "%s %s" % [act_txt, MahjongTile.code_of(tid, aka)]
+	return act_txt
+
+func _grade_color(grade: String) -> Color:
+	match grade:
+		"optimal": return NeonStyle.NEON_GREEN
+		"good": return NeonStyle.NEON_CYAN
+		"inaccuracy": return NeonStyle.NEON_AMBER
+		_: return NeonStyle.NEON_CRIMSON
+
+func _render_ai_analysis(analysis: Dictionary) -> void:
+	_refresh_ai_summary_header()
+	if _ai_body_box == null or not is_instance_valid(_ai_body_box):
+		return
+	for c in _ai_body_box.get_children():
+		c.queue_free()
+
+	if not bool(analysis.get("valid", false)):
+		var wait_l := Label.new()
+		wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wait_l.text = I18n.t("replay_ai_wait_turn", {"name": _seat_name(_analysis_seat)})
+		NeonStyle.apply_label(wait_l, 12, NeonStyle.TEXT_DIM)
+		_ai_body_box.add_child(wait_l)
+		return
+
+	var aka: bool = bool(analysis.get("aka", true))
+	var grade := str(analysis.get("grade", "good"))
+	var gcol := _grade_color(grade)
+	var is_prev := bool(analysis.get("is_review_prev", false))
+
+	# Verdict Summary Card
+	var vcard := PanelContainer.new()
+	vcard.add_theme_stylebox_override("panel", NeonStyle.panel(gcol, Color("#151f36", 0.96), 1, 5))
+	_ai_body_box.add_child(vcard)
+	var vvb := VBoxContainer.new()
+	vvb.add_theme_constant_override("separation", 3)
+	vcard.add_child(vvb)
+
+	var vhdr := HBoxContainer.new()
+	vhdr.add_theme_constant_override("separation", 4)
+	vvb.add_child(vhdr)
+	var glbl := Label.new()
+	glbl.text = I18n.t("replay_ai_grade_" + grade) + (" " + I18n.t("replay_ai_prev_tag") if is_prev else "")
+	glbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	NeonStyle.apply_label(glbl, 12, gcol)
+	vhdr.add_child(glbl)
+
+	var best_c: Dictionary = analysis["best"]
+	var act_d: Dictionary = analysis["actual"]
+	var act_pct := float(analysis.get("actual_prob", 0.0)) * 100.0
+	var best_pct := float(best_c.get("prob", 0.0)) * 100.0
+
+	# Actual vs Best line
+	var cmp_row := HBoxContainer.new()
+	cmp_row.add_theme_constant_override("separation", 4)
+	vvb.add_child(cmp_row)
+	var act_l := Label.new()
+	act_l.text = "%s: %s (%.1f%%)" % [I18n.t("replay_ai_actual"), _format_cand_label(act_d, aka), act_pct]
+	NeonStyle.apply_label(act_l, 12, Color.WHITE if bool(analysis["is_best"]) else gcol)
+	cmp_row.add_child(act_l)
+
+	if not bool(analysis["is_best"]):
+		var best_row := HBoxContainer.new()
+		best_row.add_theme_constant_override("separation", 4)
+		vvb.add_child(best_row)
+		var best_l := Label.new()
+		best_l.text = "%s: %s (%.1f%%)" % [I18n.t("replay_ai_best"), _format_cand_label(best_c, aka), best_pct]
+		NeonStyle.apply_label(best_l, 12, NeonStyle.NEON_CYAN)
+		best_row.add_child(best_l)
+
+	# Shanten / Ukeire summary for optimal pick
+	var best_sh := int(best_c.get("shanten", -1))
+	var best_uk := int(best_c.get("ukeire", -1))
+	if best_sh >= 0 and best_sh < 20 and best_uk >= 0:
+		var sh_l := Label.new()
+		if best_sh == 0:
+			sh_l.text = I18n.t("replay_ai_shanten_tenpai", {"u": best_uk})
+		else:
+			sh_l.text = I18n.t("replay_ai_shanten_fmt", {"s": best_sh, "u": best_uk})
+		NeonStyle.apply_label(sh_l, 12, NeonStyle.TEXT_DIM)
+		vvb.add_child(sh_l)
+
+	# Top-5 Candidates with Policy Softmax Probability Bars
+	var cands: Array = analysis["candidates"]
+	var actual_key := str(act_d.get("key", ""))
+	var shown_actual := false
+	var show_list: Array[Dictionary] = []
+	for i in range(mini(5, cands.size())):
+		var cd: Dictionary = cands[i]
+		if str(cd["key"]) == actual_key:
+			shown_actual = true
+		show_list.append(cd)
+	# If the actual played move ranked outside Top-5, append it at the bottom for comparison
+	if not shown_actual:
+		for i in range(5, cands.size()):
+			if str(cands[i]["key"]) == actual_key:
+				show_list.append(cands[i])
+				break
+
+	for idx in range(show_list.size()):
+		var cd: Dictionary = show_list[idx]
+		var is_top := (int(cd.get("rank_idx", idx)) == 0)
+		var is_act := (str(cd["key"]) == actual_key)
+		var prob := float(cd.get("prob", 0.0))
+		var bar_col := NeonStyle.NEON_CYAN if is_top else (gcol if is_act else Color("#5e7499"))
+
+		var row_card := PanelContainer.new()
+		var rborder := NeonStyle.NEON_CYAN if is_top else (gcol if is_act else Color("#24314a"))
+		row_card.add_theme_stylebox_override("panel", NeonStyle.panel(rborder, Color("#0e1629", 0.94), 1, 4))
+		_ai_body_box.add_child(row_card)
+
+		var rvb := VBoxContainer.new()
+		rvb.add_theme_constant_override("separation", 2)
+		row_card.add_child(rvb)
+
+		var rtop := HBoxContainer.new()
+		rtop.add_theme_constant_override("separation", 5)
+		rvb.add_child(rtop)
+
+		var ctid := int(cd.get("tile_id", -1))
+		if ctid >= 0 and str(cd.get("action", "")) != "skip":
+			rtop.add_child(_tile_icon(ctid, aka, Vector2(14, 20), false, is_top))
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tag := ""
+		if is_top and is_act:
+			tag = " ★✓"
+		elif is_top:
+			tag = " ★"
+		elif is_act:
+			tag = " ●"
+		lbl.text = "#%d %s%s" % [int(cd.get("rank_idx", idx)) + 1, _format_cand_label(cd, aka), tag]
+		NeonStyle.apply_label(lbl, 12, NeonStyle.NEON_CYAN if is_top else (gcol if is_act else NeonStyle.TEXT_MAIN))
+		rtop.add_child(lbl)
+
+		var plbl := Label.new()
+		plbl.text = "%.1f%%" % (prob * 100.0)
+		NeonStyle.apply_label(plbl, 12, bar_col)
+		rtop.add_child(plbl)
+
+		# Proportional Policy Probability Bar
+		var bar_bg := ColorRect.new()
+		bar_bg.custom_minimum_size = Vector2(0, 4)
+		bar_bg.color = Color("#1a243b")
+		rvb.add_child(bar_bg)
+
+		var bar_fill := ColorRect.new()
+		bar_fill.color = bar_col
+		bar_fill.anchor_left = 0.0
+		bar_fill.anchor_top = 0.0
+		bar_fill.anchor_bottom = 1.0
+		bar_fill.anchor_right = clampf(prob, 0.015, 1.0)
+		bar_bg.add_child(bar_fill)
+
 func _render_board() -> void:
 	_update_playback_labels()
 	if _arena == null:
@@ -552,6 +984,11 @@ func _render_board() -> void:
 	var st := _reconstruct_state(_cur_round_idx, _cur_step_idx)
 	var pcount: int = int(st["player_count"])
 	var aka: bool = bool(st["aka"])
+
+	var analysis: Dictionary = {}
+	if _ai_enabled:
+		analysis = _analyzer.analyze_step(_cur_step_idx, _analysis_seat, true)
+		_render_ai_analysis(analysis)
 
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -591,7 +1028,7 @@ func _render_board() -> void:
 
 	# Middle Grid: Seat 2 Top, Left(3)/Right(1), Seat 0 Bottom
 	if pcount == 4:
-		var s2 := _build_seat_strip(st, 2, true)
+		var s2 := _build_seat_strip(st, 2, true, analysis)
 		main_vb.add_child(s2)
 
 	var mid_hb := HBoxContainer.new()
@@ -600,13 +1037,13 @@ func _render_board() -> void:
 	main_vb.add_child(mid_hb)
 
 	var left_s := pcount - 1 # seat 3 in 4P, seat 2 in 3P
-	var s_left := _build_seat_strip(st, left_s, true)
+	var s_left := _build_seat_strip(st, left_s, true, analysis)
 	s_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid_hb.add_child(s_left)
 
-	var s_right := _build_seat_strip(st, 1, true)
+	var s_right := _build_seat_strip(st, 1, true, analysis)
 	s_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid_hb.add_child(s_right)
 
-	var s0 := _build_seat_strip(st, 0, false)
+	var s0 := _build_seat_strip(st, 0, false, analysis)
 	main_vb.add_child(s0)

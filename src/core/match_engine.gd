@@ -160,6 +160,7 @@ func start_round() -> void:
 		"player_count": player_count,
 		"match_mode": rules.match_mode,
 		"aka_dora_enabled": rules.aka_dora_enabled,
+		"kuitan_allowed": rules.kuitan_allowed,
 		"round_wind": round_wind,
 		"round_index": round_index,
 		"dealer": dealer_seat,
@@ -218,13 +219,17 @@ func _draw_for_turn(seat: int, is_rinshan: bool) -> void:
 	temp_furiten[seat] = false
 
 	if is_rinshan:
-		if dead_wall.is_empty():
+		if dead_wall.size() < 4:
 			_finish_exhaustive_draw()
 			return
-		drawn_tile_id = dead_wall.pop_front()
-		# Maintain dead wall length by shifting last live wall tile into dead wall if available
+		drawn_tile_id = dead_wall[0]
+		# Shift only the 4 rinshan slots (0..3) and replenish from live wall tail
+		# so Dora indicators (4..8) and Ura-Dora indicators (9..13) remain fixed!
+		dead_wall[0] = dead_wall[1]
+		dead_wall[1] = dead_wall[2]
+		dead_wall[2] = dead_wall[3]
 		if not wall.is_empty():
-			dead_wall.append(wall.pop_front())
+			dead_wall[3] = wall.pop_front()
 		rinshan_pending = true
 	else:
 		if wall.is_empty():
