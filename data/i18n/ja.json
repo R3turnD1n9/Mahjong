@@ -278,7 +278,7 @@
   "replay_ai_next_dec": "手番 ▶",
   "replay_ai_prev_err": "◀ 悪手",
   "replay_ai_next_err": "悪手 ▶",
-  "replay_ai_wait_turn": "{name} の選択局面ではありません。\n「手番 ▶」または「悪手 ▶」で移動できます。",
+  "replay_ai_wait_turn": "{name} の選択局面ではありません。\n「手番▶」「悪手▶」で移動できます。",
   "replay_ai_actual": "実戦",
   "replay_ai_best": "最善",
   "replay_ai_prev_tag": "(直前)",

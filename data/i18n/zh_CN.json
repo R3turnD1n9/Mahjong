@@ -278,7 +278,7 @@
   "replay_ai_next_dec": "决策 ▶",
   "replay_ai_prev_err": "◀ 失误",
   "replay_ai_next_err": "失误 ▶",
-  "replay_ai_wait_turn": "当前步非 {name} 的决策点。\n可点击「决策 ▶」或「失误 ▶」快速跳转。",
+  "replay_ai_wait_turn": "当前步非 {name} 的决策点。\n可点「决策▶」或「失误▶」跳转。",
   "replay_ai_actual": "实际",
   "replay_ai_best": "最优",
   "replay_ai_prev_tag": "(上步)",

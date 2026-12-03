@@ -26,7 +26,6 @@ var _confirm_clear_all: bool = false
 
 var _step_lbl: Label
 var _play_btn: Button
-var _speed_btn: Button
 var _ai_toggle_btn: Button
 var _arena: PanelContainer
 var _ai_panel: PanelContainer
@@ -321,14 +320,6 @@ func _show_viewer() -> void:
 	)
 	top.add_child(_ai_toggle_btn)
 
-	_speed_btn = NeonStyle.make_button("%dx" % int(_play_speed), NeonStyle.NEON_AMBER, Vector2(40, 26), 12)
-	_speed_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_play_speed = 2.0 if _play_speed == 1.0 else (4.0 if _play_speed == 2.0 else 1.0)
-		_speed_btn.text = "%dx" % int(_play_speed)
-	)
-	top.add_child(_speed_btn)
-
 	var close_b := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CRIMSON, Vector2(68, 26), 12)
 	close_b.pressed.connect(func():
 		SfxManager.play("hover")
@@ -458,7 +449,11 @@ func _reconstruct_state(round_idx: int, step_idx: int) -> Dictionary:
 					wall_rem = int(ev["wall_remaining"])
 				else:
 					wall_rem = maxi(0, wall_rem - 1)
-				last_ev_text = "%s %s" % [_seat_name(s), MahjongTile.code_of(tid, aka) if tid >= 0 else ""]
+				var pov_seat := _analysis_seat if _ai_enabled else 0
+				if s == pov_seat and tid >= 0:
+					last_ev_text = "%s %s" % [_seat_name(s), MahjongTile.code_of(tid, aka)]
+				else:
+					last_ev_text = _seat_name(s)
 			"discard":
 				var s := int(ev.get("seat", 0))
 				var tid := int(ev.get("tile", -1))
@@ -572,6 +567,17 @@ func _tile_icon(tid: int, aka: bool, sz: Vector2, dim: bool = false, hl: bool = 
 		tr.modulate = Color(0.55, 0.55, 0.62, 0.85)
 	return tr
 
+func _tile_back_icon(sz: Vector2, hl: bool = false) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = TileAtlas.get_hand_tex_by_code("back")
+	tr.custom_minimum_size = sz
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if hl:
+		tr.modulate = Color(1.18, 1.18, 0.90, 1.0)
+	return tr
+
 func _make_marked_hand_tile(tid: int, aka: bool, sz: Vector2, is_drawn: bool, mark_best: bool, mark_actual: bool) -> Control:
 	if not mark_best and not mark_actual:
 		return _tile_icon(tid, aka, sz, false, is_drawn)
@@ -646,16 +652,24 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dicti
 	vb.add_child(hand_flow)
 	var h: Array = st["hands"][seat]
 	var dt := int(st["drawn_tile"]) if int(st["drawn_seat"]) == seat else -1
+	var pov_seat := _analysis_seat if _ai_enabled else 0
+	var reveal_hand := (seat == pov_seat)
 	var skipped_drawn := false
 	for tid in h:
 		var ti := int(tid)
 		if ti == dt and not skipped_drawn:
 			skipped_drawn = true
 			continue
-		hand_flow.add_child(_make_marked_hand_tile(ti, aka, tsz, false, ti == hl_best_tid, ti == hl_actual_tid))
+		if reveal_hand:
+			hand_flow.add_child(_make_marked_hand_tile(ti, aka, tsz, false, ti == hl_best_tid, ti == hl_actual_tid))
+		else:
+			hand_flow.add_child(_tile_back_icon(tsz, false))
 	if skipped_drawn:
 		var g := Control.new(); g.custom_minimum_size = Vector2(4, 1); hand_flow.add_child(g)
-		hand_flow.add_child(_make_marked_hand_tile(dt, aka, tsz, true, dt == hl_best_tid, dt == hl_actual_tid))
+		if reveal_hand:
+			hand_flow.add_child(_make_marked_hand_tile(dt, aka, tsz, true, dt == hl_best_tid, dt == hl_actual_tid))
+		else:
+			hand_flow.add_child(_tile_back_icon(tsz, true))
 	for m in st["melds"][seat]:
 		var mg := Control.new(); mg.custom_minimum_size = Vector2(5, 1); hand_flow.add_child(mg)
 		for mt in m.get("tiles", []):
@@ -838,7 +852,8 @@ func _render_ai_analysis(analysis: Dictionary) -> void:
 
 	if not bool(analysis.get("valid", false)):
 		var wait_l := Label.new()
-		wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wait_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if I18n.current_locale == "en" else TextServer.AUTOWRAP_ARBITRARY
 		wait_l.text = I18n.t("replay_ai_wait_turn", {"name": _seat_name(_analysis_seat)})
 		NeonStyle.apply_label(wait_l, 12, NeonStyle.TEXT_DIM)
 		_ai_body_box.add_child(wait_l)
