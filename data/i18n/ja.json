@@ -297,5 +297,19 @@
   "replay_ai_shanten_fmt": "{s}向聴 · 受入 {u}枚",
   "replay_delete": "削除",
   "replay_delete_all": "すべて削除",
-  "replay_delete_all_confirm": "本当に全削除?"
+  "replay_delete_all_confirm": "本当に全削除?",
+  "opt_contrast": "色彩コントラスト",
+  "contrast_gray": "白黒",
+  "contrast_default": "鮮やか",
+  "replay_reveal_hands": "他家手牌",
+  "mode_4p_single": "四麻一局",
+  "mode_3p_single": "三麻一局",
+  "replay_dealer_tag": "親",
+  "replay_turn_fmt": "{n}巡",
+  "replay_rank_fmt": "{n}位",
+  "replay_from_loser": "放銃: {name}",
+  "replay_noten": "ノーテン",
+  "replay_kita_tag": "北×{n}",
+  "replay_tsumogiri_tip": "ツモ切",
+  "replay_tedashi_tip": "手出"
 }

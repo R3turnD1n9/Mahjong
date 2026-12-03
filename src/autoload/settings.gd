@@ -6,6 +6,7 @@ extends Node
 signal settings_changed
 signal tile_back_color_changed(color_id: String)
 signal table_style_changed(style_id: String)
+signal color_contrast_changed(value: float)
 
 const CFG_PATH := "user://settings.cfg"
 const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink", "purple"]
@@ -29,6 +30,11 @@ var no_call_enabled: bool = false
 var auto_tsumogiri_enabled: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink", "purple"
 var table_style: String = "pixel"       # "pixel" (default) | "hd"
+var color_contrast: float = 1.0         # 0.0 (pure grayscale) .. 1.0 (default full color)
+
+var _contrast_layer: CanvasLayer = null
+var _contrast_rect: ColorRect = null
+var _contrast_mat: ShaderMaterial = null
 
 # Solo match rule defaults (configurable inside Settings modal)
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south"
@@ -44,6 +50,8 @@ func _ready() -> void:
 	I18n.set_locale(locale)
 	if not DisplayServer.get_name().to_lower().contains("headless"):
 		apply_display()
+		_ensure_contrast_overlay()
+		_apply_contrast_shader()
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -69,6 +77,7 @@ func load_settings() -> void:
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
 	var raw_ts := str(cfg.get_value("visual", "table_style", "pixel"))
 	table_style = raw_ts if raw_ts in TABLE_STYLES else "pixel"
+	color_contrast = clampf(float(cfg.get_value("visual", "color_contrast", 1.0)), 0.0, 1.0)
 
 	match_mode = normalize_match_mode(str(cfg.get_value("rules", "match_mode", "4p_east")))
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
@@ -101,6 +110,7 @@ func save_settings() -> void:
 	cfg.set_value("gameplay", "auto_tsumogiri_enabled", auto_tsumogiri_enabled)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
 	cfg.set_value("visual", "table_style", table_style)
+	cfg.set_value("visual", "color_contrast", color_contrast)
 
 	cfg.set_value("rules", "match_mode", match_mode)
 	cfg.set_value("rules", "ai_difficulty", ai_difficulty)
@@ -173,6 +183,61 @@ func set_table_style(style_id: String) -> void:
 	table_style = style_id
 	save_settings()
 	table_style_changed.emit(table_style)
+
+func set_color_contrast(val: float, save_now: bool = true) -> void:
+	var clamped := clampf(val, 0.0, 1.0)
+	if absf(color_contrast - clamped) < 0.001 and not save_now:
+		return
+	color_contrast = clamped
+	if not DisplayServer.get_name().to_lower().contains("headless"):
+		_ensure_contrast_overlay()
+		_apply_contrast_shader()
+	if save_now:
+		save_settings()
+	color_contrast_changed.emit(color_contrast)
+
+func _ensure_contrast_overlay() -> void:
+	if _contrast_layer != null and is_instance_valid(_contrast_layer):
+		return
+	_contrast_layer = CanvasLayer.new()
+	_contrast_layer.name = "ColorContrastOverlay"
+	_contrast_layer.layer = 120
+	add_child(_contrast_layer)
+
+	var sh := Shader.new()
+	sh.code = """shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
+uniform float contrast_level : hint_range(0.0, 1.0) = 1.0;
+
+void fragment() {
+	vec4 src = texture(screen_texture, SCREEN_UV);
+	float luma = dot(src.rgb, vec3(0.2126, 0.7152, 0.0722));
+	vec3 gray = vec3(luma);
+	vec3 col = mix(gray, src.rgb, contrast_level);
+	float c_fac = mix(0.86, 1.0, contrast_level);
+	col = clamp((col - vec3(0.42)) * c_fac + vec3(0.42), 0.0, 1.0);
+	COLOR = vec4(col, src.a);
+}
+"""
+	_contrast_mat = ShaderMaterial.new()
+	_contrast_mat.shader = sh
+	_contrast_mat.set_shader_parameter("contrast_level", color_contrast)
+
+	_contrast_rect = ColorRect.new()
+	_contrast_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_contrast_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_contrast_rect.color = Color(1.0, 1.0, 1.0, 1.0)
+	_contrast_rect.material = _contrast_mat
+	_contrast_rect.visible = (color_contrast < 0.999)
+	_contrast_layer.add_child(_contrast_rect)
+
+func _apply_contrast_shader() -> void:
+	if _contrast_rect == null or not is_instance_valid(_contrast_rect):
+		return
+	var active := (color_contrast < 0.999)
+	_contrast_rect.visible = active
+	if _contrast_mat != null:
+		_contrast_mat.set_shader_parameter("contrast_level", color_contrast)
 
 func set_fullscreen(enabled: bool) -> void:
 	if fullscreen == enabled:

@@ -297,5 +297,19 @@
   "replay_ai_shanten_fmt": "{s}-shanten · {u} ukeire",
   "replay_delete": "Delete",
   "replay_delete_all": "Delete All",
-  "replay_delete_all_confirm": "Confirm Clear?"
+  "replay_delete_all_confirm": "Confirm Clear?",
+  "opt_contrast": "Color Contrast",
+  "contrast_gray": "B&W",
+  "contrast_default": "Vivid",
+  "replay_reveal_hands": "Show All",
+  "mode_4p_single": "4P Single",
+  "mode_3p_single": "3P Single",
+  "replay_dealer_tag": "Oya",
+  "replay_turn_fmt": "T{n}",
+  "replay_rank_fmt": "#{n}",
+  "replay_from_loser": "Deal-in: {name}",
+  "replay_noten": "Noten",
+  "replay_kita_tag": "Kita×{n}",
+  "replay_tsumogiri_tip": "Tsumogiri",
+  "replay_tedashi_tip": "Tedashi"
 }

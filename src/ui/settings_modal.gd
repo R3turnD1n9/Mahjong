@@ -53,6 +53,10 @@ var _style_desc_lbl: Label
 var _tile_color_lbl: Label
 var _tc_ctrl: Dictionary = {}
 var _tile_color_buttons: Dictionary = {}
+var _contrast_lbl: Label
+var _contrast_min_lbl: Label
+var _contrast_slider: HSlider
+var _contrast_val_lbl: Label
 
 # Page 4: Gameplay
 var _assist_lbl: Label
@@ -269,7 +273,7 @@ func _build_page_audio(host: Control) -> void:
 	vb.add_child(_sound_ctrl["row"])
 
 func _build_page_appearance(host: Control) -> void:
-	var vb := _make_page(host, "appearance", 12)
+	var vb := _make_page(host, "appearance", 9)
 
 	_style_lbl = Label.new()
 	NeonStyle.apply_label(_style_lbl, 12, NeonStyle.NEON_CYAN)
@@ -280,7 +284,7 @@ func _build_page_appearance(host: Control) -> void:
 	vb.add_child(style_row)
 	for sid: String in Settings.TABLE_STYLES:
 		var acc := NeonStyle.NEON_CYAN if sid == "hd" else NeonStyle.NEON_AMBER
-		var b := NeonStyle.make_button("", acc, Vector2(0, 38), 12)
+		var b := NeonStyle.make_button("", acc, Vector2(0, 34), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_s := sid
 		b.pressed.connect(func():
@@ -298,18 +302,89 @@ func _build_page_appearance(host: Control) -> void:
 	vb.add_child(_style_desc_lbl)
 
 	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
+	gap.custom_minimum_size = Vector2(0, 2)
 	vb.add_child(gap)
 
 	_tile_color_lbl = Label.new()
 	NeonStyle.apply_label(_tile_color_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_tile_color_lbl)
 
-	_tc_ctrl = NeonStyle.make_tile_color_row(36, func():
+	_tc_ctrl = NeonStyle.make_tile_color_row(32, func():
 		settings_updated.emit()
 	)
 	_tile_color_buttons = _tc_ctrl["buttons"]
 	vb.add_child(_tc_ctrl["row"])
+
+	var gap2 := Control.new()
+	gap2.custom_minimum_size = Vector2(0, 2)
+	vb.add_child(gap2)
+
+	_contrast_lbl = Label.new()
+	NeonStyle.apply_label(_contrast_lbl, 12, NeonStyle.NEON_GREEN)
+	vb.add_child(_contrast_lbl)
+
+	var c_row := HBoxContainer.new()
+	c_row.add_theme_constant_override("separation", 10)
+	vb.add_child(c_row)
+
+	_contrast_min_lbl = Label.new()
+	_contrast_min_lbl.custom_minimum_size = Vector2(44, 0)
+	NeonStyle.apply_label(_contrast_min_lbl, 12, NeonStyle.TEXT_DIM)
+	c_row.add_child(_contrast_min_lbl)
+
+	_contrast_slider = HSlider.new()
+	_contrast_slider.min_value = 0.0
+	_contrast_slider.max_value = 1.0
+	_contrast_slider.step = 0.02
+	_contrast_slider.value = Settings.color_contrast
+	_contrast_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_contrast_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_contrast_slider.custom_minimum_size = Vector2(180, 20)
+	_contrast_slider.focus_mode = Control.FOCUS_NONE
+	_contrast_slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+
+	var track_sb := StyleBoxFlat.new()
+	track_sb.bg_color = Color("#0c1424")
+	track_sb.border_color = Color("#2a3d61")
+	track_sb.set_border_width_all(1)
+	track_sb.set_corner_radius_all(2)
+	track_sb.content_margin_top = 4
+	track_sb.content_margin_bottom = 4
+	_contrast_slider.add_theme_stylebox_override("slider", track_sb)
+
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = NeonStyle.NEON_GREEN
+	fill_sb.set_corner_radius_all(2)
+	fill_sb.content_margin_top = 4
+	fill_sb.content_margin_bottom = 4
+	_contrast_slider.add_theme_stylebox_override("grabber_area", fill_sb)
+	_contrast_slider.add_theme_stylebox_override("grabber_area_highlight", fill_sb)
+	_contrast_slider.add_theme_icon_override("grabber", NeonStyle._get_slider_grabber(NeonStyle.NEON_GREEN))
+	_contrast_slider.add_theme_icon_override("grabber_highlight", NeonStyle._get_slider_grabber(NeonStyle.NEON_GREEN.lightened(0.20)))
+	_contrast_slider.value_changed.connect(func(v: float):
+		Settings.set_color_contrast(v, false)
+		_sync_contrast_label()
+	)
+	_contrast_slider.drag_ended.connect(func(_changed: bool):
+		Settings.set_color_contrast(_contrast_slider.value, true)
+		settings_updated.emit()
+	)
+	c_row.add_child(_contrast_slider)
+
+	_contrast_val_lbl = Label.new()
+	_contrast_val_lbl.custom_minimum_size = Vector2(56, 0)
+	_contrast_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	NeonStyle.apply_label(_contrast_val_lbl, 12, NeonStyle.TEXT_MAIN)
+	c_row.add_child(_contrast_val_lbl)
+
+func _sync_contrast_label() -> void:
+	if _contrast_val_lbl == null:
+		return
+	var pct := int(roundf(Settings.color_contrast * 100.0))
+	if _contrast_lbl != null:
+		_contrast_lbl.text = "%s (%d%%)" % [I18n.t("opt_contrast"), pct]
+	_contrast_val_lbl.text = I18n.t("contrast_default")
+	_contrast_val_lbl.add_theme_color_override("font_color", NeonStyle.NEON_GREEN if pct >= 99 else NeonStyle.TEXT_MAIN)
 
 func _build_page_gameplay(host: Control) -> void:
 	var vb := _make_page(host, "gameplay", 8)
@@ -468,6 +543,10 @@ func refresh() -> void:
 	_style_desc_lbl.text = I18n.t("table_style_%s_desc" % Settings.table_style)
 	_tile_color_lbl.text = I18n.t("opt_tile_color")
 	(_tc_ctrl["sync"] as Callable).call()
+	_contrast_lbl.text = I18n.t("opt_contrast")
+	_contrast_min_lbl.text = I18n.t("contrast_gray")
+	_contrast_slider.set_value_no_signal(Settings.color_contrast)
+	_sync_contrast_label()
 
 	# Page 4: Gameplay
 	_assist_lbl.text = I18n.t("sec_assist")

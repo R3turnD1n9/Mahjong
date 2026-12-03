@@ -297,5 +297,19 @@
   "replay_ai_shanten_fmt": "{s}向聽 · 進張 {u}",
   "replay_delete": "刪除",
   "replay_delete_all": "刪除全部",
-  "replay_delete_all_confirm": "確認刪除全部?"
+  "replay_delete_all_confirm": "確認刪除全部?",
+  "opt_contrast": "畫面對比度",
+  "contrast_gray": "黑白",
+  "contrast_default": "鮮豔",
+  "replay_reveal_hands": "查看他家",
+  "mode_4p_single": "四人一局",
+  "mode_3p_single": "三人一局",
+  "replay_dealer_tag": "莊",
+  "replay_turn_fmt": "第{n}巡",
+  "replay_rank_fmt": "{n}位",
+  "replay_from_loser": "放銃: {name}",
+  "replay_noten": "未聽",
+  "replay_kita_tag": "北×{n}",
+  "replay_tsumogiri_tip": "摸切",
+  "replay_tedashi_tip": "手切"
 }

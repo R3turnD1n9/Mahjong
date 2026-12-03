@@ -1222,14 +1222,7 @@ func _show_round_result() -> void:
 	var rtype: String = str(res.get("type", "draw"))
 
 	if not _is_lan_client and not _round_stats_recorded and _match_replay_id > 0:
-		var r_chars: Array = []
-		for sc in seat_chars:
-			r_chars.append({"id": sc.id, "names": sc.names})
-		StatsManager.save_match_replay(_match_replay_id, {
-			"match_mode": engine.rules.match_mode,
-			"player_count": engine.player_count,
-			"chars": r_chars,
-		}, engine.replay_log)
+		StatsManager.save_match_replay(_match_replay_id, _build_replay_meta(false, 0), engine.replay_log)
 
 	if rtype == "tsumo" or rtype == "ron":
 		if not _round_stats_recorded:
@@ -1471,6 +1464,25 @@ func _show_round_result() -> void:
 
 	_result_overlay.visible = true
 
+func _build_replay_meta(match_finished: bool, my_rank: int = 0) -> Dictionary:
+	var r_chars: Array = []
+	for sc in seat_chars:
+		r_chars.append({"id": sc.id, "names": sc.names})
+	var sc_arr: Array[int] = engine.scores.duplicate()
+	var my_score := int(sc_arr[_local_seat]) if (_local_seat >= 0 and _local_seat < sc_arr.size()) else 0
+	return {
+		"match_mode": engine.rules.match_mode,
+		"player_count": engine.player_count,
+		"chars": r_chars,
+		"ai_difficulty": difficulty,
+		"is_lan": _is_lan_match,
+		"local_seat": _local_seat,
+		"final_scores": sc_arr,
+		"player_rank": my_rank,
+		"player_score": my_score,
+		"match_finished": match_finished,
+	}
+
 func _show_match_end() -> void:
 	for c in _result_panel.get_children():
 		c.queue_free()
@@ -1485,10 +1497,7 @@ func _show_match_end() -> void:
 				my_rank = idx + 1
 				break
 		if not _is_lan_client:
-			var r_chars: Array = []
-			for sc in seat_chars:
-				r_chars.append({"id": sc.id, "names": sc.names})
-			var r_meta := {"match_mode": engine.rules.match_mode, "player_count": engine.player_count, "chars": r_chars}
+			var r_meta := _build_replay_meta(true, my_rank)
 			if _match_replay_id > 0:
 				StatsManager.record_match_finish(my_rank, [])
 				StatsManager.save_match_replay(_match_replay_id, r_meta, engine.replay_log)

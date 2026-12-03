@@ -82,18 +82,85 @@ func get_unlocked_yaku_count() -> int:
 			cnt += 1
 	return cnt
 
+const VALID_AI_DIFFS: Array[String] = ["easy", "normal", "hard", "master"]
+
+func _normalize_ai_difficulty(raw: String) -> String:
+	var d := raw.strip_edges().to_lower()
+	return d if d in VALID_AI_DIFFS else ""
+
+func _extract_final_scores(events: Array) -> Array[int]:
+	for i in range(events.size() - 1, -1, -1):
+		var ev = events[i]
+		if typeof(ev) == TYPE_DICTIONARY and typeof(ev.get("scores", null)) == TYPE_ARRAY:
+			var raw_sc: Array = ev["scores"]
+			if not raw_sc.is_empty():
+				var out: Array[int] = []
+				for v in raw_sc:
+					out.append(int(v))
+				return out
+	return []
+
+func _compute_rank_for_seat(scores: Array, seat: int, pcount: int) -> int:
+	var n := mini(pcount, scores.size())
+	if n <= 0 or seat < 0 or seat >= n:
+		return 0
+	var order: Array[int] = []
+	for s in range(n):
+		order.append(s)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var sa := int(scores[a])
+		var sb := int(scores[b])
+		if sa != sb:
+			return sa > sb
+		return a < b
+	)
+	for idx in range(order.size()):
+		if order[idx] == seat:
+			return idx + 1
+	return 0
+
 func save_match_replay(match_id: int, meta: Dictionary, replay_log: Array) -> void:
 	if replay_log.is_empty():
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(REPLAY_DIR))
 	var path := "%s/match_%d.json" % [REPLAY_DIR, match_id]
+	var pcount := int(meta.get("player_count", 4))
+	var local_seat := int(meta.get("local_seat", 0))
+	var final_scores: Array[int] = []
+	if typeof(meta.get("final_scores", null)) == TYPE_ARRAY and not (meta["final_scores"] as Array).is_empty():
+		for v in meta["final_scores"]:
+			final_scores.append(int(v))
+	else:
+		final_scores = _extract_final_scores(replay_log)
+	var player_rank := int(meta.get("player_rank", 0))
+	if player_rank <= 0 and not final_scores.is_empty():
+		player_rank = _compute_rank_for_seat(final_scores, local_seat, pcount)
+	var has_score := meta.has("player_score") or (local_seat >= 0 and local_seat < final_scores.size())
+	var player_score := int(meta.get("player_score", final_scores[local_seat] if (local_seat >= 0 and local_seat < final_scores.size()) else 0))
+
 	var payload := {
 		"timestamp": match_id,
 		"match_mode": str(meta.get("match_mode", "4p_east")),
-		"player_count": int(meta.get("player_count", 4)),
+		"player_count": pcount,
 		"chars": meta.get("chars", []),
 		"events": replay_log,
 	}
+	var ai_diff := _normalize_ai_difficulty(str(meta.get("ai_difficulty", "")))
+	if ai_diff != "":
+		payload["ai_difficulty"] = ai_diff
+	if bool(meta.get("is_lan", false)):
+		payload["is_lan"] = true
+	if local_seat != 0:
+		payload["local_seat"] = local_seat
+	if not final_scores.is_empty():
+		payload["final_scores"] = final_scores
+	if player_rank > 0:
+		payload["player_rank"] = player_rank
+	if has_score:
+		payload["player_score"] = player_score
+	if meta.has("match_finished"):
+		payload["match_finished"] = bool(meta["match_finished"])
+
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
 		f.store_string(JSON.stringify(payload, "  "))
@@ -123,18 +190,43 @@ func list_replays() -> Array[Dictionary]:
 				var evs: Array = data["events"]
 				var r_cnt := 0
 				for ev in evs:
-					if str(ev.get("event", "")) == "round_start":
+					if typeof(ev) == TYPE_DICTIONARY and str(ev.get("event", "")) == "round_start":
 						r_cnt += 1
 				if r_cnt > 0:
+					var pcount := int(data.get("player_count", 4))
+					var local_seat := int(data.get("local_seat", 0))
+					var final_scores: Array[int] = []
+					if typeof(data.get("final_scores", null)) == TYPE_ARRAY and not (data["final_scores"] as Array).is_empty():
+						for v in data["final_scores"]:
+							final_scores.append(int(v))
+					else:
+						final_scores = _extract_final_scores(evs)
+					var has_result := false
+					var player_rank := int(data.get("player_rank", 0))
+					var player_score := 0
+					if player_rank > 0 and data.has("player_score"):
+						has_result = true
+						player_score = int(data["player_score"])
+					elif not final_scores.is_empty() and local_seat >= 0 and local_seat < final_scores.size():
+						player_rank = _compute_rank_for_seat(final_scores, local_seat, pcount)
+						player_score = int(final_scores[local_seat])
+						has_result = (player_rank > 0)
 					out.append({
 						"path": fpath,
 						"filename": fname,
 						"timestamp": int(data.get("timestamp", 0)),
 						"match_mode": str(data.get("match_mode", "4p_east")),
-						"player_count": int(data.get("player_count", 4)),
+						"player_count": pcount,
 						"chars": data.get("chars", []),
 						"round_count": r_cnt,
 						"event_count": evs.size(),
+						"ai_difficulty": _normalize_ai_difficulty(str(data.get("ai_difficulty", ""))),
+						"is_lan": bool(data.get("is_lan", false)),
+						"has_result": has_result,
+						"player_rank": player_rank,
+						"player_score": player_score,
+						"final_scores": final_scores,
+						"match_finished": bool(data.get("match_finished", true)),
 					})
 		fname = dir.get_next()
 	dir.list_dir_end()
