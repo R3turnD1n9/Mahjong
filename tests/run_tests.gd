@@ -178,6 +178,8 @@ func _test_full_ai_matches() -> void:
 	var diffs := ["easy", "normal", "hard", "master"]
 	_assert_true(NnAi.is_ready("master"), "NnAi master weights loaded cleanly from res://assets/ai/mahjong_nn_v2.bin")
 	_assert_true(NnAi.is_ready("hard"), "NnAi hard weights loaded cleanly from res://assets/ai/mahjong_nn_v2_lite.bin")
+	_assert_true(NnAi3P.is_ready("master"), "NnAi3P master weights loaded cleanly from res://assets/ai/mahjong_nn_3p.bin")
+	_assert_true(NnAi3P.is_ready("hard"), "NnAi3P hard weights loaded cleanly from res://assets/ai/mahjong_nn_3p_lite.bin")
 	for di in range(diffs.size()):
 		var diff: String = diffs[di]
 		var engine := MatchEngine.new()

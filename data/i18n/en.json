@@ -266,5 +266,6 @@
   "table_style_hd": "HD Classic",
   "table_style_pixel": "Pixel Art",
   "table_style_hd_desc": "Native HD 3D table · rounded mahogany frame & soft shadows",
-  "table_style_pixel_desc": "Retro pixel-art 3D table · octagonal felt & crisp pixel aesthetic"
+  "table_style_pixel_desc": "Retro pixel-art 3D table · octagonal felt & crisp pixel aesthetic",
+  "credits_authors": "Authors: Lumi, Ph1z"
 }

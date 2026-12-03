@@ -38,6 +38,7 @@ var _stats_title_lbl: Label
 var _stats_sub_lbl: Label
 var _stats_badge_lbl: Label
 var _quit_btn: Button
+var _credits_lbl: Label
 
 const ReplayModalCls = preload("res://src/ui/replay_modal.gd")
 
@@ -514,6 +515,16 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_settings_sub_lbl, 12, Color("#88d4b4"))
 	set_vb.add_child(_settings_sub_lbl)
 
+	# Bottom-center author credits
+	_credits_lbl = Label.new()
+	_credits_lbl.position = Vector2(220, 496)
+	_credits_lbl.size = Vector2(520, 20)
+	_credits_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_credits_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_credits_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_credits_lbl, 12, Color("#d4b483", 0.88))
+	add_child(_credits_lbl)
+
 	# === MODALS & VFX OVERLAY ===
 	_vfx = VfxOverlay.new()
 	add_child(_vfx)
@@ -706,6 +717,8 @@ func _refresh_texts() -> void:
 
 	_settings_title_lbl.text = I18n.t("home_settings")
 	_settings_sub_lbl.text = I18n.t("home_settings_sub")
+	if _credits_lbl != null:
+		_credits_lbl.text = I18n.t("credits_authors")
 
 func _on_solo_pressed() -> void:
 	SfxManager.play("riichi")

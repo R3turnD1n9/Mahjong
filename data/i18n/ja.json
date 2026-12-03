@@ -266,5 +266,6 @@
   "table_style_hd": "HDクラシック",
   "table_style_pixel": "ドット絵",
   "table_style_hd_desc": "ネイティブHD 3D卓 · 滑らかな木枠と柔らかシャドウ",
-  "table_style_pixel_desc": "レトロドット絵 3D卓 · 八角形マットとドット質感"
+  "table_style_pixel_desc": "レトロドット絵 3D卓 · 八角形マットとドット質感",
+  "credits_authors": "制作：Lumi, Ph1z"
 }

@@ -7,9 +7,11 @@ extends RefCounted
 ##               (table-wide post-Riichi Genbutsu, Suji/Half-Suji/Matagi-Suji, Kabe/One-Chance,
 ##                Early Outer-Tile safety, Open-Hand Flush/Dora threat reading, exact Tenpai HandEval EV,
 ##                Riichi vs Dama EV, EV-gated Pon/Chi/Kan, and All-Last placement awareness)
-##   - "hard":   Compact Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2-Lite; 3P uses Stage-1 EV)
-##   - "master": Full Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2: 460K DiscardNet + 139K ClaimNet
-##               distilled on 33.6M augmented Tenhou Phoenix & Mahjong Soul Throne decisions; 3P uses Stage-1 EV)
+##   - "hard":   Compact Distilled Vector4-SIMD Neural Network AI
+##               (4P: NnAi MJNN v2-Lite 29K params / 56 KB; 3P: NnAi3P MJNN v3-Lite 23K params / 45 KB)
+##   - "master": Full Distilled Vector4-SIMD Neural Network AI
+##               (4P: NnAi MJNN v2 599K params / 1.13 MB, 33.6M augmented Phoenix/Throne positions;
+##                3P: NnAi3P MJNN v3 592K params / 1.12 MB, 8.22M augmented Tenhou San-Houou positions)
 ## Character ai_profile keys: call_tendency, defense_bias, flush_weight, dama_bias, riichi_aggression
 
 static func choose_self_action(
@@ -21,6 +23,10 @@ static func choose_self_action(
 	# 1. Always take Tsumo win!
 	if acts["can_tsumo"]:
 		return {"action": "tsumo"}
+
+	# Route 3-Player Sanma Master & Hard difficulties directly to dedicated MJNN v3 / v3-Lite
+	if (difficulty == "master" or difficulty == "hard") and engine.rules.is_sanma() and not engine.is_riichi[seat]:
+		return NnAi3P.choose_self_action(engine, seat, acts, profile, difficulty)
 
 	# 2. Kyuushu Kyuuhai (Nine Terminals)
 	if acts["can_kyuushu"]:
@@ -302,11 +308,10 @@ static func choose_claim_action(
 	if not opts["has_any"]:
 		return {"type": "skip"}
 
-	if difficulty == "master":
-		return NnAi.choose_claim_action(engine, seat, opts, profile, "master")
-
-	if difficulty == "hard":
-		return NnAi.choose_claim_action(engine, seat, opts, profile, "hard")
+	if difficulty == "master" or difficulty == "hard":
+		if engine.rules.is_sanma():
+			return NnAi3P.choose_claim_action(engine, seat, opts, profile, difficulty)
+		return NnAi.choose_claim_action(engine, seat, opts, profile, difficulty)
 
 	if difficulty == "normal":
 		return _choose_claim_action_hard(engine, seat, opts, profile)

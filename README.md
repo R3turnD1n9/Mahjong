@@ -40,7 +40,7 @@ godot --path .
 
 ## 作者
 
-Xuda, Ph1z
+Lumi, Ph1z
 
 ## 致谢
 
