@@ -176,7 +176,7 @@ func _test_full_ai_matches() -> void:
 	]
 
 	var diffs := ["easy", "normal", "hard", "master"]
-	_assert_true(NnAi.is_ready(), "NnAi weights loaded cleanly from res://assets/ai/mahjong_nn_v1.bin")
+	_assert_true(NnAi.is_ready(), "NnAi weights loaded cleanly from res://assets/ai/mahjong_nn_v2.bin")
 	for di in range(diffs.size()):
 		var diff: String = diffs[di]
 		var engine := MatchEngine.new()

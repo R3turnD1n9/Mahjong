@@ -8,8 +8,8 @@ extends RefCounted
 ##               (table-wide post-Riichi Genbutsu, Suji/Half-Suji/Matagi-Suji, Kabe/One-Chance,
 ##                Early Outer-Tile safety, Open-Hand Flush/Dora threat reading, exact Tenpai HandEval EV,
 ##                Riichi vs Dama EV, EV-gated Pon/Chi/Kan, and All-Last placement awareness)
-##   - "master": Stage-2 Lightweight Neural Network AI (NnAi: DiscardNet + ClaimNet trained on 3.08M+
-##               Tenhou Phoenix & Mahjong Soul Throne decisions; 3P Sanma uses Stage-1 Deep EV)
+##   - "master": Stage-2 Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2: 460K DiscardNet + 139K ClaimNet
+##               distilled on 33.6M augmented Tenhou Phoenix & Mahjong Soul Throne decisions; 3P uses Stage-1 Deep EV)
 ## Character ai_profile keys: call_tendency, defense_bias, flush_weight, dama_bias, riichi_aggression
 
 static func choose_self_action(

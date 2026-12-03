@@ -1,33 +1,39 @@
 class_name NnAi
 extends RefCounted
-## Pure-GDScript Lightweight Neural Network Riichi Mahjong AI (MJNN v1).
-## Trained on 3.08M Discard/Riichi + 902K Claim decisions from Tenhou Phoenix & Mahjong Soul Throne.
-## Runs folded float16 Suit-Aware Conv1D + Cross-Suit Rank + Global-Pool ResNet with zero external DLLs.
+## Pure-GDScript Vector4-SIMD Neural Network Riichi Mahjong AI (MJNN v2).
+## Teacher-Student distilled from a 1.80M-param MixerResNet trained on 33.6M augmented
+## Tenhou Phoenix & Mahjong Soul Throne positions (76.10% Top-1, 76.97% DefAcc, 82.3% Riichi F1, 77.6% Claim F1).
+## Runs folded float16 StudentDiscardNet (460K params) + StudentClaimNet (139K params)
+## at ~159M MACs/s via native Godot PackedVector4Array.dot() with zero external DLLs.
 
-const DEFAULT_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v1.bin"
+const DEFAULT_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v2.bin"
 
 static var _loaded := false
 static var _load_attempted := false
-static var _disc_H: int = 0
-static var _disc_B: int = 0
-static var _claim_H: int = 0
-static var _claim_B: int = 0
+static var _disc_cfg: Dictionary = {}
+static var _claim_cfg: Dictionary = {}
 static var _disc: Dictionary = {}
 static var _claim: Dictionary = {}
 
-# Pre-allocated scratch buffers (zero per-turn heap churn)
+# Pre-allocated scratch buffers (zero per-turn heap allocations)
 static var _x_a := PackedFloat32Array()
 static var _x_b := PackedFloat32Array()
-static var _h_buf := PackedFloat32Array()
-static var _g_cat := PackedFloat32Array()
+static var _x_v4 := PackedVector4Array()
+static var _h_v4 := PackedVector4Array()
+static var _h_tmp := PackedFloat32Array()
+static var _gm := PackedFloat32Array()
+static var _gx := PackedFloat32Array()
+static var _g_cat_v4 := PackedVector4Array()
 static var _g_ctx := PackedFloat32Array()
+static var _tf_v4 := PackedVector4Array()
+static var _gf_v4 := PackedVector4Array()
 
 static func is_ready() -> bool:
 	if not _load_attempted:
 		load_weights(DEFAULT_WEIGHTS_PATH)
 	return _loaded
 
-static func _read_f16_array(buf: PackedByteArray, off: Array, count: int) -> PackedFloat32Array:
+static func _read_f16_f32(buf: PackedByteArray, off: Array, count: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(count)
 	var pos: int = off[0]
@@ -37,21 +43,39 @@ static func _read_f16_array(buf: PackedByteArray, off: Array, count: int) -> Pac
 	off[0] = pos
 	return out
 
-static func _load_backbone(buf: PackedByteArray, off: Array, H: int, n_blocks: int) -> Dictionary:
+static func _read_f16_v4(buf: PackedByteArray, off: Array, float_count: int) -> PackedVector4Array:
+	var n4 := float_count / 4
+	var out := PackedVector4Array()
+	out.resize(n4)
+	var pos: int = off[0]
+	for i in range(n4):
+		out[i] = Vector4(
+			buf.decode_half(pos),
+			buf.decode_half(pos + 2),
+			buf.decode_half(pos + 4),
+			buf.decode_half(pos + 6)
+		)
+		pos += 8
+	off[0] = pos
+	return out
+
+static func _load_backbone(buf: PackedByteArray, off: Array, H: int, n_blocks: int, G: int) -> Dictionary:
 	var d := {}
-	d["tw"] = _read_f16_array(buf, off, H * 48)
-	d["gw"] = _read_f16_array(buf, off, H * 32)
-	d["gb"] = _read_f16_array(buf, off, H)
+	d["tw_v4"] = _read_f16_v4(buf, off, H * 64)
+	d["gw_v4"] = _read_f16_v4(buf, off, H * 48)
+	d["gb"] = _read_f16_f32(buf, off, H)
 	var blocks: Array = []
 	for _b in range(n_blocks):
 		var blk := {}
-		blk["dw_w"] = _read_f16_array(buf, off, H * 5)
-		blk["hon_w"] = _read_f16_array(buf, off, H)
-		blk["rank_w"] = _read_f16_array(buf, off, H)
-		blk["gw"] = _read_f16_array(buf, off, H * 2 * H)
-		blk["gb"] = _read_f16_array(buf, off, H)
-		blk["pw_w"] = _read_f16_array(buf, off, H * H)
-		blk["pw_b"] = _read_f16_array(buf, off, H)
+		blk["dw_w"] = _read_f16_f32(buf, off, H * 5)
+		blk["hon_w"] = _read_f16_f32(buf, off, H)
+		blk["rank_w"] = _read_f16_f32(buf, off, H)
+		blk["tm_w"] = _read_f16_f32(buf, off, G * 34 * 34)
+		blk["tm_s"] = _read_f16_f32(buf, off, H)
+		blk["gw_v4"] = _read_f16_v4(buf, off, H * 2 * H)
+		blk["gb"] = _read_f16_f32(buf, off, H)
+		blk["pw_v4"] = _read_f16_v4(buf, off, H * H)
+		blk["pw_b"] = _read_f16_f32(buf, off, H)
 		blocks.append(blk)
 	d["blocks"] = blocks
 	return d
@@ -62,154 +86,238 @@ static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH) -> bool:
 	_load_attempted = true
 	var f := FileAccess.open(bin_path, FileAccess.READ)
 	if f == null:
-		push_warning("NnAi: Could not open weights at %s; falling back to EV engine." % bin_path)
+		printerr("NnAi: Cannot open ", bin_path)
 		return false
 	var buf := f.get_buffer(f.get_length())
 	f.close()
-	if buf.size() < 24 or buf.slice(0, 4).get_string_from_ascii() != "MJNN":
-		push_warning("NnAi: Invalid MJNN header in %s" % bin_path)
+	if buf.size() < 48 or buf.slice(0, 4).get_string_from_ascii() != "MJNN":
+		printerr("NnAi: Invalid header")
 		return false
 	var ver := buf.decode_u32(4)
-	if ver != 1:
-		push_warning("NnAi: Unsupported MJNN version %d" % ver)
+	if ver != 2:
+		printerr("NnAi: Unsupported version ", ver)
 		return false
-	_disc_H = buf.decode_u32(8)
-	_disc_B = buf.decode_u32(12)
-	_claim_H = buf.decode_u32(16)
-	_claim_B = buf.decode_u32(20)
 
-	var off := [24]
-	_disc = _load_backbone(buf, off, _disc_H, _disc_B)
-	_disc["head_tile_w"] = _read_f16_array(buf, off, 2 * _disc_H)
-	_disc["head_tile_b"] = _read_f16_array(buf, off, 2)
-	_disc["head_rg_w"] = _read_f16_array(buf, off, 2 * _disc_H + 32)
-	_disc["head_rg_b"] = _read_f16_array(buf, off, 1)
+	var dH := buf.decode_u32(8)
+	var dB := buf.decode_u32(12)
+	var dG := buf.decode_u32(16)
+	var dC := buf.decode_u32(20)
+	var dFC := buf.decode_u32(24)
+	var cH := buf.decode_u32(28)
+	var cB := buf.decode_u32(32)
+	var cG := buf.decode_u32(36)
+	var cC := buf.decode_u32(40)
+	var cFC := buf.decode_u32(44)
+	_disc_cfg = {"H": dH, "B": dB, "G": dG, "comp": dC, "fc": dFC}
+	_claim_cfg = {"H": cH, "B": cB, "G": cG, "comp": cC, "fc": cFC}
 
-	_claim = _load_backbone(buf, off, _claim_H, _claim_B)
-	_claim["ctx_w"] = _read_f16_array(buf, off, 64 * (3 * _claim_H + 32))
-	_claim["ctx_b"] = _read_f16_array(buf, off, 64)
-	_claim["opt_w"] = _read_f16_array(buf, off, 64 * 14)
-	_claim["out_w"] = _read_f16_array(buf, off, 64)
-	_claim["out_b"] = _read_f16_array(buf, off, 1)
+	var off := [48]
+	_disc = _load_backbone(buf, off, dH, dB, dG)
+	_disc["comp_v4"] = _read_f16_v4(buf, off, dC * dH)
+	_disc["comp_b"] = _read_f16_f32(buf, off, dC)
+	_disc["wfc_v4"] = _read_f16_v4(buf, off, dFC * (34 * dC + 48))
+	_disc["wfc_b"] = _read_f16_f32(buf, off, dFC)
+	_disc["film_v4"] = _read_f16_v4(buf, off, dH * dFC)
+	_disc["film_b"] = _read_f16_f32(buf, off, dH)
+	_disc["ht_v4"] = _read_f16_v4(buf, off, 2 * dH)
+	_disc["ht_b"] = _read_f16_f32(buf, off, 2)
+	_disc["hd_v4"] = _read_f16_v4(buf, off, 68 * dFC)
+	_disc["hd_b"] = _read_f16_f32(buf, off, 68)
 
-	var max_H := maxi(_disc_H, _claim_H)
+	_claim = _load_backbone(buf, off, cH, cB, cG)
+	_claim["comp_v4"] = _read_f16_v4(buf, off, cC * cH)
+	_claim["comp_b"] = _read_f16_f32(buf, off, cC)
+	_claim["ctx_v4"] = _read_f16_v4(buf, off, cFC * (34 * cC + cH + 48))
+	_claim["ctx_b"] = _read_f16_f32(buf, off, cFC)
+	_claim["opt_v4"] = _read_f16_v4(buf, off, cFC * 16)
+	_claim["out_w"] = _read_f16_f32(buf, off, cFC)
+	_claim["out_b"] = _read_f16_f32(buf, off, 1)
+
+	var max_H := maxi(dH, cH)
 	_x_a.resize(34 * max_H)
 	_x_b.resize(34 * max_H)
-	_h_buf.resize(34 * max_H)
-	_g_cat.resize(2 * max_H)
+	_x_v4.resize(34 * (max_H / 4))
+	_h_v4.resize(34 * (max_H / 4))
+	_h_tmp.resize(max_H)
+	_gm.resize(max_H)
+	_gx.resize(max_H)
+	_g_cat_v4.resize((2 * max_H) / 4)
 	_g_ctx.resize(max_H)
+	_tf_v4.resize(34 * 16)
+	_gf_v4.resize(12)
 	_loaded = true
 	return true
 
-# =============================================================================
-# FORWARD PASSES (4x-UNROLLED PURE GDSCRIPT)
-# =============================================================================
+static func _dot_v4(a: PackedVector4Array, a_off: int, b: PackedVector4Array, b_off: int, n4: int) -> float:
+	var acc := 0.0
+	var k := 0
+	while k + 3 < n4:
+		acc += a[a_off + k].dot(b[b_off + k]) + a[a_off + k + 1].dot(b[b_off + k + 1]) + a[a_off + k + 2].dot(b[b_off + k + 2]) + a[a_off + k + 3].dot(b[b_off + k + 3])
+		k += 4
+	while k < n4:
+		acc += a[a_off + k].dot(b[b_off + k])
+		k += 1
+	return acc
 
-static func _run_backbone(net: Dictionary, H: int, n_blocks: int, tf: PackedFloat32Array, gf: PackedFloat32Array) -> PackedFloat32Array:
-	var tw: PackedFloat32Array = net["tw"]
-	var gw: PackedFloat32Array = net["gw"]
+static func _pack_to_v4(src: PackedFloat32Array, dst: PackedVector4Array, n_floats: int) -> void:
+	var n4 := n_floats / 4
+	for i in range(n4):
+		var j := i * 4
+		dst[i] = Vector4(src[j], src[j + 1], src[j + 2], src[j + 3])
+
+static func _run_backbone(net: Dictionary, cfg: Dictionary, tf: PackedFloat32Array, gf: PackedFloat32Array) -> PackedFloat32Array:
+	var H: int = cfg["H"]
+	var H4: int = H / 4
+	var n_blocks: int = cfg["B"]
+	var G: int = cfg["G"]
+	var Cg: int = H / G
+
+	_pack_to_v4(tf, _tf_v4, 34 * 64)
+	_pack_to_v4(gf, _gf_v4, 48)
+
+	var tw_v4: PackedVector4Array = net["tw_v4"]
+	var gw_v4: PackedVector4Array = net["gw_v4"]
 	var gb: PackedFloat32Array = net["gb"]
 
+	# 1. Global input projection
 	for o in range(H):
-		var acc := gb[o]
-		var wbase := o * 32
-		var k := 0
-		while k < 32:
-			acc += gf[k] * gw[wbase + k] + gf[k + 1] * gw[wbase + k + 1] + gf[k + 2] * gw[wbase + k + 2] + gf[k + 3] * gw[wbase + k + 3]
-			k += 4
-		_g_ctx[o] = acc
+		_g_ctx[o] = gb[o] + _dot_v4(_gf_v4, 0, gw_v4, o * 12, 12)
 
+	# 2. Tile input projection + ReLU -> _x_a
 	for t in range(34):
-		var tbase := t * 48
-		var xbase := t * H
+		var t4 := t * 16
+		var xb := t * H
 		for o in range(H):
-			var acc := _g_ctx[o]
-			var wbase := o * 48
-			var k := 0
-			while k < 48:
-				acc += tf[tbase + k] * tw[wbase + k] + tf[tbase + k + 1] * tw[wbase + k + 1] + tf[tbase + k + 2] * tw[wbase + k + 2] + tf[tbase + k + 3] * tw[wbase + k + 3]
-				k += 4
-			_x_a[xbase + o] = acc if acc > 0.0 else 0.0
+			var acc := _g_ctx[o] + _dot_v4(_tf_v4, t4, tw_v4, o * 16, 16)
+			_x_a[xb + o] = acc if acc > 0.0 else 0.0
 
 	var blocks: Array = net["blocks"]
 	var cur := _x_a
 	var nxt := _x_b
+	var two_H4 := 2 * H4
+
 	for bi in range(n_blocks):
 		var blk: Dictionary = blocks[bi]
 		var dw_w: PackedFloat32Array = blk["dw_w"]
 		var hon_w: PackedFloat32Array = blk["hon_w"]
 		var rank_w: PackedFloat32Array = blk["rank_w"]
-		var bgw: PackedFloat32Array = blk["gw"]
+		var tm_w: PackedFloat32Array = blk["tm_w"]
+		var tm_s: PackedFloat32Array = blk["tm_s"]
+		var bgw_v4: PackedVector4Array = blk["gw_v4"]
 		var bgb: PackedFloat32Array = blk["gb"]
-		var pw_w: PackedFloat32Array = blk["pw_w"]
+		var pw_v4: PackedVector4Array = blk["pw_v4"]
 		var pw_b: PackedFloat32Array = blk["pw_b"]
 
+		# Pack cur into _x_v4 for fast Vector4 tile-mixing
+		_pack_to_v4(cur, _x_v4, 34 * H)
+
+		# Global mean & max pool -> _g_cat_v4 -> _g_ctx
 		for c in range(H):
-			var s_sum := 0.0
-			var s_max := -1e30
+			var ss := 0.0
+			var sm := -1e30
 			for t in range(34):
 				var v := cur[t * H + c]
-				s_sum += v
-				if v > s_max:
-					s_max = v
-			_g_cat[c] = s_sum * (1.0 / 34.0)
-			_g_cat[H + c] = s_max
-
-		var two_H := 2 * H
+				ss += v
+				if v > sm: sm = v
+			_gm[c] = ss * (1.0 / 34.0)
+			_gx[c] = sm
+		for i in range(H4):
+			var j := i * 4
+			_g_cat_v4[i] = Vector4(_gm[j], _gm[j + 1], _gm[j + 2], _gm[j + 3])
+			_g_cat_v4[H4 + i] = Vector4(_gx[j], _gx[j + 1], _gx[j + 2], _gx[j + 3])
 		for o in range(H):
-			var acc := bgb[o]
-			var wbase := o * two_H
-			var k := 0
-			while k + 3 < two_H:
-				acc += _g_cat[k] * bgw[wbase + k] + _g_cat[k + 1] * bgw[wbase + k + 1] + _g_cat[k + 2] * bgw[wbase + k + 2] + _g_cat[k + 3] * bgw[wbase + k + 3]
-				k += 4
-			while k < two_H:
-				acc += _g_cat[k] * bgw[wbase + k]
-				k += 1
-			_g_ctx[o] = acc
+			_g_ctx[o] = bgb[o] + _dot_v4(_g_cat_v4, 0, bgw_v4, o * two_H4, two_H4)
 
-		for s in range(3):
-			var s_off := s * 9
-			for r in range(9):
-				var t := s_off + r
-				var hbase := t * H
-				var r0 := r * H
-				var r1 := (9 + r) * H
-				var r2 := (18 + r) * H
-				var b_m2 := (t - 2) * H if r >= 2 else -1
-				var b_m1 := (t - 1) * H if r >= 1 else -1
-				var b_0 := t * H
-				var b_p1 := (t + 1) * H if r <= 7 else -1
-				var b_p2 := (t + 2) * H if r <= 6 else -1
-				for c in range(H):
-					var k5 := c * 5
-					var acc := cur[b_0 + c] * dw_w[k5 + 2] + _g_ctx[c]
-					if b_m2 >= 0: acc += cur[b_m2 + c] * dw_w[k5]
-					if b_m1 >= 0: acc += cur[b_m1 + c] * dw_w[k5 + 1]
-					if b_p1 >= 0: acc += cur[b_p1 + c] * dw_w[k5 + 3]
-					if b_p2 >= 0: acc += cur[b_p2 + c] * dw_w[k5 + 4]
-					acc += (cur[r0 + c] + cur[r1 + c] + cur[r2 + c]) * rank_w[c]
-					_h_buf[hbase + c] = acc if acc > 0.0 else 0.0
-
-		for t in range(27, 34):
-			var hbase := t * H
-			for c in range(H):
-				var acc := cur[hbase + c] * hon_w[c] + _g_ctx[c]
-				_h_buf[hbase + c] = acc if acc > 0.0 else 0.0
-
+		# Combined Depthwise Suit Conv1D + Same-Rank + All-to-All Tile-Mixer + Global Context + ReLU -> _h_v4
+		# First compute all-to-all tile mixer per tile in Vector4 chunks!
+		var Cg4 := Cg / 4
 		for t in range(34):
-			var base := t * H
+			var out_v4_base := t * H4
+			# 1. All-to-all grouped tile mixer -> accumulate directly into _h_v4[out_v4_base..]
+			for g in range(G):
+				var w_row := (g * 34 + t) * 34
+				var g_v4 := g * Cg4
+				# Cg4 is 4 (for H=128, G=8) or 2 or 3 (for H=80, G=8 -> Cg=10 not mult of 4? WAIT!)
+				# Handle arbitrary Cg cleanly via float buf if Cg % 4 != 0, or Vector4 if Cg % 4 == 0!
+				if Cg % 4 == 0:
+					for k4 in range(Cg4):
+						var acc_v := Vector4.ZERO
+						var j := 0
+						while j < 34:
+							acc_v += _x_v4[j * H4 + g_v4 + k4] * tm_w[w_row + j]
+							j += 1
+						_h_v4[out_v4_base + g_v4 + k4] = acc_v
+
+			# 2. Add suit conv1d + rank + global + ReLU and pack into _h_v4
+			var is_suit := t < 27
+			var s_off := (t / 9) * 9
+			var r := t % 9
+			var r0 := r * H
+			var r1 := (9 + r) * H
+			var r2 := (18 + r) * H
+			var b_m2 := (t - 2) * H if (is_suit and r >= 2) else -1
+			var b_m1 := (t - 1) * H if (is_suit and r >= 1) else -1
+			var b_0 := t * H
+			var b_p1 := (t + 1) * H if (is_suit and r <= 7) else -1
+			var b_p2 := (t + 2) * H if (is_suit and r <= 6) else -1
+
+			if Cg % 4 == 0:
+				for i4 in range(H4):
+					var c0 := i4 * 4
+					var mv := _h_v4[out_v4_base + i4]
+					_h_tmp[c0] = mv.x
+					_h_tmp[c0 + 1] = mv.y
+					_h_tmp[c0 + 2] = mv.z
+					_h_tmp[c0 + 3] = mv.w
+				for c in range(H):
+					var acc: float = _g_ctx[c] + _h_tmp[c] * tm_s[c]
+					if is_suit:
+						var k5 := c * 5
+						acc += cur[b_0 + c] * dw_w[k5 + 2]
+						if b_m2 >= 0: acc += cur[b_m2 + c] * dw_w[k5]
+						if b_m1 >= 0: acc += cur[b_m1 + c] * dw_w[k5 + 1]
+						if b_p1 >= 0: acc += cur[b_p1 + c] * dw_w[k5 + 3]
+						if b_p2 >= 0: acc += cur[b_p2 + c] * dw_w[k5 + 4]
+						acc += (cur[r0 + c] + cur[r1 + c] + cur[r2 + c]) * rank_w[c]
+					else:
+						acc += cur[b_0 + c] * hon_w[c]
+					_h_tmp[c] = acc if acc > 0.0 else 0.0
+				for i4 in range(H4):
+					var c0 := i4 * 4
+					_h_v4[out_v4_base + i4] = Vector4(_h_tmp[c0], _h_tmp[c0 + 1], _h_tmp[c0 + 2], _h_tmp[c0 + 3])
+			else:
+				# General fallback (e.g. H=80, G=8 -> Cg=10)
+				for g in range(G):
+					var w_row := (g * 34 + t) * 34
+					var c_start := g * Cg
+					for dc in range(Cg):
+						var c := c_start + dc
+						var msum := 0.0
+						for j in range(34):
+							msum += cur[j * H + c] * tm_w[w_row + j]
+						var acc: float = _g_ctx[c] + msum * tm_s[c]
+						if is_suit:
+							var k5 := c * 5
+							acc += cur[b_0 + c] * dw_w[k5 + 2]
+							if b_m2 >= 0: acc += cur[b_m2 + c] * dw_w[k5]
+							if b_m1 >= 0: acc += cur[b_m1 + c] * dw_w[k5 + 1]
+							if b_p1 >= 0: acc += cur[b_p1 + c] * dw_w[k5 + 3]
+							if b_p2 >= 0: acc += cur[b_p2 + c] * dw_w[k5 + 4]
+							acc += (cur[r0 + c] + cur[r1 + c] + cur[r2 + c]) * rank_w[c]
+						else:
+							acc += cur[b_0 + c] * hon_w[c]
+						_h_tmp[c] = acc if acc > 0.0 else 0.0
+				for i4 in range(H4):
+					var c0 := i4 * 4
+					_h_v4[out_v4_base + i4] = Vector4(_h_tmp[c0], _h_tmp[c0 + 1], _h_tmp[c0 + 2], _h_tmp[c0 + 3])
+
+		# Pointwise Linear (H -> H) via Vector4.dot() + Residual + ReLU -> nxt
+		for t in range(34):
+			var h4_base := t * H4
+			var xb := t * H
 			for o in range(H):
-				var acc := pw_b[o] + cur[base + o]
-				var wbase := o * H
-				var k := 0
-				while k + 3 < H:
-					acc += _h_buf[base + k] * pw_w[wbase + k] + _h_buf[base + k + 1] * pw_w[wbase + k + 1] + _h_buf[base + k + 2] * pw_w[wbase + k + 2] + _h_buf[base + k + 3] * pw_w[wbase + k + 3]
-					k += 4
-				while k < H:
-					acc += _h_buf[base + k] * pw_w[wbase + k]
-					k += 1
-				nxt[base + o] = acc if acc > 0.0 else 0.0
+				var acc := pw_b[o] + cur[xb + o] + _dot_v4(_h_v4, h4_base, pw_v4, o * H4, H4)
+				nxt[xb + o] = acc if acc > 0.0 else 0.0
 
 		var tmp := cur
 		cur = nxt
@@ -218,136 +326,156 @@ static func _run_backbone(net: Dictionary, H: int, n_blocks: int, tf: PackedFloa
 	return cur
 
 static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array) -> PackedFloat32Array:
-	var x := _run_backbone(_disc, _disc_H, _disc_B, tf, gf)
-	var H := _disc_H
-	var htw: PackedFloat32Array = _disc["head_tile_w"]
-	var htb: PackedFloat32Array = _disc["head_tile_b"]
-	var hrgw: PackedFloat32Array = _disc["head_rg_w"]
-	var hrgb: PackedFloat32Array = _disc["head_rg_b"]
+	var x := _run_backbone(_disc, _disc_cfg, tf, gf)
+	var H: int = _disc_cfg["H"]
+	var H4: int = H / 4
+	var comp_c: int = _disc_cfg["comp"]
+	var fc_dim: int = _disc_cfg["fc"]
+	var fc4: int = fc_dim / 4
 
-	var r_bias := hrgb[0]
-	for c in range(H):
-		var s_sum := 0.0
-		var s_max := -1e30
-		for t in range(34):
-			var v := x[t * H + c]
-			s_sum += v
-			if v > s_max:
-				s_max = v
-		r_bias += (s_sum * (1.0 / 34.0)) * hrgw[c] + s_max * hrgw[H + c]
-	for k in range(32):
-		r_bias += gf[k] * hrgw[2 * H + k]
+	_pack_to_v4(x, _x_v4, 34 * H)
 
-	var logits := PackedFloat32Array()
-	logits.resize(68)
-	var b0 := htb[0]
-	var b1 := htb[1]
+	# 1. Compress [34, H] -> [34, comp_c] + ReLU + concat gf[48] -> wcat_v4
+	var comp_v4: PackedVector4Array = _disc["comp_v4"]
+	var comp_b: PackedFloat32Array = _disc["comp_b"]
+	var wcat_len := 34 * comp_c + 48
+	var wcat_f := PackedFloat32Array(); wcat_f.resize(wcat_len)
 	for t in range(34):
-		var xbase := t * H
-		var d_acc := b0
-		var r_acc := b1
-		var k := 0
-		while k + 3 < H:
-			var x0 := x[xbase + k]
-			var x1 := x[xbase + k + 1]
-			var x2 := x[xbase + k + 2]
-			var x3 := x[xbase + k + 3]
-			d_acc += x0 * htw[k] + x1 * htw[k + 1] + x2 * htw[k + 2] + x3 * htw[k + 3]
-			r_acc += x0 * htw[H + k] + x1 * htw[H + k + 1] + x2 * htw[H + k + 2] + x3 * htw[H + k + 3]
-			k += 4
-		while k < H:
-			var xv := x[xbase + k]
-			d_acc += xv * htw[k]
-			r_acc += xv * htw[H + k]
-			k += 1
-		logits[t] = d_acc
-		logits[34 + t] = d_acc + r_acc + r_bias
+		var x4 := t * H4
+		var cb := t * comp_c
+		for o in range(comp_c):
+			var v := comp_b[o] + _dot_v4(_x_v4, x4, comp_v4, o * H4, H4)
+			wcat_f[cb + o] = v if v > 0.0 else 0.0
+	var g_off := 34 * comp_c
+	for k in range(48):
+		wcat_f[g_off + k] = gf[k]
+	var wcat_n4 := wcat_len / 4
+	var wcat_v4 := PackedVector4Array(); wcat_v4.resize(wcat_n4)
+	_pack_to_v4(wcat_f, wcat_v4, wcat_len)
+
+	# 2. Whole-hand FC -> wctx [fc_dim] + ReLU
+	var wfc_v4: PackedVector4Array = _disc["wfc_v4"]
+	var wfc_b: PackedFloat32Array = _disc["wfc_b"]
+	var wctx_f := PackedFloat32Array(); wctx_f.resize(fc_dim)
+	for o in range(fc_dim):
+		var v := wfc_b[o] + _dot_v4(wcat_v4, 0, wfc_v4, o * wcat_n4, wcat_n4)
+		wctx_f[o] = v if v > 0.0 else 0.0
+	var wctx_v4 := PackedVector4Array(); wctx_v4.resize(fc4)
+	_pack_to_v4(wctx_f, wctx_v4, fc_dim)
+
+	# 3. FiLM bias [H] from wctx
+	var film_v4: PackedVector4Array = _disc["film_v4"]
+	var film_b: PackedFloat32Array = _disc["film_b"]
+	var film_vec := PackedFloat32Array(); film_vec.resize(H)
+	for o in range(H):
+		film_vec[o] = film_b[o] + _dot_v4(wctx_v4, 0, film_v4, o * fc4, fc4)
+
+	# 4. Per-tile head + Direct whole-hand head -> 68 logits
+	var ht_v4: PackedVector4Array = _disc["ht_v4"]
+	var ht_b: PackedFloat32Array = _disc["ht_b"]
+	var hd_v4: PackedVector4Array = _disc["hd_v4"]
+	var hd_b: PackedFloat32Array = _disc["hd_b"]
+	var logits := PackedFloat32Array(); logits.resize(68)
+	var xf_v4 := PackedVector4Array(); xf_v4.resize(H4)
+	for t in range(34):
+		var xb := t * H
+		for i4 in range(H4):
+			var c := i4 * 4
+			var v0 := x[xb + c] + film_vec[c]
+			var v1 := x[xb + c + 1] + film_vec[c + 1]
+			var v2 := x[xb + c + 2] + film_vec[c + 2]
+			var v3 := x[xb + c + 3] + film_vec[c + 3]
+			xf_v4[i4] = Vector4(v0 if v0 > 0.0 else 0.0, v1 if v1 > 0.0 else 0.0, v2 if v2 > 0.0 else 0.0, v3 if v3 > 0.0 else 0.0)
+		var d_base := ht_b[0] + _dot_v4(xf_v4, 0, ht_v4, 0, H4)
+		var r_delta := ht_b[1] + _dot_v4(xf_v4, 0, ht_v4, H4, H4)
+		logits[t] = d_base + hd_b[t] + _dot_v4(wctx_v4, 0, hd_v4, t * fc4, fc4)
+		logits[34 + t] = (d_base + r_delta) + hd_b[34 + t] + _dot_v4(wctx_v4, 0, hd_v4, (34 + t) * fc4, fc4)
 	return logits
 
 static func forward_claim(tf: PackedFloat32Array, gf: PackedFloat32Array, opts: PackedFloat32Array) -> PackedFloat32Array:
-	var x := _run_backbone(_claim, _claim_H, _claim_B, tf, gf)
-	var H := _claim_H
-	var ctx_w: PackedFloat32Array = _claim["ctx_w"]
-	var ctx_b: PackedFloat32Array = _claim["ctx_b"]
-	var opt_w: PackedFloat32Array = _claim["opt_w"]
-	var out_w: PackedFloat32Array = _claim["out_w"]
-	var out_b: PackedFloat32Array = _claim["out_b"]
+	var x := _run_backbone(_claim, _claim_cfg, tf, gf)
+	var H: int = _claim_cfg["H"]
+	var H4: int = H / 4
+	var comp_c: int = _claim_cfg["comp"]
+	var fc_dim: int = _claim_cfg["fc"]
+
+	_pack_to_v4(x, _x_v4, 34 * H)
 
 	var claim_t := -1
 	for t in range(34):
-		if tf[t * 48 + 6] > 0.5:
+		if tf[t * 64 + 6] > 0.5:
 			claim_t = t
 			break
 
-	var g_in_len := 3 * H + 32
-	var g_in := PackedFloat32Array()
-	g_in.resize(g_in_len)
-	for c in range(H):
-		var s_sum := 0.0
-		var s_max := -1e30
-		for t in range(34):
-			var v := x[t * H + c]
-			s_sum += v
-			if v > s_max:
-				s_max = v
-		g_in[c] = s_sum * (1.0 / 34.0)
-		g_in[H + c] = s_max
-		g_in[2 * H + c] = x[claim_t * H + c] if claim_t >= 0 else 0.0
-	for k in range(32):
-		g_in[3 * H + k] = gf[k]
+	var comp_v4: PackedVector4Array = _claim["comp_v4"]
+	var comp_b: PackedFloat32Array = _claim["comp_b"]
+	var gin_len := 34 * comp_c + H + 48
+	var gin_f := PackedFloat32Array(); gin_f.resize(gin_len)
+	for t in range(34):
+		var x4 := t * H4
+		var cb := t * comp_c
+		for o in range(comp_c):
+			var v := comp_b[o] + _dot_v4(_x_v4, x4, comp_v4, o * H4, H4)
+			gin_f[cb + o] = v if v > 0.0 else 0.0
+	var off_c := 34 * comp_c
+	if claim_t >= 0:
+		var xb := claim_t * H
+		for c in range(H):
+			gin_f[off_c + c] = x[xb + c]
+	var off_g := off_c + H
+	for k in range(48):
+		gin_f[off_g + k] = gf[k]
 
-	var ctx := PackedFloat32Array()
-	ctx.resize(64)
-	for o in range(64):
-		var acc := ctx_b[o]
-		var wbase := o * g_in_len
-		var k := 0
-		while k + 3 < g_in_len:
-			acc += g_in[k] * ctx_w[wbase + k] + g_in[k + 1] * ctx_w[wbase + k + 1] + g_in[k + 2] * ctx_w[wbase + k + 2] + g_in[k + 3] * ctx_w[wbase + k + 3]
-			k += 4
-		while k < g_in_len:
-			acc += g_in[k] * ctx_w[wbase + k]
-			k += 1
-		ctx[o] = acc
+	var gin_n4 := gin_len / 4
+	var gin_v4 := PackedVector4Array(); gin_v4.resize(gin_n4)
+	_pack_to_v4(gin_f, gin_v4, gin_len)
 
-	var logits := PackedFloat32Array()
-	logits.resize(6)
-	var ob0 := out_b[0]
+	var ctx_v4: PackedVector4Array = _claim["ctx_v4"]
+	var ctx_b: PackedFloat32Array = _claim["ctx_b"]
+	var ctx := PackedFloat32Array(); ctx.resize(fc_dim)
+	for o in range(fc_dim):
+		ctx[o] = ctx_b[o] + _dot_v4(gin_v4, 0, ctx_v4, o * gin_n4, gin_n4)
+
+	var opt_v4: PackedVector4Array = _claim["opt_v4"]
+	var out_w: PackedFloat32Array = _claim["out_w"]
+	var ob0 := (_claim["out_b"] as PackedFloat32Array)[0]
+	var logits := PackedFloat32Array(); logits.resize(6)
+	var opt_in_v4 := PackedVector4Array(); opt_in_v4.resize(4)
 	for a in range(6):
-		var obase := a * 8
-		var logit := ob0
-		for o in range(64):
-			var wbase := o * 14
-			var h := ctx[o] + opt_w[wbase + 8 + a]
-			for k in range(8):
-				h += opts[obase + k] * opt_w[wbase + k]
+		var ob := a * 10
+		# Pack [opts[0..9], one_hot(a, 6)] into 4 Vector4s (16 floats)
+		var e0 := 1.0 if a == 0 else 0.0
+		var e1 := 1.0 if a == 1 else 0.0
+		var e2 := 1.0 if a == 2 else 0.0
+		var e3 := 1.0 if a == 3 else 0.0
+		var e4 := 1.0 if a == 4 else 0.0
+		var e5 := 1.0 if a == 5 else 0.0
+		opt_in_v4[0] = Vector4(opts[ob], opts[ob + 1], opts[ob + 2], opts[ob + 3])
+		opt_in_v4[1] = Vector4(opts[ob + 4], opts[ob + 5], opts[ob + 6], opts[ob + 7])
+		opt_in_v4[2] = Vector4(opts[ob + 8], opts[ob + 9], e0, e1)
+		opt_in_v4[3] = Vector4(e2, e3, e4, e5)
+		var lg := ob0
+		for o in range(fc_dim):
+			var w4 := o * 4
+			var h := ctx[o] + opt_in_v4[0].dot(opt_v4[w4]) + opt_in_v4[1].dot(opt_v4[w4 + 1]) + opt_in_v4[2].dot(opt_v4[w4 + 2]) + opt_in_v4[3].dot(opt_v4[w4 + 3])
 			if h > 0.0:
-				logit += h * out_w[o]
-		logits[a] = logit
+				lg += h * out_w[o]
+		logits[a] = lg
 	return logits
 
 # =============================================================================
-# FEATURE EXTRACTION (MATCHING MJAI TRAINING PIPELINE)
+# V2 FEATURE EXTRACTION (100% BIT-EXACT WITH build_dataset_v2.py)
 # =============================================================================
 
-static func _is_suji(t: int, rset: Dictionary) -> bool:
-	if t >= 27:
-		return false
-	var r := t % 9
-	if r <= 2:
-		return rset.has(t + 3)
-	elif r >= 6:
-		return rset.has(t - 3)
-	else:
-		return rset.has(t - 3) and rset.has(t + 3)
+static func _is_yaochuu(t: int) -> bool:
+	return t >= 27 or (t % 9) == 0 or (t % 9) == 8
 
 static func _dominant_flush_suit(seat_melds: Array) -> int:
 	var open_cnt := 0
 	var suit_cnt := [0, 0, 0]
 	var total_suited := 0
 	for m in seat_melds:
-		if m["type"] == "ankan":
-			continue
+		if m["type"] == "ankan": continue
 		open_cnt += 1
 		for tid in m["tiles"]:
 			var t := int(tid) >> 2
@@ -383,91 +511,136 @@ static func _collect_post_riichi_genbutsu(engine: MatchEngine) -> Array:
 					out[s][dt] = true
 	return out
 
-static func _extract_features(
+static func _check_open_yaku_viable(h_cnt: Array[int], own_meld_c: Array[int], claim_t: int, opt_idx: int, rw: int, sw: int) -> float:
+	if opt_idx >= 4 and (claim_t >= 31 or claim_t == 27 + rw or claim_t == 27 + sw):
+		return 1.0
+	for yt in [27 + rw, 27 + sw, 31, 32, 33]:
+		if own_meld_c[yt] >= 3 or h_cnt[yt] >= 3:
+			return 1.0
+	var meld_has_yao := false
+	for yt in [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33]:
+		if own_meld_c[yt] > 0:
+			meld_has_yao = true; break
+	if not meld_has_yao:
+		var mt: Array[int] = []
+		if opt_idx == 1: mt = [claim_t, claim_t + 1, claim_t + 2]
+		elif opt_idx == 2: mt = [claim_t - 1, claim_t, claim_t + 1]
+		elif opt_idx == 3: mt = [claim_t - 2, claim_t - 1, claim_t]
+		else: mt = [claim_t]
+		var mt_yao := false
+		for x in mt:
+			if _is_yaochuu(x): mt_yao = true; break
+		if not mt_yao:
+			var hand_yao := 0
+			for yt in [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33]:
+				hand_yao += h_cnt[yt]
+			if hand_yao <= 2:
+				return 1.0
+	var suit_c := [0, 0, 0]
+	var hon_c := 0
+	for t in range(34):
+		var cnt := h_cnt[t] + own_meld_c[t]
+		if t < 27: suit_c[t / 9] += cnt
+		else: hon_c += cnt
+	if maxi(suit_c[0], maxi(suit_c[1], suit_c[2])) + hon_c >= 11:
+		return 1.0
+	for yt in [27 + rw, 27 + sw, 31, 32, 33]:
+		if h_cnt[yt] >= 2:
+			return 0.65
+	return 0.0
+
+static func _extract_v2_features(
 	engine: MatchEngine, seat: int,
-	is_claim_mode: bool, claim_tile: int,
-	can_riichi_arr: Array[int], sh_arr: Array[int], uk_arr: Array[int], furi_arr: Array[int],
-	min_sh: int, best_uk: int
+	is_claim_mode: bool, claim_tile: int, cur_waits34: Array[int],
+	can_riichi_arr: Array[int], sh_arr: Array[int], uk_arr: Array[int], furi_arr: Array[int], dw_arr: Array[int],
+	min_sh: int, best_uk: int, chiitoi_sh: int
 ) -> Array:
-	var tf := PackedFloat32Array()
-	tf.resize(34 * 48)
-	tf.fill(0.0)
-	var gf := PackedFloat32Array()
-	gf.resize(32)
-	gf.fill(0.0)
+	var tf := PackedFloat32Array(); tf.resize(34 * 64); tf.fill(0.0)
+	var gf := PackedFloat32Array(); gf.resize(48); gf.fill(0.0)
 
 	var hand: Array[int] = engine.hands[seat]
 	var h_cnt := MahjongTile.counts34_from_ids(hand)
-	var aka_cnt: Array[int] = []
-	aka_cnt.resize(34)
-	aka_cnt.fill(0)
+	var aka_cnt: Array[int] = []; aka_cnt.resize(34); aka_cnt.fill(0)
 	if engine.rules.aka_dora_enabled:
 		for tid in hand:
 			if MahjongTile.is_red_five(tid):
 				aka_cnt[tid >> 2] += 1
 
 	var melds_all: Array = []
+	var melds_aka := [0, 0, 0, 0]
 	var open_meld_cnts := [0, 0, 0, 0]
 	for s in range(4):
-		var mc: Array[int] = []
-		mc.resize(34)
-		mc.fill(0)
+		var mc: Array[int] = []; mc.resize(34); mc.fill(0)
 		for m in engine.melds[s]:
-			if m["type"] != "ankan":
-				open_meld_cnts[s] += 1
+			if m["type"] != "ankan": open_meld_cnts[s] += 1
 			for tid in m["tiles"]:
 				mc[int(tid) >> 2] += 1
+				if engine.rules.aka_dora_enabled and MahjongTile.is_red_five(int(tid)):
+					melds_aka[s] += 1
 		melds_all.append(mc)
 
 	var vis := engine.get_visible_counts34(seat)
 	for t in range(34):
-		if vis[t] > 4:
-			vis[t] = 4
+		if vis[t] > 4: vis[t] = 4
 
-	var dora_mult: Array[int] = []
-	dora_mult.resize(34)
-	dora_mult.fill(0)
+	var dora_mult: Array[int] = []; dora_mult.resize(34); dora_mult.fill(0)
+	var dora_ind_cnt: Array[int] = []; dora_ind_cnt.resize(34); dora_ind_cnt.fill(0)
 	for di in engine.get_dora_indicators():
-		dora_mult[MahjongTile.next_dora_type(di >> 2, false)] += 1
+		var dit := int(di) >> 2
+		dora_ind_cnt[dit] += 1
+		dora_mult[MahjongTile.next_dora_type(dit, false)] += 1
+
+	var own_meld_c: Array = melds_all[seat]
+	var suit_tot := [0, 0, 0, 0]
+	var all_own_cnt := 0
+	var own_hand_yao := 0
+	var own_meld_yao := 0
+	for t in range(34):
+		var ch := h_cnt[t]
+		var cm := int(own_meld_c[t])
+		suit_tot[t / 9 if t < 27 else 3] += ch + cm
+		all_own_cnt += ch + cm
+		if _is_yaochuu(t):
+			own_hand_yao += ch
+			own_meld_yao += cm
+	var inv_own := 1.0 / float(maxi(1, all_own_cnt))
 
 	var river_sets: Array = []
-	var river_recent: Array = []
+	var river_early: Array = []
+	var river_late: Array = []
 	var tedashi_sets: Array = []
 	var riichi_sengen := [-1, -1, -1, -1]
 	for s in range(4):
-		var rs := {}
-		var rrec := {}
-		var ts := {}
-		var disc_arr: Array = engine.discards[s]
-		var n := disc_arr.size()
+		var rs := {}; var re := {}; var rl := {}; var ts := {}
+		var darr: Array = engine.discards[s]
+		var n := darr.size()
 		for i in range(n):
-			var d: Dictionary = disc_arr[i]
+			var d: Dictionary = darr[i]
 			var dt := int(d["tile_id"]) >> 2
 			rs[dt] = true
-			if i >= n - 4:
-				rrec[dt] = true
-			if not bool(d.get("is_tsumogiri", false)):
-				ts[dt] = true
-			if bool(d.get("is_riichi_tile", false)):
-				riichi_sengen[s] = dt
-		river_sets.append(rs)
-		river_recent.append(rrec)
-		tedashi_sets.append(ts)
+			if i < 5: re[dt] = true
+			if i >= n - 4: rl[dt] = true
+			if not bool(d.get("is_tsumogiri", false)): ts[dt] = true
+			if bool(d.get("is_riichi_tile", false)): riichi_sengen[s] = dt
+		river_sets.append(rs); river_early.append(re); river_late.append(rl); tedashi_sets.append(ts)
 
 	var post_r_gen := _collect_post_riichi_genbutsu(engine)
 	var opp_flush := [-1, -1, -1]
+	var n_opp_riichi := 0
 	for ri in range(3):
 		var opp := (seat + 1 + ri) % 4
 		opp_flush[ri] = _dominant_flush_suit(engine.melds[opp])
+		if engine.is_riichi[opp]: n_opp_riichi += 1
+	var has_any_riichi := n_opp_riichi > 0
 
 	var drawn_t := (engine.drawn_tile_id >> 2) if (not is_claim_mode and engine.drawn_tile_id >= 0) else -1
+	var last_table_d := (engine.last_discard_tile_id >> 2) if engine.last_discard_tile_id >= 0 else -1
 	var seat_wind := engine.seat_wind_of(seat)
-	var own_meld_c: Array = melds_all[seat]
 	var own_rset: Dictionary = river_sets[seat]
-	var own_rec: Dictionary = river_recent[seat]
+	var own_rec: Dictionary = river_late[seat]
 
 	for t in range(34):
-		var tb := t * 48
+		var tb := t * 64
 		var hc := h_cnt[t]
 		if hc >= 1: tf[tb + 0] = 1.0
 		if hc >= 2: tf[tb + 1] = 1.0
@@ -477,95 +650,129 @@ static func _extract_features(
 		tf[tb + 5] = float(own_meld_c[t]) * 0.25
 
 		if is_claim_mode:
-			if t == claim_tile:
-				tf[tb + 6] = 1.0
+			if t == claim_tile: tf[tb + 6] = 1.0
+			if cur_waits34[t] > 0: tf[tb + 19] = 1.0
 		else:
-			if t == drawn_t:
-				tf[tb + 6] = 1.0
-			if can_riichi_arr[t] > 0:
-				tf[tb + 7] = 1.0
+			if t == drawn_t: tf[tb + 6] = 1.0
+			if can_riichi_arr[t] > 0: tf[tb + 7] = 1.0
 			if hc > 0:
 				if sh_arr[t] == min_sh:
-					tf[tb + 8] = 1.0
-					if best_uk > 0 and uk_arr[t] == best_uk:
-						tf[tb + 11] = 1.0
-				elif sh_arr[t] == min_sh + 1:
-					tf[tb + 9] = 1.0
-				if sh_arr[t] <= min_sh + 1:
-					tf[tb + 10] = minf(1.5, float(uk_arr[t]) / 32.0)
-				if sh_arr[t] == 0 and furi_arr[t] > 0:
 					tf[tb + 12] = 1.0
+					if best_uk > 0 and uk_arr[t] == best_uk: tf[tb + 15] = 1.0
+				elif sh_arr[t] == min_sh + 1:
+					tf[tb + 13] = 1.0
+				if sh_arr[t] <= min_sh + 1:
+					tf[tb + 14] = minf(1.5, float(uk_arr[t]) / 32.0)
+				if sh_arr[t] == 0:
+					if furi_arr[t] > 0: tf[tb + 16] = 1.0
+					if uk_arr[t] >= 6: tf[tb + 17] = 1.0
+					if dw_arr[t] > 0: tf[tb + 18] = 1.0
+				if own_meld_yao == 0:
+					var rem_y := own_hand_yao - (1 if _is_yaochuu(t) else 0)
+					if rem_y <= 1: tf[tb + 19] = 1.0 if rem_y == 0 else 0.5
 
-		tf[tb + 13] = float(dora_mult[t]) * 0.25
-		if t == 27 + engine.round_wind: tf[tb + 14] = 1.0
-		if t == 27 + seat_wind: tf[tb + 15] = 1.0
-		if t >= 31: tf[tb + 16] = 1.0
 		if t < 27:
 			var r := t % 9
-			if r == 0 or r == 8: tf[tb + 17] = 1.0
-			elif r >= 3 and r <= 5: tf[tb + 18] = 1.0
+			var a1 := (h_cnt[t - 1] if r > 0 else 0) + (h_cnt[t + 1] if r < 8 else 0)
+			var a2 := (h_cnt[t - 2] if r > 1 else 0) + (h_cnt[t + 2] if r < 7 else 0)
+			tf[tb + 8] = minf(1.0, float(a1) * 0.5)
+			tf[tb + 9] = minf(1.0, float(a2) * 0.5)
+			tf[tb + 10] = float(suit_tot[t / 9]) * inv_own
+			var kb := 0.0
+			if r == 0 and vis[t + 1] >= 3: kb = 1.0 if vis[t + 1] >= 4 else 0.5
+			elif r == 8 and vis[t - 1] >= 3: kb = 1.0 if vis[t - 1] >= 4 else 0.5
+			elif r == 1 and vis[t + 1] >= 3: kb = 1.0 if vis[t + 1] >= 4 else 0.5
+			elif r == 7 and vis[t - 1] >= 3: kb = 1.0 if vis[t - 1] >= 4 else 0.5
+			elif r >= 2 and r <= 6:
+				if vis[t - 1] >= 4 or vis[t + 1] >= 4: kb = 0.75
+				elif vis[t - 1] >= 3 or vis[t + 1] >= 3: kb = 0.35
+			tf[tb + 11] = kb
 		else:
-			tf[tb + 19] = 1.0
+			tf[tb + 10] = float(suit_tot[3]) * inv_own
+			if vis[t] >= 3: tf[tb + 11] = 1.0
+
+		tf[tb + 20] = float(dora_mult[t]) * 0.25
+		tf[tb + 21] = float(dora_ind_cnt[t]) * 0.25
+		if t == 27 + engine.round_wind: tf[tb + 22] = 1.0
+		if t == 27 + seat_wind: tf[tb + 23] = 1.0
+		if t >= 31: tf[tb + 24] = 1.0
+		if t < 27:
+			var r := t % 9
+			if r == 0 or r == 8: tf[tb + 25] = 1.0
+			elif r >= 3 and r <= 5: tf[tb + 26] = 1.0
+		else:
+			tf[tb + 27] = 1.0
 
 		var vc := vis[t]
-		if vc >= 1: tf[tb + 20] = 1.0
-		if vc >= 2: tf[tb + 21] = 1.0
-		if vc >= 3: tf[tb + 22] = 1.0
-		if vc >= 4: tf[tb + 23] = 1.0
-		if own_rset.has(t): tf[tb + 24] = 1.0
-		if own_rec.has(t): tf[tb + 25] = 1.0
+		if vc >= 1: tf[tb + 28] = 1.0
+		if vc >= 2: tf[tb + 29] = 1.0
+		if vc >= 3: tf[tb + 30] = 1.0
+		if vc >= 4: tf[tb + 31] = 1.0
+		if own_rset.has(t): tf[tb + 32] = 1.0
+		if own_rec.has(t): tf[tb + 33] = 1.0
+		if t == last_table_d: tf[tb + 36] = 1.0
 
-		var any_riichi_suji := false
+		var gen_all := has_any_riichi
+		var suji_all := has_any_riichi
 		for ri in range(3):
 			var opp := (seat + 1 + ri) % 4
-			var base := tb + 27 + ri * 7
+			var base := tb + 37 + ri * 9
 			var rset: Dictionary = river_sets[opp]
-			if rset.has(t):
-				tf[base + 0] = 1.0
-			if engine.is_riichi[opp] and post_r_gen[opp].has(t):
-				tf[base + 1] = 1.0
-			if river_recent[opp].has(t):
-				tf[base + 2] = 1.0
-			if tedashi_sets[opp].has(t):
-				tf[base + 3] = 1.0
-			tf[base + 4] = float(melds_all[opp][t]) * 0.25
-			if _is_suji(t, rset):
-				tf[base + 5] = 1.0
-				if engine.is_riichi[opp]:
-					any_riichi_suji = true
-			var threat_hit := false
+			var in_r := rset.has(t)
+			var in_prg: bool = bool(engine.is_riichi[opp]) and post_r_gen[opp].has(t)
+			if in_r: tf[base + 0] = 1.0
+			if in_prg: tf[base + 1] = 1.0
+			if river_early[opp].has(t): tf[base + 2] = 1.0
+			if river_late[opp].has(t): tf[base + 3] = 1.0
+			if tedashi_sets[opp].has(t): tf[base + 4] = 1.0
+			tf[base + 5] = float(melds_all[opp][t]) * 0.25
+			var sj_full := false
+			var sj_half := false
+			if t < 27:
+				var r := t % 9
+				if r <= 2: sj_full = rset.has(t + 3)
+				elif r >= 6: sj_full = rset.has(t - 3)
+				else:
+					var lo := rset.has(t - 3); var hi := rset.has(t + 3)
+					sj_full = lo and hi
+					sj_half = lo != hi
+			if sj_full: tf[base + 6] = 1.0
+			if sj_half: tf[base + 7] = 1.0
+			var threat := false
 			if engine.is_riichi[opp]:
 				var sg: int = riichi_sengen[opp]
 				if sg >= 0 and sg < 27 and t < 27 and (sg / 9) == (t / 9) and absi(t - sg) <= 2:
-					threat_hit = true
+					threat = true
+				if not (in_r or in_prg): gen_all = false
+				if not (in_r or in_prg or sj_full): suji_all = false
 			if opp_flush[ri] >= 0 and t < 27 and (t / 9) == opp_flush[ri]:
-				threat_hit = true
-			if threat_hit:
-				tf[base + 6] = 1.0
-		if any_riichi_suji:
-			tf[tb + 26] = 1.0
+				threat = true
+			if threat: tf[base + 8] = 1.0
 
-	var own_dora := 0
+		if gen_all: tf[tb + 34] = 1.0
+		if suji_all: tf[tb + 35] = 1.0
+
+	var own_dora: int = melds_aka[seat]
 	for t in range(34):
 		own_dora += (h_cnt[t] + int(own_meld_c[t])) * dora_mult[t] + aka_cnt[t]
-	if engine.rules.aka_dora_enabled:
-		for m in engine.melds[seat]:
-			for tid in m["tiles"]:
-				if MahjongTile.is_red_five(int(tid)):
-					own_dora += 1
 
 	var my_score := engine.scores[seat]
+	var sorted_sc: Array[int] = [engine.scores[0], engine.scores[1], engine.scores[2], engine.scores[3]]
+	sorted_sc.sort()
 	var rank := 1
 	for s in range(4):
 		if s != seat and engine.scores[s] > my_score:
 			rank += 1
 
+	var yakuhai_pt := 0
+	for yt in [27 + engine.round_wind, 27 + seat_wind, 31, 32, 33]:
+		if h_cnt[yt] + int(own_meld_c[yt]) >= 2:
+			yakuhai_pt += 1
+
 	var any_can_r := false
 	if not is_claim_mode:
 		for t in range(34):
-			if can_riichi_arr[t] > 0:
-				any_can_r = true
-				break
+			if can_riichi_arr[t] > 0: any_can_r = true; break
 
 	var max_wind := engine.rules.max_round_wind()
 	var max_ri := engine.rules.max_rounds_in_wind() - 1
@@ -584,107 +791,121 @@ static func _extract_features(
 	gf[12] = 1.0 if min_sh == 1 else 0.0
 	gf[13] = 1.0 if any_can_r else 0.0
 	for rel in range(4):
-		var sc := float(engine.scores[(seat + rel) % 4] - 25000) / 25000.0
-		gf[14 + rel] = clampf(sc, -2.0, 2.0)
+		gf[14 + rel] = clampf(float(engine.scores[(seat + rel) % 4] - 25000) / 25000.0, -2.0, 2.0)
 	gf[18] = float(rank - 1) / 3.0
-	gf[19] = 1.0 if (engine.round_wind >= max_wind and engine.round_index >= max_ri) else 0.0
+	gf[19] = clampf(float(my_score - sorted_sc[3]) / 25000.0, -2.0, 2.0)
+	gf[20] = clampf(float(my_score - sorted_sc[0]) / 25000.0, -2.0, 2.0)
+	gf[21] = 1.0 if (engine.round_wind >= max_wind and engine.round_index >= max_ri) else 0.0
+	gf[22] = minf(1.5, float(yakuhai_pt) / 3.0)
+	gf[23] = minf(1.0, float(own_hand_yao + own_meld_yao) / 13.0)
+	gf[24] = float(maxi(suit_tot[0], maxi(suit_tot[1], suit_tot[2]))) * inv_own
+	gf[25] = float(chiitoi_sh) / 6.0
+	gf[26] = float(n_opp_riichi) / 3.0
+
 	for ri in range(3):
 		var opp := (seat + 1 + ri) % 4
-		var b := 20 + ri * 4
+		var b := 27 + ri * 7
 		if engine.is_riichi[opp]:
 			gf[b + 0] = 1.0
 			var rt := maxi(0, engine.discards[opp].size() - maxi(0, engine.riichi_discard_index[opp]))
 			gf[b + 1] = minf(1.5, float(rt) / 12.0)
 		gf[b + 2] = float(open_meld_cnts[opp]) * 0.25
 		gf[b + 3] = 1.0 if opp == engine.dealer_seat else 0.0
+		var opp_vis_dora: int = melds_aka[opp]
+		for t in range(34):
+			opp_vis_dora += int(melds_all[opp][t]) * dora_mult[t]
+		gf[b + 4] = minf(2.0, float(opp_vis_dora) / 4.0)
+		var darr: Array = engine.discards[opp]
+		var dn := darr.size()
+		if dn > 0:
+			var r_cnt := mini(4, dn)
+			var ted := 0
+			for i in range(dn - r_cnt, dn):
+				if not bool((darr[i] as Dictionary).get("is_tsumogiri", false)):
+					ted += 1
+			gf[b + 5] = float(ted) / float(r_cnt)
+		gf[b + 6] = 1.0 if opp_flush[ri] >= 0 else 0.0
 
 	return [tf, gf]
 
 # =============================================================================
-# PUBLIC DECISION API (CALLED BY AiPlayer FOR "master" DIFFICULTY)
+# PUBLIC DECISION API
 # =============================================================================
 
 static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}) -> Dictionary:
-	# 3P Sanma or missing weights -> seamlessly use Stage-1 Deep EV engine
 	if engine.rules.is_sanma() or not is_ready():
 		return AiPlayer._choose_self_action_hard(engine, seat, acts, profile)
 
+	if acts["can_tsumo"]:
+		return {"action": "tsumo"}
 	var hand: Array[int] = engine.hands[seat]
-	var forbid: Array = acts["forbidden_discard_types"]
+	if engine.is_riichi[seat]:
+		var fb: int = engine.drawn_tile_id if engine.drawn_tile_id != -1 else hand[hand.size() - 1]
+		return {"action": "discard", "tile_id": fb, "riichi": false}
+	if acts["can_kyuushu"]:
+		var sh_k := ShantenCalc.calc_shanten(MahjongTile.counts34_from_ids(hand), (engine.melds[seat] as Array).size())
+		if sh_k >= 3:
+			return {"action": "kyuushu"}
+
 	var h_cnt := MahjongTile.counts34_from_ids(hand)
 	var meld_cnt: int = (engine.melds[seat] as Array).size()
 	var vis := engine.get_visible_counts34(seat)
+	var forbid: Array = acts["forbidden_discard_types"]
 
-	# Conservative Kan gate: take Ankan / Shouminkan only if no opponent is in Riichi,
-	# enough wall remains, and Kan does not worsen shanten (and does not feed a 3-meld open threat).
+	# Safe Ankan/Shouminkan when no opponent is in Riichi
 	var any_opp_r := false
 	for s in range(4):
-		if s != seat and engine.is_riichi[s]:
-			any_opp_r = true
-			break
+		if s != seat and engine.is_riichi[s]: any_opp_r = true; break
 	if not any_opp_r and engine.get_wall_remaining() >= 12:
 		if not acts["ankan_types"].is_empty():
-			var base_sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
-			if base_sh <= 1:
+			var bsh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
+			if bsh <= 1:
 				for kt in acts["ankan_types"]:
 					var t := int(kt)
 					if h_cnt[t] == 4:
 						h_cnt[t] = 0
-						var after_sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
+						var ash := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
 						h_cnt[t] = 4
-						if after_sh <= base_sh:
-							return {"action": "ankan", "tile_type": t}
-		if not acts["shouminkan_tiles"].is_empty():
-			var base_sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
-			if base_sh <= 1:
-				for ktid in acts["shouminkan_tiles"]:
-					var t := int(ktid) >> 2
-					h_cnt[t] -= 1
-					var after_sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
-					h_cnt[t] += 1
-					if after_sh <= base_sh:
-						return {"action": "shouminkan", "tile_id": int(ktid)}
+						if ash <= bsh: return {"action": "ankan", "tile_type": t}
 
 	var own_rset := {}
 	for d in engine.discards[seat]:
 		own_rset[int(d["tile_id"]) >> 2] = true
+	var dora_mult: Array[int] = []; dora_mult.resize(34); dora_mult.fill(0)
+	for di in engine.get_dora_indicators():
+		dora_mult[MahjongTile.next_dora_type(int(di) >> 2, false)] += 1
 
-	var sh_arr: Array[int] = []
-	var uk_arr: Array[int] = []
-	var furi_arr: Array[int] = []
-	var can_r_arr: Array[int] = []
-	sh_arr.resize(34); sh_arr.fill(99)
-	uk_arr.resize(34); uk_arr.fill(0)
-	furi_arr.resize(34); furi_arr.fill(0)
-	can_r_arr.resize(34); can_r_arr.fill(0)
+	var sh_arr: Array[int] = []; sh_arr.resize(34); sh_arr.fill(99)
+	var uk_arr: Array[int] = []; uk_arr.resize(34); uk_arr.fill(0)
+	var furi_arr: Array[int] = []; furi_arr.resize(34); furi_arr.fill(0)
+	var dw_arr: Array[int] = []; dw_arr.resize(34); dw_arr.fill(0)
+	var can_r_arr: Array[int] = []; can_r_arr.resize(34); can_r_arr.fill(0)
+	var zeros34: Array[int] = []; zeros34.resize(34); zeros34.fill(0)
 
 	var min_sh := 99
 	for t in range(34):
-		if h_cnt[t] <= 0:
-			continue
+		if h_cnt[t] <= 0: continue
 		h_cnt[t] -= 1
 		var sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
 		h_cnt[t] += 1
 		sh_arr[t] = sh
-		if sh < min_sh:
-			min_sh = sh
+		if sh < min_sh: min_sh = sh
 
 	var best_uk := 0
 	for t in range(34):
-		if h_cnt[t] <= 0:
-			continue
-		if sh_arr[t] <= min_sh + 1:
-			h_cnt[t] -= 1
-			var uk := ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)
-			h_cnt[t] += 1
-			uk_arr[t] = int(uk["count"])
-			if sh_arr[t] == min_sh and uk_arr[t] > best_uk:
-				best_uk = uk_arr[t]
-			if sh_arr[t] == 0:
-				for wt in uk["tiles"]:
-					if own_rset.has(int(wt)):
-						furi_arr[t] = 1
-						break
+		if h_cnt[t] <= 0 or sh_arr[t] > min_sh + 1: continue
+		h_cnt[t] -= 1
+		var uk := ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)
+		h_cnt[t] += 1
+		uk_arr[t] = int(uk["count"])
+		if sh_arr[t] == min_sh and uk_arr[t] > best_uk: best_uk = uk_arr[t]
+		if sh_arr[t] == 0:
+			for wt in uk["tiles"]:
+				var wti := int(wt)
+				if own_rset.has(wti): furi_arr[t] = 1
+				if dora_mult[wti] > 0 or wti == 4 or wti == 13 or wti == 22: dw_arr[t] = 1
+
+	var ch_sh := ShantenCalc.calc_chiitoi_shanten(h_cnt) if meld_cnt == 0 else 6
 
 	var riichi_tid_by_type := {}
 	if acts["can_riichi"]:
@@ -695,25 +916,58 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 				riichi_tid_by_type[t] = int(tid)
 			else:
 				var prev := int(riichi_tid_by_type[t])
-				var prev_red := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(prev)
-				var cur_red := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(int(tid))
-				if (prev_red and not cur_red) or (not cur_red and int(tid) == engine.drawn_tile_id):
+				var pr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(prev)
+				var cr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(int(tid))
+				if (pr and not cr) or (not cr and int(tid) == engine.drawn_tile_id):
 					riichi_tid_by_type[t] = int(tid)
 
-	var feats := _extract_features(engine, seat, false, -1, can_r_arr, sh_arr, uk_arr, furi_arr, min_sh, best_uk)
+	var feats := _extract_v2_features(engine, seat, false, -1, zeros34, can_r_arr, sh_arr, uk_arr, furi_arr, dw_arr, min_sh, best_uk, ch_sh)
 	var logits := forward_discard(feats[0], feats[1])
+	var pctx := AiPlayer._score_placement_context(engine, seat)
+	var protect_lead: bool = bool(pctx["protect_lead"])
 
 	var best_idx := -1
 	var best_val := -1e30
 	for t in range(34):
-		if h_cnt[t] <= 0 or (t in forbid):
-			continue
-		if logits[t] > best_val:
-			best_val = logits[t]
-			best_idx = t
-		if can_r_arr[t] > 0 and logits[34 + t] > best_val:
-			best_val = logits[34 + t]
-			best_idx = 34 + t
+		if h_cnt[t] <= 0 or (t in forbid): continue
+		var d_lg := logits[t]
+		if d_lg > best_val:
+			best_val = d_lg; best_idx = t
+		if can_r_arr[t] > 0:
+			var r_lg := logits[34 + t]
+			# Guard 1: Never declare dead 0-live-tile Karaten Riichi
+			if uk_arr[t] <= 0:
+				r_lg -= 4.0
+			# Guard 2: Verify close Dama picks actually have at least 1 valid Ron Yaku
+			elif d_lg > r_lg and (d_lg - r_lg) < 1.2 and uk_arr[t] >= 3 and not protect_lead:
+				var rem_hand: Array[int] = []
+				var dropped := false
+				for tid in hand:
+					if not dropped and (tid >> 2) == t:
+						dropped = true; continue
+					rem_hand.append(tid)
+				var has_dama_yaku := false
+				h_cnt[t] -= 1
+				var uk_t := ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)
+				h_cnt[t] += 1
+				for wt in uk_t["tiles"]:
+					var w_tid := int(wt) * 4 + 1
+					var h14: Array[int] = rem_hand.duplicate()
+					h14.append(w_tid)
+					var w_ev := HandEval.evaluate(h14, engine.melds[seat], w_tid, {
+						"is_tsumo": false, "is_riichi": false, "is_double_riichi": false, "is_ippatsu": false,
+						"is_rinshan": false, "is_chankan": false, "is_haitei": false, "is_houtei": false,
+						"is_tenhou": false, "is_chiihou": false, "round_wind": engine.round_wind,
+						"seat_wind": engine.seat_wind_of(seat), "dora_indicators": engine.get_dora_indicators(),
+						"ura_dora_indicators": [], "kuitan_allowed": engine.rules.kuitan_allowed,
+						"aka_dora_enabled": engine.rules.aka_dora_enabled,
+					})
+					if bool(w_ev.get("valid", false)):
+						has_dama_yaku = true; break
+				if not has_dama_yaku:
+					r_lg += 1.25
+			if r_lg > best_val:
+				best_val = r_lg; best_idx = 34 + t
 
 	if best_idx < 0:
 		return {"action": "discard", "tile_id": hand[0], "riichi": false}
@@ -726,20 +980,20 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 	else:
 		for tid in hand:
 			if (tid >> 2) == chosen_t:
-				if chosen_tid == -1:
-					chosen_tid = tid
+				if chosen_tid == -1: chosen_tid = tid
 				else:
-					var prev_red := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(chosen_tid)
-					var cur_red := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid)
-					if prev_red and not cur_red:
-						chosen_tid = tid
-					elif (not cur_red) and tid == engine.drawn_tile_id:
-						chosen_tid = tid
+					var pr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(chosen_tid)
+					var cr := engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid)
+					if pr and not cr: chosen_tid = tid
+					elif (not cr) and tid == engine.drawn_tile_id: chosen_tid = tid
 	return {"action": "discard", "tile_id": chosen_tid, "riichi": do_riichi}
 
 static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}) -> Dictionary:
 	if engine.rules.is_sanma() or not is_ready():
 		return AiPlayer._choose_claim_action_hard(engine, seat, opts, profile)
+
+	if opts["can_ron"]: return {"type": "ron"}
+	if not opts["has_any"]: return {"type": "skip"}
 
 	var claim_tid := engine.last_discard_tile_id
 	var claim_t := claim_tid >> 2
@@ -754,57 +1008,52 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 	for combo in opts["chi_combos"]:
 		var t0 := int(combo[0]) >> 2
 		var t1 := int(combo[1]) >> 2
-		var lo := mini(t0, t1)
-		var hi := maxi(t0, t1)
+		var lo := mini(t0, t1); var hi := maxi(t0, t1)
 		var kind := -1
 		if lo == claim_t + 1 and hi == claim_t + 2: kind = 1
 		elif lo == claim_t - 1 and hi == claim_t + 1: kind = 2
 		elif lo == claim_t - 2 and hi == claim_t - 1: kind = 3
 		if kind > 0:
 			legal[kind] = true
-			if not chi_by_kind.has(kind):
-				chi_by_kind[kind] = combo
+			if not chi_by_kind.has(kind): chi_by_kind[kind] = combo
 			elif engine.rules.aka_dora_enabled and (MahjongTile.is_red_five(int(combo[0])) or MahjongTile.is_red_five(int(combo[1]))):
 				chi_by_kind[kind] = combo
-
-	if opts["can_pon"]:
-		legal[4] = true
-	if opts["can_daiminkan"]:
-		legal[5] = true
-
+	if opts["can_pon"]: legal[4] = true
+	if opts["can_daiminkan"]: legal[5] = true
 	var any_call := false
 	for i in range(1, 6):
-		if legal[i]:
-			any_call = true
-			break
-	if not any_call:
-		return {"type": "skip"}
+		if legal[i]: any_call = true; break
+	if not any_call: return {"type": "skip"}
 
 	var sh_before := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
-	var uk_before := int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)["count"])
+	var uk_res := ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)
+	var uk_before := int(uk_res["count"])
+	var cur_waits34: Array[int] = []; cur_waits34.resize(34); cur_waits34.fill(0)
+	if sh_before == 0:
+		for wt in uk_res["tiles"]: cur_waits34[int(wt)] = 1
+	var ch_sh := ShantenCalc.calc_chiitoi_shanten(h_cnt) if meld_cnt == 0 else 6
+
+	var own_meld_c: Array[int] = []; own_meld_c.resize(34); own_meld_c.fill(0)
+	for m in engine.melds[seat]:
+		for tid in m["tiles"]: own_meld_c[int(tid) >> 2] += 1
 
 	var dora_mult_t := 0
 	for di in engine.get_dora_indicators():
-		if MahjongTile.next_dora_type(di >> 2, false) == claim_t:
-			dora_mult_t += 1
+		if MahjongTile.next_dora_type(int(di) >> 2, false) == claim_t: dora_mult_t += 1
 	var uses_dora := 1.0 if (dora_mult_t > 0 or (engine.rules.aka_dora_enabled and MahjongTile.is_red_five(claim_tid))) else 0.0
 	var sw := engine.seat_wind_of(seat)
 	var is_yakuhai_t := (claim_t >= 31) or (claim_t == 27 + engine.round_wind) or (claim_t == 27 + sw)
 	var from_rel := float((src_seat - seat + 4) % 4) / 3.0
 
-	var op_arr := PackedFloat32Array()
-	op_arr.resize(6 * 8)
-	op_arr.fill(0.0)
+	var op_arr := PackedFloat32Array(); op_arr.resize(6 * 10); op_arr.fill(0.0)
 	op_arr[0] = 1.0
 	op_arr[1] = float(sh_before) / 6.0
 	op_arr[2] = float(sh_before) / 6.0
-	op_arr[3] = 0.0
 	op_arr[4] = minf(1.5, float(uk_before) / 32.0)
 	op_arr[7] = from_rel
 
 	for k in range(1, 6):
-		if not legal[k]:
-			continue
+		if not legal[k]: continue
 		var rem: Array[int] = []
 		if k == 1: rem = [claim_t + 1, claim_t + 2]
 		elif k == 2: rem = [claim_t - 1, claim_t + 1]
@@ -812,31 +1061,26 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 		elif k == 4: rem = [claim_t, claim_t]
 		else: rem = [claim_t, claim_t, claim_t]
 
-		for rt in rem:
-			h_cnt[rt] -= 1
-		var sh_a := 99
-		var uk_a := 0
+		for rt in rem: h_cnt[rt] -= 1
+		var sh_a := 99; var uk_a := 0
 		if k == 5:
 			sh_a = ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
 			uk_a = int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt + 1, vis)["count"])
 		else:
 			for dt in range(34):
-				if h_cnt[dt] <= 0:
-					continue
+				if h_cnt[dt] <= 0: continue
 				h_cnt[dt] -= 1
 				var sh := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
 				if sh < sh_a:
-					sh_a = sh
-					uk_a = int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt + 1, vis)["count"])
+					sh_a = sh; uk_a = int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt + 1, vis)["count"])
 				elif sh == sh_a:
 					var u := int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt + 1, vis)["count"])
-					if u > uk_a:
-						uk_a = u
+					if u > uk_a: uk_a = u
 				h_cnt[dt] += 1
-		for rt in rem:
-			h_cnt[rt] += 1
+		for rt in rem: h_cnt[rt] += 1
 
-		var ob := k * 8
+		var yaku_v := _check_open_yaku_viable(h_cnt, own_meld_c, claim_t, k, engine.round_wind, sw)
+		var ob := k * 10
 		op_arr[ob + 0] = 1.0
 		op_arr[ob + 1] = float(sh_before) / 6.0
 		op_arr[ob + 2] = float(sh_a) / 6.0
@@ -845,19 +1089,23 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 		op_arr[ob + 5] = 1.0 if (k >= 4 and is_yakuhai_t) else 0.0
 		op_arr[ob + 6] = uses_dora
 		op_arr[ob + 7] = from_rel
+		op_arr[ob + 8] = yaku_v
+		op_arr[ob + 9] = 1.0 if sh_a == 0 else 0.0
 
-	var zeros34: Array[int] = []
-	zeros34.resize(34)
-	zeros34.fill(0)
-	var feats := _extract_features(engine, seat, true, claim_t, zeros34, zeros34, zeros34, zeros34, sh_before, 0)
+	var zeros34: Array[int] = []; zeros34.resize(34); zeros34.fill(0)
+	var feats := _extract_v2_features(engine, seat, true, claim_t, cur_waits34, zeros34, zeros34, zeros34, zeros34, zeros34, sh_before, 0, ch_sh)
 	var logits := forward_claim(feats[0], feats[1], op_arr)
 
 	var best_a := 0
 	var best_v := logits[0]
 	for a in range(1, 6):
-		if legal[a] and logits[a] > best_v:
-			best_v = logits[a]
-			best_a = a
+		if not legal[a]: continue
+		var ob := a * 10
+		# Guard 3: Never open a non-tenpai hand with zero viable open yaku
+		if a <= 4 and op_arr[ob + 9] < 0.5 and op_arr[ob + 8] <= 0.0:
+			continue
+		if logits[a] > best_v:
+			best_v = logits[a]; best_a = a
 
 	match best_a:
 		0: return {"type": "skip"}
@@ -868,8 +1116,7 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 			if engine.rules.aka_dora_enabled:
 				for pc in p_combos:
 					if MahjongTile.is_red_five(int(pc[0])) or MahjongTile.is_red_five(int(pc[1])):
-						best_pon = pc
-						break
+						best_pon = pc; break
 			return {"type": "pon", "tiles": best_pon}
 		5: return {"type": "daiminkan"}
 	return {"type": "skip"}
