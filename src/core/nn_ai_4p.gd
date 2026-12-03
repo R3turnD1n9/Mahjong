@@ -1,13 +1,13 @@
-class_name NnAi
+class_name NnAi4P
 extends RefCounted
-## Pure-GDScript Vector4-SIMD Neural Network Riichi Mahjong AI (MJNN v2).
+## Pure-GDScript Vector4-SIMD 4-Player Neural Network Riichi Mahjong AI (MJNN v2).
 ## Teacher-Student distilled from a 1.80M-param MixerResNet trained on 33.6M augmented
 ## Tenhou Phoenix & Mahjong Soul Throne positions (76.10% Top-1, 76.97% DefAcc, 82.3% Riichi F1, 77.6% Claim F1).
 ## Runs folded float16 StudentDiscardNet (460K params) + StudentClaimNet (139K params)
 ## at ~159M MACs/s via native Godot PackedVector4Array.dot() with zero external DLLs.
 
-const DEFAULT_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v2.bin"
-const LITE_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v2_lite.bin"
+const DEFAULT_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_4p.bin"
+const LITE_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_4p_lite.bin"
 
 const TIER_WEIGHTS_PATHS := {
 	"master": DEFAULT_WEIGHTS_PATH,
@@ -129,16 +129,16 @@ static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH, tier: String =
 	_load_attempted[tier] = true
 	var f := FileAccess.open(bin_path, FileAccess.READ)
 	if f == null:
-		printerr("NnAi: Cannot open ", bin_path)
+		printerr("NnAi4P: Cannot open ", bin_path)
 		return false
 	var buf := f.get_buffer(f.get_length())
 	f.close()
 	if buf.size() < 48 or buf.slice(0, 4).get_string_from_ascii() != "MJNN":
-		printerr("NnAi: Invalid header")
+		printerr("NnAi4P: Invalid header")
 		return false
 	var ver := buf.decode_u32(4)
 	if ver != 2:
-		printerr("NnAi: Unsupported version ", ver)
+		printerr("NnAi4P: Unsupported version ", ver)
 		return false
 
 	var dH := buf.decode_u32(8)

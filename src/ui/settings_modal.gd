@@ -36,7 +36,6 @@ var _display_sec_lbl: Label
 var _win_btn: Button
 var _fs_btn: Button
 var _shake_btn: Button
-var _credits_lbl: Label
 
 # Page 2: Audio
 var _audio_lbl: Label
@@ -250,20 +249,6 @@ func _build_page_general(host: Control) -> void:
 	)
 	vb.add_child(_shake_btn)
 
-	var credits_sp := Control.new()
-	credits_sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(credits_sp)
-
-	var credits_div := ColorRect.new()
-	credits_div.custom_minimum_size = Vector2(0, 1)
-	credits_div.color = Color("#1e3150")
-	vb.add_child(credits_div)
-
-	_credits_lbl = Label.new()
-	_credits_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	NeonStyle.apply_label(_credits_lbl, 12, NeonStyle.TEXT_DIM)
-	vb.add_child(_credits_lbl)
-
 func _build_page_audio(host: Control) -> void:
 	var vb := _make_page(host, "audio", 16)
 
@@ -463,8 +448,6 @@ func refresh() -> void:
 	NeonStyle.apply_button_style(_fs_btn, NeonStyle.NEON_CYAN if Settings.fullscreen else Color("#3a4966"), 12)
 	_shake_btn.text = "%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"]
 	NeonStyle.apply_button_style(_shake_btn, NeonStyle.NEON_GREEN if Settings.discard_shake_enabled else Color("#3a4966"), 12)
-	if _credits_lbl != null:
-		_credits_lbl.text = I18n.t("credits_authors")
 
 	# Page 2: Audio
 	_audio_lbl.text = I18n.t("sec_audio")

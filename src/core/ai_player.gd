@@ -8,9 +8,9 @@ extends RefCounted
 ##                Early Outer-Tile safety, Open-Hand Flush/Dora threat reading, exact Tenpai HandEval EV,
 ##                Riichi vs Dama EV, EV-gated Pon/Chi/Kan, and All-Last placement awareness)
 ##   - "hard":   Compact Distilled Vector4-SIMD Neural Network AI
-##               (4P: NnAi MJNN v2-Lite 29K params / 56 KB; 3P: NnAi3P MJNN v3-Lite 23K params / 45 KB)
+##               (4P: NnAi4P MJNN v2-Lite 29K params / 56 KB; 3P: NnAi3P MJNN v3-Lite 23K params / 45 KB)
 ##   - "master": Full Distilled Vector4-SIMD Neural Network AI
-##               (4P: NnAi MJNN v2 599K params / 1.13 MB, 33.6M augmented Phoenix/Throne positions;
+##               (4P: NnAi4P MJNN v2 599K params / 1.13 MB, 33.6M augmented Phoenix/Throne positions;
 ##                3P: NnAi3P MJNN v3 592K params / 1.12 MB, 8.22M augmented Tenhou San-Houou positions)
 ## Character ai_profile keys: call_tendency, defense_bias, flush_weight, dama_bias, riichi_aggression
 
@@ -65,13 +65,13 @@ static func choose_self_action(
 				return {"action": "ankan", "tile_type": acts["ankan_types"][0]}
 		return {"action": "discard", "tile_id": engine.drawn_tile_id, "riichi": false}
 
-	# Route Master difficulty to Full Distilled Neural AI (MJNN v2)
+	# Route Master difficulty to Full Distilled Neural AI (4P MJNN v2)
 	if difficulty == "master":
-		return NnAi.choose_self_action(engine, seat, acts, profile, "master")
+		return NnAi4P.choose_self_action(engine, seat, acts, profile, "master")
 
-	# Route Hard difficulty to Compact Distilled Neural AI (MJNN v2-Lite)
+	# Route Hard difficulty to Compact Distilled Neural AI (4P MJNN v2-Lite)
 	if difficulty == "hard":
-		return NnAi.choose_self_action(engine, seat, acts, profile, "hard")
+		return NnAi4P.choose_self_action(engine, seat, acts, profile, "hard")
 
 	# Route Normal difficulty to Traditional Stage-1 Deep EV + Push/Fold Engine
 	if difficulty == "normal":
@@ -311,7 +311,7 @@ static func choose_claim_action(
 	if difficulty == "master" or difficulty == "hard":
 		if engine.rules.is_sanma():
 			return NnAi3P.choose_claim_action(engine, seat, opts, profile, difficulty)
-		return NnAi.choose_claim_action(engine, seat, opts, profile, difficulty)
+		return NnAi4P.choose_claim_action(engine, seat, opts, profile, difficulty)
 
 	if difficulty == "normal":
 		return _choose_claim_action_hard(engine, seat, opts, profile)

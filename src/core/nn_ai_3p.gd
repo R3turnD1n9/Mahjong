@@ -949,7 +949,7 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 		return {"action": "discard", "tile_id": hand[0], "riichi": false}
 
 	var temp: float = float(tier_temperatures.get(tier, 0.0))
-	var best_idx := NnAi._pick_logit_index(cand_scores, cand_ids, temp, engine.rng, 2.0)
+	var best_idx := NnAi4P._pick_logit_index(cand_scores, cand_ids, temp, engine.rng, 2.0)
 	if best_idx == 54:
 		return {"action": "kita", "tile_id": int(acts["kita_tiles"][0])}
 
@@ -1069,7 +1069,7 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 		cand_v.append(logits[a])
 
 	var temp: float = float(tier_temperatures.get(tier, 0.0))
-	var best_a := NnAi._pick_logit_index(cand_v, cand_a, temp * 0.75, engine.rng, 1.6)
+	var best_a := NnAi4P._pick_logit_index(cand_v, cand_a, temp * 0.75, engine.rng, 1.6)
 
 	match best_a:
 		0: return {"type": "skip"}

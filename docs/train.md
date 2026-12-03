@@ -16,8 +16,8 @@
 | :--- | :---: | :--- | :--- | :--- | :---: |
 | **`easy`** | 入门 | 传统 1-step 牌效 + 基础立直防守 | 传统 1-step 牌效 + 基础立直防守 | 无 | `~3.1 ms` |
 | **`normal`** | 标准 | 传统 Stage-1 Deep EV（2-step 预读 + 完整攻防） | 传统 Stage-1 Deep EV（2-step 预读 + 完整攻防） | 无 | `~5.5 ms` |
-| **`hard`** | 雀豪 | 蒸馏轻量化网络 **`MJNN v2-Lite`** (`T=1.15`) | 蒸馏轻量化网络 **`MJNN v3-Lite`** (`T=0.85`) | `mahjong_nn_v2_lite.bin` (`56.3 KB`)<br>`mahjong_nn_3p_lite.bin` (`45.3 KB`) | `~5.2 ms` |
-| **`master`** | 雀圣 | 完整蒸馏网络 **`MJNN v2`** (`T=0.0`) | 完整蒸馏网络 **`MJNN v3`** (`T=0.0`) | `mahjong_nn_v2.bin` (`1.13 MB`)<br>`mahjong_nn_3p.bin` (`1.12 MB`) | `~30–33 ms` |
+| **`hard`** | 雀豪 | 蒸馏轻量化网络 **`4P-Lite`** (`MJNN v2`, `T=1.15`) | 蒸馏轻量化网络 **`3P-Lite`** (`MJNN v3`, `T=0.85`) | `mahjong_nn_4p_lite.bin` (`56.3 KB`)<br>`mahjong_nn_3p_lite.bin` (`45.3 KB`) | `~5.2 ms` |
+| **`master`** | 雀圣 | 完整蒸馏网络 **`4P`** (`MJNN v2`, `T=0.0`) | 完整蒸馏网络 **`3P`** (`MJNN v3`, `T=0.0`) | `mahjong_nn_4p.bin` (`1.13 MB`)<br>`mahjong_nn_3p.bin` (`1.12 MB`) | `~30–33 ms` |
 
 ---
 
@@ -171,8 +171,8 @@
   - `8..27`：切牌网络超参 `(dH, dB, dG, dComp, dFC)`（5 × `uint32`）
   - `28..47`：副露网络超参 `(cH, cB, cG, cComp, cFC)`（5 × `uint32`）
   - `48..EOF`：按层顺序连续存储的已折叠 `float16` 权重张量（加载时直接解包为 `PackedVector4Array` 供 SIMD 点积）。
-- **核心代码路径**：
+- **核心代码与权重路径**：
   - 难度路由与传统算法：`src/core/ai_player.gd`
-  - 四麻 `Vector4`-SIMD 推理引擎：`src/core/nn_ai.gd`（加载 `assets/ai/mahjong_nn_v2.bin` 与 `mahjong_nn_v2_lite.bin`）
-  - 三麻 `Vector4`-SIMD 推理引擎：`src/core/nn_ai_3p.gd`（加载 `assets/ai/mahjong_nn_3p.bin` 与 `mahjong_nn_3p_lite.bin`）
+  - 四麻 `Vector4`-SIMD 推理引擎：`src/core/nn_ai_4p.gd`（`NnAi4P`，加载 `assets/ai/mahjong_nn_4p.bin` 与 `assets/ai/mahjong_nn_4p_lite.bin`）
+  - 三麻 `Vector4`-SIMD 推理引擎：`src/core/nn_ai_3p.gd`（`NnAi3P`，加载 `assets/ai/mahjong_nn_3p.bin` 与 `assets/ai/mahjong_nn_3p_lite.bin`）
   - 单元测试与加载校验：`tests/run_tests.gd`
