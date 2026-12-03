@@ -380,10 +380,10 @@ func _build_page_gameplay(host: Control) -> void:
 		_mode_buttons[m_id] = b
 
 	var diff_row := HBoxContainer.new()
-	diff_row.add_theme_constant_override("separation", 6)
+	diff_row.add_theme_constant_override("separation", 5)
 	_rules_box.add_child(diff_row)
-	for d_id: String in ["easy", "normal", "hard"]:
-		var b := NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(0, 26), 12)
+	for d_id: String in ["easy", "normal", "hard", "master"]:
+		var b := NeonStyle.make_button("", NeonStyle.NEON_MAGENTA if d_id == "master" else NeonStyle.NEON_AMBER, Vector2(0, 26), 11)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_d := d_id
 		b.pressed.connect(func():
@@ -495,7 +495,8 @@ func refresh() -> void:
 	for d_id in _diff_buttons.keys():
 		var b: Button = _diff_buttons[d_id]
 		b.text = I18n.t("diff_" + d_id)
-		NeonStyle.apply_button_style(b, NeonStyle.NEON_AMBER if d_id == Settings.ai_difficulty else Color("#3a4966"), 12)
+		var d_acc := NeonStyle.NEON_MAGENTA if d_id == "master" else NeonStyle.NEON_AMBER
+		NeonStyle.apply_button_style(b, d_acc if d_id == Settings.ai_difficulty else Color("#3a4966"), 11)
 
 	_aka_btn.text = "%s: %s" % [I18n.t("rule_aka_dora"), "ON" if Settings.aka_dora_enabled else "OFF"]
 	NeonStyle.apply_button_style(_aka_btn, NeonStyle.NEON_CRIMSON if Settings.aka_dora_enabled else Color("#3a4966"), 12)

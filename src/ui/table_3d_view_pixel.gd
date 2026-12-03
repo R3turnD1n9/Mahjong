@@ -1214,7 +1214,7 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 	var yh1 := TILE_H * 0.72 * 0.5
 	var yh2 := TILE_H * 0.72 * 1.48
 
-	var wall_step := 0.375
+	var wall_step := TILE_W * 0.84 + 0.002
 	var right_stacks := int(roundf(8.0 * ratio))
 	if right_stacks > 0:
 		var z0 := -0.40
@@ -1250,7 +1250,7 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
 	_clear_node3d(_opp_hand_root)
 	var svec := Vector3(0.96, 0.96, 0.96)
-	var step := TILE_W + 0.032
+	var step := TILE_W * 0.96 + 0.002
 	var stand_y := TILE_D * 0.48
 	var sh_depth := TILE_D * 0.96 * 1.03
 
@@ -1285,9 +1285,9 @@ func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
 func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bool, pcount: int) -> void:
 	_clear_node3d(_river_root)
 	var base_y := TILE_H * 0.5 + 0.005
-	var col_step := TILE_W + 0.028
-	var row_step := TILE_D + 0.034
-	var river_half := 1.12
+	var col_step := TILE_W + 0.002
+	var row_step := TILE_D + 0.002
+	var river_half := col_step * 2.5
 	var riichi_extra := (TILE_D - TILE_W) * 0.5
 
 	var cur_last_key := "%d:%d" % [last_vs, last_tid] if (last_vs >= 0 and last_tid >= 0) else ""
@@ -1316,7 +1316,7 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 
 			var extra_before: float = float(row_offsets.get(row, 0.0))
 			var along: float = float(col) * col_step + extra_before + (riichi_extra if is_r else 0.0)
-			var out_dist: float = 1.74 + float(row) * row_step
+			var out_dist: float = 1.72 + float(row) * row_step
 			if is_r:
 				row_offsets[row] = extra_before + (TILE_D - TILE_W)
 
@@ -1419,7 +1419,7 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 				if is_added_kan:
 					center_offset = side_center_offset
 				else:
-					cursor += step_len
+					cursor += step_len + 0.002
 
 				var pos := Vector3.ZERO
 				var rot := Vector3.ZERO

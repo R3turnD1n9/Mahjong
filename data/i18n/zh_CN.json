@@ -16,7 +16,8 @@
   "menu_close": "关闭",
   "diff_easy": "入门 (休闲)",
   "diff_normal": "标准 (进阶)",
-  "diff_hard": "雀豪 (高难)",
+  "diff_hard": "雀豪 (算法)",
+  "diff_master": "雀圣 (AI)",
   "mode_single": "一局战 (快速)",
   "mode_tonpuu": "东风战",
   "mode_hanchan": "半庄战 (东南)",
@@ -265,5 +266,5 @@
   "table_style_hd": "高清风格",
   "table_style_pixel": "像素风格",
   "table_style_hd_desc": "原生高清 3D 牌桌 · 圆角红木桌框与柔和阴影",
-  "table_style_pixel_desc": "复古像素 3D 牌桌 · 八边形像素桌面与紧凑牌河"
+  "table_style_pixel_desc": "复古像素 3D 牌桌 · 八边形像素桌面与复古颗粒质感"
 }

@@ -32,7 +32,7 @@ var table_style: String = "hd"          # "hd" (default) | "pixel"
 
 # Solo match rule defaults (configurable inside Settings modal)
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south"
-var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
+var ai_difficulty: String = "normal"   # "easy", "normal", "hard", "master"
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true
 var player_character_id: String = "rin"

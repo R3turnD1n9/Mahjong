@@ -14,9 +14,10 @@
   "menu_rematch": "REMATCH",
   "menu_settings": "SETTINGS",
   "menu_close": "CLOSE",
-  "diff_easy": "Easy (Casual)",
-  "diff_normal": "Normal (Standard)",
-  "diff_hard": "Hard (Master)",
+  "diff_easy": "Easy",
+  "diff_normal": "Normal",
+  "diff_hard": "Hard (EV)",
+  "diff_master": "Master (NN)",
   "mode_single": "Single Round",
   "mode_tonpuu": "East Only (Tonpuu)",
   "mode_hanchan": "East-South (Hanchan)",
@@ -265,5 +266,5 @@
   "table_style_hd": "HD Classic",
   "table_style_pixel": "Pixel Art",
   "table_style_hd_desc": "Native HD 3D table · rounded mahogany frame & soft shadows",
-  "table_style_pixel_desc": "Retro pixel-art 3D table · octagonal felt & compact river"
+  "table_style_pixel_desc": "Retro pixel-art 3D table · octagonal felt & crisp pixel aesthetic"
 }

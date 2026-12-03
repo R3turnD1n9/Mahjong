@@ -7,6 +7,7 @@ extends TextureRect
 const TILE_W := 0.42
 const TILE_D := 0.58
 const TILE_H := 0.24
+const TILE_CORNER_R := 0.056
 
 var _viewport: SubViewport
 var _world: Node3D
@@ -95,7 +96,11 @@ func _exit_tree() -> void:
 
 func _apply_tile_back_color(color_id: String = "") -> void:
 	if _mat_jade_side != null:
-		_mat_jade_side.albedo_color = TileAtlas.get_3d_side_color(color_id)
+		var side_c := TileAtlas.get_3d_side_color(color_id)
+		_mat_jade_side.albedo_color = Color.WHITE
+		_mat_jade_side.albedo_texture = _build_side_hd_tex(
+			side_c, side_c.lightened(0.14), side_c.darkened(0.28), false, true
+		)
 	if _mat_jade_back != null:
 		_mat_jade_back.albedo_texture = TileAtlas.get_hd_back_tex(color_id)
 
@@ -122,21 +127,61 @@ func _process(delta: float) -> void:
 			var p := 0.96 + 0.08 * sin(_anim_time * 2.0)
 			_neon_tube_mat.albedo_color = Color(p, p, p)
 
+func _build_side_hd_tex(base_col: Color, top_col: Color, bot_col: Color, rim_top: bool, rim_bot: bool) -> ImageTexture:
+	# Smooth 256x48 HD sidewall texture with soft dark AO crevices at the 4 rounded corners
+	# and smooth bevel highlight/shadow gradients (matches segs_per_corner=8 perimeter UVs).
+	var w := 256
+	var h := 48
+	var im := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var corner_us := [4.0 / 36.0, 13.0 / 36.0, 22.0 / 36.0, 31.0 / 36.0]
+	var rim_dark := Color("#161d29")
+	for y in range(h):
+		var v := float(y) / float(h - 1)
+		var row_c := base_col
+		if v < 0.24:
+			row_c = top_col.lerp(base_col, smoothstep(0.05, 0.24, v))
+		elif v > 0.72:
+			row_c = base_col.lerp(bot_col, smoothstep(0.72, 0.96, v))
+		# Soft dark bevel crevice along top rim (ivory) or bottom rim (jade)
+		if rim_top and v < 0.10:
+			var f := 1.0 - smoothstep(0.0, 0.10, v)
+			row_c = row_c.lerp(rim_dark, f * 0.62)
+		if rim_bot and v > 0.86:
+			var f := smoothstep(0.86, 1.0, v)
+			row_c = row_c.lerp(rim_dark, f * 0.68)
+		for x in range(w):
+			var u := float(x) / float(w)
+			# Compute smooth Gaussian darkening at the 4 rounded corners for clear tile-to-tile separation
+			var min_du := 1.0
+			for cu in corner_us:
+				var du := absf(u - cu)
+				if du > 0.5:
+					du = 1.0 - du
+				if du < min_du:
+					min_du = du
+			var corner_ao := exp(-pow(min_du / 0.036, 2.0))
+			var c := row_c.lerp(rim_dark, corner_ao * 0.42)
+			im.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(im)
+
 func _init_shared_materials() -> void:
 	_mat_ivory = StandardMaterial3D.new()
-	var ivory_tex := TileAtlas.get_hd_tex_by_code("ivory_side")
-	if ivory_tex != null:
-		_mat_ivory.albedo_texture = ivory_tex
-		_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		_mat_ivory.albedo_color = Color("#e3dac3")
-	else:
-		_mat_ivory.albedo_color = Color("#ded4bc")
-	_mat_ivory.roughness = 0.62
+	_mat_ivory.albedo_color = Color.WHITE
+	_mat_ivory.albedo_texture = _build_side_hd_tex(
+		Color("#e5dcc5"), Color("#f8f2e2"), Color("#cfc2a4"), true, false
+	)
+	_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_ivory.roughness = 0.56
 	_mat_ivory.metallic = 0.02
 
 	_mat_jade_side = StandardMaterial3D.new()
-	_mat_jade_side.albedo_color = TileAtlas.get_3d_side_color()
-	_mat_jade_side.roughness = 0.48
+	var side_c := TileAtlas.get_3d_side_color()
+	_mat_jade_side.albedo_color = Color.WHITE
+	_mat_jade_side.albedo_texture = _build_side_hd_tex(
+		side_c, side_c.lightened(0.14), side_c.darkened(0.28), false, true
+	)
+	_mat_jade_side.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_jade_side.roughness = 0.46
 	_mat_jade_side.metallic = 0.04
 
 	_mat_jade_back = StandardMaterial3D.new()
@@ -745,16 +790,16 @@ func _build_compass_3d() -> void:
 	qmi.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	_world.add_child(qmi)
 
-	var stick_mesh := BoxMesh.new(); stick_mesh.size = Vector3(1.18, 0.065, 0.14)
+	var stick_mesh := BoxMesh.new(); stick_mesh.size = Vector3(1.16, 0.060, 0.10)
 	var stick_mat := StandardMaterial3D.new(); stick_mat.albedo_color = Color("#f5f0e2"); stick_mat.roughness = 0.34
-	var dot_mesh := BoxMesh.new(); dot_mesh.size = Vector3(0.14, 0.075, 0.09)
+	var dot_mesh := BoxMesh.new(); dot_mesh.size = Vector3(0.12, 0.070, 0.07)
 	var dot_mat := StandardMaterial3D.new(); dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; dot_mat.albedo_color = Color("#e82c3c")
 
 	var stick_cfgs := [
-		{"pos": Vector3(0.0, 0.08, 1.46), "rot_y": 0.0},
-		{"pos": Vector3(1.46, 0.08, 0.0), "rot_y": 90.0},
-		{"pos": Vector3(0.0, 0.08, -1.46), "rot_y": 0.0},
-		{"pos": Vector3(-1.46, 0.08, 0.0), "rot_y": 90.0},
+		{"pos": Vector3(0.0, 0.092, 1.375), "rot_y": 0.0},
+		{"pos": Vector3(1.375, 0.092, 0.0), "rot_y": 90.0},
+		{"pos": Vector3(0.0, 0.092, -1.375), "rot_y": 0.0},
+		{"pos": Vector3(-1.375, 0.092, 0.0), "rot_y": 90.0},
 	]
 	_compass_riichi_sticks.clear()
 	for s in range(4):
@@ -766,50 +811,76 @@ func _build_compass_3d() -> void:
 		_world.add_child(smi)
 		_compass_riichi_sticks.append(smi)
 
+func _add_side_band(st: SurfaceTool, p_hi: Array[Vector2], p_lo: Array[Vector2], y_hi: float, y_lo: float, v_hi: float, v_lo: float) -> void:
+	var n := p_hi.size()
+	for i in range(n):
+		var j := (i + 1) % n
+		var u0 := float(i) / float(n)
+		var u1 := float(i + 1) / float(n)
+		var v0 := Vector3(p_hi[j].x, y_hi, p_hi[j].y)
+		var v1 := Vector3(p_hi[i].x, y_hi, p_hi[i].y)
+		var v2 := Vector3(p_lo[i].x, y_lo, p_lo[i].y)
+		var v3 := Vector3(p_lo[j].x, y_lo, p_lo[j].y)
+		st.set_uv(Vector2(u1, v_hi)); st.add_vertex(v0)
+		st.set_uv(Vector2(u0, v_hi)); st.add_vertex(v1)
+		st.set_uv(Vector2(u0, v_lo)); st.add_vertex(v2)
+		st.set_uv(Vector2(u1, v_hi)); st.add_vertex(v0)
+		st.set_uv(Vector2(u0, v_lo)); st.add_vertex(v2)
+		st.set_uv(Vector2(u1, v_lo)); st.add_vertex(v3)
+
 func _build_tile_block_mesh(w: float, h: float, d: float) -> ArrayMesh:
+	# Smooth rounded-4-corner HD 3D mahjong tile mesh with tactile top & bottom chamfers
 	var hw := w * 0.5
 	var hh := h * 0.5
 	var hd := d * 0.5
 	var split_y := -hh + h * 0.36
+	var bev := 0.015
+	var bev_y := 0.019
+
+	var p_in := _build_rounded_rect_points(hw - bev, hd - bev, TILE_CORNER_R - bev, 8)
+	var p_out := _build_rounded_rect_points(hw, hd, TILE_CORNER_R, 8)
+	var n := p_in.size()
 
 	var mesh := ArrayMesh.new()
 
+	# Surface 0: Rounded top ivory face
 	var st0 := SurfaceTool.new()
 	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st0.set_normal(Vector3.UP)
-	st0.set_uv(Vector2(0, 0)); st0.add_vertex(Vector3(-hw, hh, -hd))
-	st0.set_uv(Vector2(1, 0)); st0.add_vertex(Vector3(hw, hh, -hd))
-	st0.set_uv(Vector2(1, 1)); st0.add_vertex(Vector3(hw, hh, hd))
-	st0.set_uv(Vector2(0, 0)); st0.add_vertex(Vector3(-hw, hh, -hd))
-	st0.set_uv(Vector2(1, 1)); st0.add_vertex(Vector3(hw, hh, hd))
-	st0.set_uv(Vector2(0, 1)); st0.add_vertex(Vector3(-hw, hh, hd))
+	for i in range(n):
+		var j := (i + 1) % n
+		var pi := p_in[i]; var pj := p_in[j]
+		st0.set_uv(Vector2(0.5, 0.5)); st0.add_vertex(Vector3(0.0, hh, 0.0))
+		st0.set_uv(Vector2((pi.x + hw) / w, (pi.y + hd) / d)); st0.add_vertex(Vector3(pi.x, hh, pi.y))
+		st0.set_uv(Vector2((pj.x + hw) / w, (pj.y + hd) / d)); st0.add_vertex(Vector3(pj.x, hh, pj.y))
 	st0.commit(mesh)
 
+	# Surface 1: Upper ivory bevel & upper sidewall
 	var st1 := SurfaceTool.new()
 	st1.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_uv_quad(st1, Vector3(-hw, hh, hd), Vector3(hw, hh, hd), Vector3(hw, split_y, hd), Vector3(-hw, split_y, hd), Vector3(0, 0, 1))
-	_add_uv_quad(st1, Vector3(hw, hh, -hd), Vector3(-hw, hh, -hd), Vector3(-hw, split_y, -hd), Vector3(hw, split_y, -hd), Vector3(0, 0, -1))
-	_add_uv_quad(st1, Vector3(hw, hh, hd), Vector3(hw, hh, -hd), Vector3(hw, split_y, -hd), Vector3(hw, split_y, hd), Vector3(1, 0, 0))
-	_add_uv_quad(st1, Vector3(-hw, hh, -hd), Vector3(-hw, hh, hd), Vector3(-hw, split_y, hd), Vector3(-hw, split_y, -hd), Vector3(-1, 0, 0))
+	_add_side_band(st1, p_in, p_out, hh, hh - bev_y, 0.0, 0.25)
+	_add_side_band(st1, p_out, p_out, hh - bev_y, split_y, 0.25, 0.85)
+	st1.generate_normals()
 	st1.commit(mesh)
 
+	# Surface 2: Lower colored sidewall & bottom bevel
 	var st2 := SurfaceTool.new()
 	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_uv_quad(st2, Vector3(-hw, split_y, hd), Vector3(hw, split_y, hd), Vector3(hw, -hh, hd), Vector3(-hw, -hh, hd), Vector3(0, 0, 1))
-	_add_uv_quad(st2, Vector3(hw, split_y, -hd), Vector3(-hw, split_y, -hd), Vector3(-hw, -hh, -hd), Vector3(hw, -hh, -hd), Vector3(0, 0, -1))
-	_add_uv_quad(st2, Vector3(hw, split_y, hd), Vector3(hw, split_y, -hd), Vector3(hw, -hh, -hd), Vector3(hw, -hh, hd), Vector3(1, 0, 0))
-	_add_uv_quad(st2, Vector3(-hw, split_y, -hd), Vector3(-hw, split_y, hd), Vector3(-hw, -hh, hd), Vector3(-hw, -hh, -hd), Vector3(-1, 0, 0))
+	_add_side_band(st2, p_out, p_out, split_y, -hh + bev_y, 0.15, 0.80)
+	_add_side_band(st2, p_out, p_in, -hh + bev_y, -hh, 0.80, 1.0)
+	st2.generate_normals()
 	st2.commit(mesh)
 
+	# Surface 3: Rounded bottom back face
 	var st3 := SurfaceTool.new()
 	st3.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st3.set_normal(Vector3.DOWN)
-	st3.set_uv(Vector2(0, 0)); st3.add_vertex(Vector3(-hw, -hh, hd))
-	st3.set_uv(Vector2(1, 0)); st3.add_vertex(Vector3(hw, -hh, hd))
-	st3.set_uv(Vector2(1, 1)); st3.add_vertex(Vector3(hw, -hh, -hd))
-	st3.set_uv(Vector2(0, 0)); st3.add_vertex(Vector3(-hw, -hh, hd))
-	st3.set_uv(Vector2(1, 1)); st3.add_vertex(Vector3(hw, -hh, -hd))
-	st3.set_uv(Vector2(0, 1)); st3.add_vertex(Vector3(-hw, -hh, -hd))
+	for i in range(n):
+		var j := (i + 1) % n
+		var pi := p_in[i]; var pj := p_in[j]
+		st3.set_uv(Vector2(0.5, 0.5)); st3.add_vertex(Vector3(0.0, -hh, 0.0))
+		st3.set_uv(Vector2((pj.x + hw) / w, (-pj.y + hd) / d)); st3.add_vertex(Vector3(pj.x, -hh, pj.y))
+		st3.set_uv(Vector2((pi.x + hw) / w, (-pi.y + hd) / d)); st3.add_vertex(Vector3(pi.x, -hh, pi.y))
 	st3.commit(mesh)
 
 	return mesh
@@ -817,15 +888,28 @@ func _build_tile_block_mesh(w: float, h: float, d: float) -> ArrayMesh:
 func _build_highlight_collar_mesh(ow: float, od: float, rim: float) -> ArrayMesh:
 	var hw := ow * 0.5
 	var hd := od * 0.5
-	var iw := hw - rim
-	var id := hd - rim
+	var r_out := TILE_CORNER_R + 0.025
+	var r_in := maxf(0.012, r_out - rim)
+	var p_out := _build_rounded_rect_points(hw, hd, r_out, 8)
+	var p_in := _build_rounded_rect_points(hw - rim, hd - rim, r_in, 8)
+	var n := p_out.size()
+
 	var mesh := ArrayMesh.new()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_add_uv_quad(st, Vector3(-hw, 0, -hd), Vector3(hw, 0, -hd), Vector3(hw, 0, -id), Vector3(-hw, 0, -id), Vector3.UP)
-	_add_uv_quad(st, Vector3(-hw, 0, id), Vector3(hw, 0, id), Vector3(hw, 0, hd), Vector3(-hw, 0, hd), Vector3.UP)
-	_add_uv_quad(st, Vector3(-hw, 0, -id), Vector3(-iw, 0, -id), Vector3(-iw, 0, id), Vector3(-hw, 0, id), Vector3.UP)
-	_add_uv_quad(st, Vector3(iw, 0, -id), Vector3(hw, 0, -id), Vector3(hw, 0, id), Vector3(iw, 0, id), Vector3.UP)
+	st.set_normal(Vector3.UP)
+	for i in range(n):
+		var j := (i + 1) % n
+		var po0 := p_out[i]; var po1 := p_out[j]
+		var pi0 := p_in[i];  var pi1 := p_in[j]
+		_add_uv_quad(
+			st,
+			Vector3(po0.x, 0.0, po0.y),
+			Vector3(po1.x, 0.0, po1.y),
+			Vector3(pi1.x, 0.0, pi1.y),
+			Vector3(pi0.x, 0.0, pi0.y),
+			Vector3.UP
+		)
 	st.commit(mesh)
 	return mesh
 
@@ -962,10 +1046,11 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 	var yh1 := TILE_H * 0.72 * 0.5
 	var yh2 := TILE_H * 0.72 * 1.48
 
+	var wall_step := TILE_W * 0.84 + 0.002
 	var right_stacks := int(roundf(8.0 * ratio))
 	if right_stacks > 0:
 		var z0 := -0.40
-		var z1 := -0.40 + float(right_stacks - 1) * 0.375
+		var z1 := -0.40 + float(right_stacks - 1) * wall_step
 		_spawn_soft_shadow_rect(
 			_wall_root,
 			Vector2(3.92, (z0 + z1) * 0.5),
@@ -974,14 +1059,14 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 			90.0
 		)
 	for i in range(right_stacks):
-		var z := -0.40 + float(i) * 0.375
+		var z := -0.40 + float(i) * wall_step
 		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh1, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
 		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh2, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
 
 	var bot_stacks := int(roundf(5.0 * ratio))
 	if bot_stacks > 0:
 		var x0 := 3.56
-		var x1 := 3.56 - float(bot_stacks - 1) * 0.375
+		var x1 := 3.56 - float(bot_stacks - 1) * wall_step
 		_spawn_soft_shadow_rect(
 			_wall_root,
 			Vector2((x0 + x1) * 0.5, 2.72),
@@ -990,15 +1075,15 @@ func _rebuild_walls(wall_rem: int, pcount: int) -> void:
 			0.0
 		)
 	for i in range(bot_stacks):
-		var x := 3.56 - float(i) * 0.375
+		var x := 3.56 - float(i) * wall_step
 		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh1, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
 		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh2, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
 
 func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
 	_clear_node3d(_opp_hand_root)
-	var step := TILE_W + 0.032
-	var stand_y := TILE_D * 0.48
 	var svec := Vector3(0.96, 0.96, 0.96)
+	var step := TILE_W * 0.96 + 0.002
+	var stand_y := TILE_D * 0.48
 	var sh_depth := TILE_D * 0.96 * 1.04
 
 	if pcount == 4:
@@ -1032,8 +1117,9 @@ func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
 func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bool, pcount: int) -> void:
 	_clear_node3d(_river_root)
 	var base_y := TILE_H * 0.5 + 0.005
-	var col_step := TILE_W + 0.028
-	var row_step := TILE_D + 0.034
+	var col_step := TILE_W + 0.002
+	var row_step := TILE_D + 0.002
+	var river_half := col_step * 2.5
 	var riichi_extra := (TILE_D - TILE_W) * 0.5
 
 	var cur_last_key := "%d:%d" % [last_vs, last_tid] if (last_vs >= 0 and last_tid >= 0) else ""
@@ -1063,7 +1149,7 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 
 			var extra_before: float = float(row_offsets.get(row, 0.0))
 			var along: float = float(col) * col_step + extra_before + (riichi_extra if is_r else 0.0)
-			var out_dist: float = 1.74 + float(row) * row_step
+			var out_dist: float = 1.72 + float(row) * row_step
 			if is_r:
 				row_offsets[row] = extra_before + (TILE_D - TILE_W)
 
@@ -1071,16 +1157,16 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 			var rot_y := 0.0
 			match vs:
 				0:
-					pos = Vector3(-1.12 + along, base_y, out_dist)
+					pos = Vector3(-river_half + along, base_y, out_dist)
 					rot_y = -90.0 if is_r else 0.0
 				1:
-					pos = Vector3(out_dist, base_y, 1.12 - along)
+					pos = Vector3(out_dist, base_y, river_half - along)
 					rot_y = 0.0 if is_r else 90.0
 				2:
-					pos = Vector3(1.12 - along, base_y, -out_dist)
+					pos = Vector3(river_half - along, base_y, -out_dist)
 					rot_y = 90.0 if is_r else 180.0
 				3:
-					pos = Vector3(-out_dist, base_y, -1.12 + along)
+					pos = Vector3(-out_dist, base_y, -river_half + along)
 					rot_y = 180.0 if is_r else -90.0
 
 			var mi := _spawn_tile_3d(_river_root, code, pos, Vector3(0.0, rot_y, 0.0), is_last, is_r)
@@ -1166,7 +1252,7 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 				if is_added_kan:
 					center_offset = side_center_offset
 				else:
-					cursor += step_len + 0.025
+					cursor += step_len + 0.002
 
 				var pos := Vector3.ZERO
 				var rot := Vector3.ZERO

@@ -4,7 +4,7 @@ extends Node
 var player_character_id: String = "rin"
 var player_character_skin: String = ""
 var opponent_character_ids: Array[String] = ["yoi", "roxy", "sakiko"]
-var ai_difficulty: String = "normal"   # "easy", "normal", "hard"
+var ai_difficulty: String = "normal"   # "easy", "normal", "hard", "master"
 var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_south", "4p_single", "3p_single"
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true

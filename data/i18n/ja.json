@@ -14,9 +14,10 @@
   "menu_rematch": "もう一戦",
   "menu_settings": "設定",
   "menu_close": "閉じる",
-  "diff_easy": "初級 (カジュアル)",
-  "diff_normal": "中級 (スタンダード)",
-  "diff_hard": "上級 (雀豪)",
+  "diff_easy": "初級",
+  "diff_normal": "中級",
+  "diff_hard": "雀豪 (EV)",
+  "diff_master": "雀聖 (NN)",
   "mode_single": "一局戦 (クイック)",
   "mode_tonpuu": "東風戦",
   "mode_hanchan": "半荘戦 (東南)",
@@ -265,5 +266,5 @@
   "table_style_hd": "HDクラシック",
   "table_style_pixel": "ドット絵",
   "table_style_hd_desc": "ネイティブHD 3D卓 · 滑らかな木枠と柔らかシャドウ",
-  "table_style_pixel_desc": "レトロドット絵 3D卓 · 八角形マットとコンパクト河"
+  "table_style_pixel_desc": "レトロドット絵 3D卓 · 八角形マットとドット質感"
 }

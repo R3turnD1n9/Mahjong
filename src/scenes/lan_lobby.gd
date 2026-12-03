@@ -349,8 +349,8 @@ func _build_ui() -> void:
 	var drow := HBoxContainer.new()
 	drow.add_theme_constant_override("separation", 5)
 	right_vb.add_child(drow)
-	for did: String in ["easy", "normal", "hard"]:
-		var b := NeonStyle.make_button(I18n.t("diff_" + did), NeonStyle.NEON_AMBER, Vector2(0, 26), 12)
+	for did: String in ["easy", "normal", "hard", "master"]:
+		var b := NeonStyle.make_button(I18n.t("diff_" + did), NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER, Vector2(0, 26), 11)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_d := did
 		b.pressed.connect(func():
@@ -513,7 +513,8 @@ func _refresh_create_controls() -> void:
 	for mid in _mode_btns.keys():
 		NeonStyle.apply_button_style(_mode_btns[mid], NeonStyle.NEON_CYAN if mid == _create_mode else Color("#3a4966"), 12)
 	for did in _diff_btns.keys():
-		NeonStyle.apply_button_style(_diff_btns[did], NeonStyle.NEON_AMBER if did == _create_diff else Color("#3a4966"), 12)
+		var d_acc := NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER
+		NeonStyle.apply_button_style(_diff_btns[did], d_acc if did == _create_diff else Color("#3a4966"), 11)
 	_aka_btn.text = "%s: %s" % [I18n.t("rule_aka_dora"), "ON" if _create_aka else "OFF"]
 	NeonStyle.apply_button_style(_aka_btn, NeonStyle.NEON_CRIMSON if _create_aka else Color("#3a4966"), 12)
 	_kuitan_btn.text = "%s: %s" % [I18n.t("rule_kuitan"), "ON" if _create_kuitan else "OFF"]
