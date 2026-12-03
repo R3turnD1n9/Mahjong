@@ -1,4 +1,4 @@
-# 霓虹雀庄 (Neon Mahjong)
+# 霓虹雀庄 (Neon Mahjong Parlor)
 
 在霓虹雨夜的复古爵士酒馆深处，与各具性格的牌友围坐于绿绒麻将桌旁，享受一局纯粹而惬意的日式立直麻将。
 
@@ -17,12 +17,12 @@
 
 前往本仓库的 [Releases 页面](https://github.com/xuda-ye-math/Mahjong/releases)（查看最新 Release Tag）即可直接下载免安装单文件版：
 
-* **Windows**：下载 `NeonMahjong.exe`，双击即可运行。
-* **Linux (`x86_64`)**：下载 `NeonMahjong.x86_64`，赋予可执行权限后运行：
+* **Windows**：下载 `NeonMahjongParlor.exe`，双击即可运行。
+* **Linux (`x86_64`)**：下载 `NeonMahjongParlor.x86_64`，赋予可执行权限后运行：
 
 ```bash
-chmod +x NeonMahjong.x86_64
-./NeonMahjong.x86_64
+chmod +x NeonMahjongParlor.x86_64
+./NeonMahjongParlor.x86_64
 ```
 
 ## 使用源码运行

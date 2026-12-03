@@ -52,7 +52,7 @@ func _run() -> void:
 
 	I18n.set_locale("en")
 	await _wait(3)
-	_assert_true(ts._title_lbl.text == "NEON MAHJONG", "Switching locale updates TitleScreen title to NEON MAHJONG")
+	_assert_true(ts._title_lbl.text == "NEON MAHJONG PARLOR", "Switching locale updates TitleScreen title to NEON MAHJONG PARLOR")
 	await _snap("shot_v9_title_en.png")
 	I18n.set_locale("zh_CN")
 	await _wait(3)

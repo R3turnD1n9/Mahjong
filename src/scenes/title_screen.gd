@@ -414,11 +414,12 @@ func _build_ui() -> void:
 	add_child(_emblem_tex_rect)
 	_refresh_emblem_tiles()
 
-	# 2. Title (48px = 4x12px crisp pixel font, no subtitle line)
+	# 2. Title (48px CJK / 36px EN crisp pixel font, no subtitle line)
 	_title_lbl = Label.new()
-	_title_lbl.position = Vector2(180, 102)
-	_title_lbl.size = Vector2(600, 56)
+	_title_lbl.position = Vector2(80, 102)
+	_title_lbl.size = Vector2(800, 56)
 	_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(_title_lbl, 36, NeonStyle.NEON_AMBER)
 	_title_lbl.add_theme_font_size_override("font_size", 48)
 	add_child(_title_lbl)
@@ -666,6 +667,7 @@ func _on_locale_changed(_code: String) -> void:
 
 func _refresh_texts() -> void:
 	_title_lbl.text = I18n.t("title_main_short")
+	_title_lbl.add_theme_font_size_override("font_size", 36 if I18n.current_locale == "en" else 48)
 	_guide_btn.tooltip_text = I18n.t("menu_guide")
 	_quit_btn.text = ""
 	_quit_btn.tooltip_text = I18n.t("menu_quit")
