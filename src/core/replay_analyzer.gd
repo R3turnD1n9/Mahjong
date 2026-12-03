@@ -18,9 +18,7 @@ func bind_round(round_data: Dictionary, round_key: String) -> void:
 	_decision_steps.clear()
 	_scan_cursor.clear()
 
-static func build_engine_at(round_data: Dictionary, step_idx: int) -> MatchEngine:
-	var rs: Dictionary = round_data.get("start", {})
-	var steps: Array = round_data.get("steps", [])
+static func _init_engine_from_start(rs: Dictionary, step_seed: int) -> Dictionary:
 	var pcount: int = int(rs.get("player_count", 4))
 	var mode_str: String = str(rs.get("match_mode", "3p_east" if pcount == 3 else "4p_east"))
 
@@ -29,7 +27,7 @@ static func build_engine_at(round_data: Dictionary, step_idx: int) -> MatchEngin
 	eng.rules.aka_dora_enabled = bool(rs.get("aka_dora_enabled", true))
 	eng.rules.kuitan_allowed = bool(rs.get("kuitan_allowed", true))
 	eng.player_count = pcount
-	eng.rng.seed = 20260001 + int(rs.get("round_wind", 0)) * 100 + int(rs.get("round_index", 0)) * 10 + step_idx
+	eng.rng.seed = 20260001 + int(rs.get("round_wind", 0)) * 100 + int(rs.get("round_index", 0)) * 10 + step_seed
 
 	eng.round_wind = int(rs.get("round_wind", 0))
 	eng.round_index = int(rs.get("round_index", 0))
@@ -90,167 +88,175 @@ static func build_engine_at(round_data: Dictionary, step_idx: int) -> MatchEngin
 	eng.last_discard_seat = -1
 	eng.forbidden_discard_types = []
 	eng.phase = MatchEngine.Phase.WAIT_SELF_ACTION
-
-	# Build replay_log prefix so NnAi4P / NnAi3P scan exact post-Riichi Genbutsu & tedashi history
 	eng.replay_log = [rs]
-
-	var n := mini(step_idx, steps.size())
-	for idx in range(n):
-		var ev: Dictionary = steps[idx]
-		eng.replay_log.append(ev)
-		var etype := str(ev.get("event", ""))
-		if etype == "draw" and ev.has("tenpai"):
-			etype = "round_draw"
-		match etype:
-			"draw":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				if tid >= 0:
-					(eng.hands[s] as Array).append(tid)
-				eng.turn_seat = s
-				eng.drawn_tile_id = tid
-				eng.rinshan_pending = bool(ev.get("rinshan", false))
-				eng.forbidden_discard_types.clear()
-				eng.temp_furiten[s] = false
-				eng.phase = MatchEngine.Phase.WAIT_SELF_ACTION
-				if ev.has("wall_remaining"):
-					wall_rem = int(ev["wall_remaining"])
-				else:
-					wall_rem = maxi(0, wall_rem - 1)
-			"discard":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				var h: Array = eng.hands[s]
-				var pos := h.find(tid)
-				if pos != -1:
-					h.remove_at(pos)
-				var sorted_h: Array[int] = []
-				for htid in h:
-					sorted_h.append(int(htid))
-				MahjongTile.sort_ids(sorted_h)
-				eng.hands[s] = sorted_h
-				var ri := bool(ev.get("riichi", false))
-				var tsumo_giri := bool(ev.get("tsumogiri", tid == eng.drawn_tile_id))
-				if ri:
-					eng.is_riichi[s] = true
-					eng.riichi_discard_index[s] = (eng.discards[s] as Array).size()
-					eng.is_double_riichi[s] = eng.first_turn_intact and eng.turns_taken[s] == 0
-					eng.ippatsu_active[s] = true
-				else:
-					eng.ippatsu_active[s] = false
-				(eng.discards[s] as Array).append({
-					"tile_id": tid,
-					"is_riichi_tile": ri,
-					"is_tsumogiri": tsumo_giri,
-					"called": false,
-				})
-				eng.turns_taken[s] += 1
-				eng.drawn_tile_id = -1
-				eng.rinshan_pending = false
-				eng.forbidden_discard_types.clear()
-				eng.last_discard_tile_id = tid
-				eng.last_discard_seat = s
-				eng.phase = MatchEngine.Phase.WAIT_CLAIMS
-				if ev.has("scores"):
-					var sc_arr: Array = ev["scores"]
-					for si in range(mini(sc_arr.size(), pcount)):
-						eng.scores[si] = int(sc_arr[si])
-				if ev.has("riichi_sticks"):
-					eng.riichi_sticks = int(ev["riichi_sticks"])
-				var all_took := true
-				for si in range(pcount):
-					if eng.turns_taken[si] == 0:
-						all_took = false
-						break
-				if all_took:
-					eng.first_turn_intact = false
-			"chi", "pon", "daiminkan":
-				var s := int(ev.get("seat", 0))
-				var fs := int(ev.get("from", 0))
-				var ctid := int(ev.get("called_tile", -1))
-				var mtiles: Array[int] = []
-				for t in ev.get("tiles", []):
-					var ti := int(t)
-					mtiles.append(ti)
-					if ti != ctid:
-						(eng.hands[s] as Array).erase(ti)
-				var f_disc: Array = eng.discards[fs]
-				if not f_disc.is_empty():
-					f_disc[-1]["called"] = true
-				(eng.melds[s] as Array).append({"type": etype, "tiles": mtiles, "from": fs, "called_tile": ctid})
-				eng.first_turn_intact = false
-				for si in range(pcount):
-					eng.ippatsu_active[si] = false
-				eng.turn_seat = s
-				eng.drawn_tile_id = -1
-				eng.forbidden_discard_types.clear()
-				if etype == "pon":
-					eng.forbidden_discard_types.append(ctid >> 2)
-				elif etype == "chi":
-					var ct := ctid >> 2
-					eng.forbidden_discard_types.append(ct)
-					var other_t: Array[int] = []
-					for ti in mtiles:
-						if ti != ctid:
-							other_t.append(ti >> 2)
-					if other_t.size() == 2:
-						other_t.sort()
-						var suit_c := ct / 9
-						if other_t[0] == ct + 1 and other_t[1] == ct + 2 and (ct % 9) <= 5 and (ct + 3) / 9 == suit_c:
-							eng.forbidden_discard_types.append(ct + 3)
-						elif other_t[0] == ct - 2 and other_t[1] == ct - 1 and (ct % 9) >= 3 and (ct - 3) / 9 == suit_c:
-							eng.forbidden_discard_types.append(ct - 3)
-				elif etype == "daiminkan":
-					eng.total_kans += 1
-				eng.phase = MatchEngine.Phase.WAIT_SELF_ACTION
-			"kan":
-				var s := int(ev.get("seat", 0))
-				var kkind := str(ev.get("kan_kind", ""))
-				var ktiles: Array[int] = []
-				for t in ev.get("tiles", []):
-					ktiles.append(int(t))
-				if ev.has("dora_indicators"):
-					var d_inds: Array = ev["dora_indicators"]
-					eng.dora_count = maxi(1, mini(d_inds.size(), 5))
-					for i in range(mini(d_inds.size(), 5)):
-						eng.dead_wall[4 + i] = int(d_inds[i])
-				if kkind == "ankan":
-					for t in ktiles:
-						(eng.hands[s] as Array).erase(t)
-					(eng.melds[s] as Array).append({"type": "ankan", "tiles": ktiles})
-				elif kkind == "shouminkan" and not ktiles.is_empty():
-					var kt := ktiles[-1]
-					(eng.hands[s] as Array).erase(kt)
-					for m in eng.melds[s]:
-						if m["type"] == "pon" and MahjongTile.type_of(int(m["tiles"][0])) == (kt >> 2):
-							m["type"] = "shouminkan"
-							(m["tiles"] as Array).append(kt)
-							break
-				eng.total_kans += 1
-				eng.first_turn_intact = false
-				for si in range(pcount):
-					eng.ippatsu_active[si] = false
-				eng.drawn_tile_id = -1
-			"kita":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				(eng.hands[s] as Array).erase(tid)
-				(eng.kitas[s] as Array).append(tid)
-				eng.first_turn_intact = false
-				for si in range(pcount):
-					eng.ippatsu_active[si] = false
-				eng.drawn_tile_id = -1
-			"tsumo", "ron", "round_draw", "abort":
-				eng.phase = MatchEngine.Phase.ROUND_OVER
-				if ev.has("scores"):
-					var sc_arr: Array = ev["scores"]
-					for si in range(mini(sc_arr.size(), pcount)):
-						eng.scores[si] = int(sc_arr[si])
-
-	# Size live wall to match wall_remaining so get_wall_remaining() / riichi / kan checks are exact
 	eng.wall = []
 	eng.wall.resize(maxi(0, wall_rem))
 	eng.wall.fill(0)
+	return {"eng": eng, "wall_rem": wall_rem}
+
+static func _apply_replay_event(eng: MatchEngine, ev: Dictionary, wall_rem: int) -> int:
+	var pcount: int = eng.player_count
+	eng.replay_log.append(ev)
+	var etype := str(ev.get("event", ""))
+	if etype == "draw" and ev.has("tenpai"):
+		etype = "round_draw"
+	match etype:
+		"draw":
+			var s := int(ev.get("seat", 0))
+			var tid := int(ev.get("tile", -1))
+			if tid >= 0:
+				(eng.hands[s] as Array).append(tid)
+			eng.turn_seat = s
+			eng.drawn_tile_id = tid
+			eng.rinshan_pending = bool(ev.get("rinshan", false))
+			eng.forbidden_discard_types.clear()
+			eng.temp_furiten[s] = false
+			eng.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+			if ev.has("wall_remaining"):
+				wall_rem = int(ev["wall_remaining"])
+			else:
+				wall_rem = maxi(0, wall_rem - 1)
+		"discard":
+			var s := int(ev.get("seat", 0))
+			var tid := int(ev.get("tile", -1))
+			var h: Array = eng.hands[s]
+			var pos := h.find(tid)
+			if pos != -1:
+				h.remove_at(pos)
+			var sorted_h: Array[int] = []
+			for htid in h:
+				sorted_h.append(int(htid))
+			MahjongTile.sort_ids(sorted_h)
+			eng.hands[s] = sorted_h
+			var ri := bool(ev.get("riichi", false))
+			var tsumo_giri := bool(ev.get("tsumogiri", tid == eng.drawn_tile_id))
+			if ri:
+				eng.is_riichi[s] = true
+				eng.riichi_discard_index[s] = (eng.discards[s] as Array).size()
+				eng.is_double_riichi[s] = eng.first_turn_intact and eng.turns_taken[s] == 0
+				eng.ippatsu_active[s] = true
+			else:
+				eng.ippatsu_active[s] = false
+			(eng.discards[s] as Array).append({
+				"tile_id": tid,
+				"is_riichi_tile": ri,
+				"is_tsumogiri": tsumo_giri,
+				"called": false,
+			})
+			eng.turns_taken[s] += 1
+			eng.drawn_tile_id = -1
+			eng.rinshan_pending = false
+			eng.forbidden_discard_types.clear()
+			eng.last_discard_tile_id = tid
+			eng.last_discard_seat = s
+			eng.phase = MatchEngine.Phase.WAIT_CLAIMS
+			if ev.has("scores"):
+				var sc_arr: Array = ev["scores"]
+				for si in range(mini(sc_arr.size(), pcount)):
+					eng.scores[si] = int(sc_arr[si])
+			if ev.has("riichi_sticks"):
+				eng.riichi_sticks = int(ev["riichi_sticks"])
+			var all_took := true
+			for si in range(pcount):
+				if eng.turns_taken[si] == 0:
+					all_took = false
+					break
+			if all_took:
+				eng.first_turn_intact = false
+		"chi", "pon", "daiminkan":
+			var s := int(ev.get("seat", 0))
+			var fs := int(ev.get("from", 0))
+			var ctid := int(ev.get("called_tile", -1))
+			var mtiles: Array[int] = []
+			for t in ev.get("tiles", []):
+				var ti := int(t)
+				mtiles.append(ti)
+				if ti != ctid:
+					(eng.hands[s] as Array).erase(ti)
+			var f_disc: Array = eng.discards[fs]
+			if not f_disc.is_empty():
+				f_disc[-1]["called"] = true
+			(eng.melds[s] as Array).append({"type": etype, "tiles": mtiles, "from": fs, "called_tile": ctid})
+			eng.first_turn_intact = false
+			for si in range(pcount):
+				eng.ippatsu_active[si] = false
+			eng.turn_seat = s
+			eng.drawn_tile_id = -1
+			eng.forbidden_discard_types.clear()
+			if etype == "pon":
+				eng.forbidden_discard_types.append(ctid >> 2)
+			elif etype == "chi":
+				var ct := ctid >> 2
+				eng.forbidden_discard_types.append(ct)
+				var other_t: Array[int] = []
+				for ti in mtiles:
+					if ti != ctid:
+						other_t.append(ti >> 2)
+				if other_t.size() == 2:
+					other_t.sort()
+					var suit_c := ct / 9
+					if other_t[0] == ct + 1 and other_t[1] == ct + 2 and (ct % 9) <= 5 and (ct + 3) / 9 == suit_c:
+						eng.forbidden_discard_types.append(ct + 3)
+					elif other_t[0] == ct - 2 and other_t[1] == ct - 1 and (ct % 9) >= 3 and (ct - 3) / 9 == suit_c:
+						eng.forbidden_discard_types.append(ct - 3)
+			elif etype == "daiminkan":
+				eng.total_kans += 1
+			eng.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+		"kan":
+			var s := int(ev.get("seat", 0))
+			var kkind := str(ev.get("kan_kind", ""))
+			var ktiles: Array[int] = []
+			for t in ev.get("tiles", []):
+				ktiles.append(int(t))
+			if ev.has("dora_indicators"):
+				var d_inds: Array = ev["dora_indicators"]
+				eng.dora_count = maxi(1, mini(d_inds.size(), 5))
+				for i in range(mini(d_inds.size(), 5)):
+					eng.dead_wall[4 + i] = int(d_inds[i])
+			if kkind == "ankan":
+				for t in ktiles:
+					(eng.hands[s] as Array).erase(t)
+				(eng.melds[s] as Array).append({"type": "ankan", "tiles": ktiles})
+			elif kkind == "shouminkan" and not ktiles.is_empty():
+				var kt := ktiles[-1]
+				(eng.hands[s] as Array).erase(kt)
+				for m in eng.melds[s]:
+					if m["type"] == "pon" and MahjongTile.type_of(int(m["tiles"][0])) == (kt >> 2):
+						m["type"] = "shouminkan"
+						(m["tiles"] as Array).append(kt)
+						break
+			eng.total_kans += 1
+			eng.first_turn_intact = false
+			for si in range(pcount):
+				eng.ippatsu_active[si] = false
+			eng.drawn_tile_id = -1
+		"kita":
+			var s := int(ev.get("seat", 0))
+			var tid := int(ev.get("tile", -1))
+			(eng.hands[s] as Array).erase(tid)
+			(eng.kitas[s] as Array).append(tid)
+			eng.first_turn_intact = false
+			for si in range(pcount):
+				eng.ippatsu_active[si] = false
+			eng.drawn_tile_id = -1
+		"tsumo", "ron", "round_draw", "abort":
+			eng.phase = MatchEngine.Phase.ROUND_OVER
+			if ev.has("scores"):
+				var sc_arr: Array = ev["scores"]
+				for si in range(mini(sc_arr.size(), pcount)):
+					eng.scores[si] = int(sc_arr[si])
+	return wall_rem
+
+static func build_engine_at(round_data: Dictionary, step_idx: int) -> MatchEngine:
+	var rs: Dictionary = round_data.get("start", {})
+	var steps: Array = round_data.get("steps", [])
+	var init := _init_engine_from_start(rs, step_idx)
+	var eng: MatchEngine = init["eng"]
+	var wall_rem: int = int(init["wall_rem"])
+	var n := mini(step_idx, steps.size())
+	for idx in range(n):
+		wall_rem = _apply_replay_event(eng, steps[idx], wall_rem)
+	eng.wall.resize(maxi(0, wall_rem))
 	return eng
 
 static func _extract_actual_self_action(ev: Dictionary) -> Dictionary:
@@ -319,24 +325,50 @@ func get_decision_steps(seat: int) -> Array[int]:
 		return _decision_steps[seat]
 	var out: Array[int] = []
 	var steps: Array = _round_data.get("steps", [])
+	if steps.size() < 2:
+		_decision_steps[seat] = out
+		_scan_cursor[seat] = 0
+		return out
+
+	var rs: Dictionary = _round_data.get("start", {})
+	var init := _init_engine_from_start(rs, 0)
+	var eng: MatchEngine = init["eng"]
+	var wall_rem: int = int(init["wall_rem"])
+
 	for idx in range(1, steps.size()):
 		var prev_ev: Dictionary = steps[idx - 1]
 		var next_ev: Dictionary = steps[idx]
+		wall_rem = _apply_replay_event(eng, prev_ev, wall_rem)
+		eng.wall.resize(maxi(0, wall_rem))
+
 		var ptype := str(prev_ev.get("event", ""))
 		var pseat := int(prev_ev.get("seat", -1))
 		var ntype := str(next_ev.get("event", ""))
 		var nseat := int(next_ev.get("seat", -1))
 		if ptype == "draw" and prev_ev.has("tenpai"):
 			continue
-		# Self decision: seat just drew or called chi/pon and next event is seat's discard or kita
+		if seat < 0 or seat >= eng.player_count or eng.is_riichi[seat]:
+			continue
+
+		# Self decision: seat just drew or called chi/pon and actually chooses a discard/riichi/kita
 		if (ptype == "draw" or ptype == "chi" or ptype == "pon") and pseat == seat:
 			if nseat == seat and (ntype == "discard" or ntype == "kita"):
-				out.append(idx)
-		# Potential claim decision: another seat just discarded
+				var acts := eng.get_self_actions(seat)
+				if not bool(acts.get("can_tsumo", false)):
+					out.append(idx)
+		# Genuine claim decision: another seat discarded and `seat` actually had a legal chi/pon/kan option
 		elif ptype == "discard" and pseat != seat:
 			if ntype in ["ron", "pon", "daiminkan"] and nseat != seat:
 				continue
-			out.append(idx)
+			if wall_rem > 0:
+				eng.phase = MatchEngine.Phase.WAIT_CLAIMS
+				eng.last_discard_seat = pseat
+				eng.last_discard_tile_id = int(prev_ev.get("tile", -1))
+				eng.chankan_mode = false
+				var opts := eng.get_claim_options(seat)
+				if bool(opts.get("has_any", false)) and not bool(opts.get("can_ron", false)):
+					out.append(idx)
+
 	_decision_steps[seat] = out
 	_scan_cursor[seat] = 0
 	return out

@@ -109,7 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	var border_col := Color("#7c8aa3") if in_match_mode else NeonStyle.NEON_GREEN
-	var panel_h := 412.0 if not in_match_mode else 396.0
+	var panel_h := 436.0 if not in_match_mode else 424.0
 	var panel_y := (540.0 - panel_h) * 0.5
 	_panel = PanelContainer.new()
 	_panel.name = "SettingsPanel"
@@ -273,7 +273,7 @@ func _build_page_audio(host: Control) -> void:
 	vb.add_child(_sound_ctrl["row"])
 
 func _build_page_appearance(host: Control) -> void:
-	var vb := _make_page(host, "appearance", 9)
+	var vb := _make_page(host, "appearance", 6)
 
 	_style_lbl = Label.new()
 	NeonStyle.apply_label(_style_lbl, 12, NeonStyle.NEON_CYAN)
@@ -284,7 +284,7 @@ func _build_page_appearance(host: Control) -> void:
 	vb.add_child(style_row)
 	for sid: String in Settings.TABLE_STYLES:
 		var acc := NeonStyle.NEON_CYAN if sid == "hd" else NeonStyle.NEON_AMBER
-		var b := NeonStyle.make_button("", acc, Vector2(0, 34), 12)
+		var b := NeonStyle.make_button("", acc, Vector2(0, 30), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_s := sid
 		b.pressed.connect(func():
@@ -301,23 +301,15 @@ func _build_page_appearance(host: Control) -> void:
 	NeonStyle.apply_label(_style_desc_lbl, 12, Color("#9bb0cc"))
 	vb.add_child(_style_desc_lbl)
 
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 2)
-	vb.add_child(gap)
-
 	_tile_color_lbl = Label.new()
 	NeonStyle.apply_label(_tile_color_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_tile_color_lbl)
 
-	_tc_ctrl = NeonStyle.make_tile_color_row(32, func():
+	_tc_ctrl = NeonStyle.make_tile_color_row(26, func():
 		settings_updated.emit()
 	)
 	_tile_color_buttons = _tc_ctrl["buttons"]
 	vb.add_child(_tc_ctrl["row"])
-
-	var gap2 := Control.new()
-	gap2.custom_minimum_size = Vector2(0, 2)
-	vb.add_child(gap2)
 
 	_contrast_lbl = Label.new()
 	NeonStyle.apply_label(_contrast_lbl, 12, NeonStyle.NEON_GREEN)

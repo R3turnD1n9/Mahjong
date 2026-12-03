@@ -12,6 +12,7 @@ const WOOD_DARK := Color("#2e1812")
 const WOOD_MID := Color("#4b261b")
 const NEON_CYAN := Color("#38e8ff")
 const NEON_AMBER := Color("#ffb84d")
+const NEON_PURPLE := Color("#b86bff")
 const NEON_MAGENTA := Color("#ff62c8")
 const NEON_CRIMSON := Color("#ff3b5c")
 const NEON_GREEN := Color("#3de896")
@@ -71,6 +72,66 @@ static var _gear_tex_cache: Dictionary = {}
 static var _question_tex_cache: Dictionary = {}
 static var _power_tex_cache: Dictionary = {}
 static var _close_x_tex_cache: Dictionary = {}
+static var _play_tex_cache: Dictionary = {}
+static var _pause_tex_cache: Dictionary = {}
+
+static func get_play_icon(col: Color = Color("#f4f6fb")) -> ImageTexture:
+	var key := col.to_html(true)
+	if _play_tex_cache.has(key):
+		return _play_tex_cache[key]
+	var im := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var rows := [
+		"............",
+		"..##........",
+		"..####......",
+		"..######....",
+		"..########..",
+		"..#########.",
+		"..#########.",
+		"..########..",
+		"..######....",
+		"..####......",
+		"..##........",
+		"............",
+	]
+	for y in range(12):
+		var r: String = rows[y]
+		for x in range(12):
+			if r[x] == "#":
+				im.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(im)
+	_play_tex_cache[key] = tex
+	return tex
+
+static func get_pause_icon(col: Color = Color("#f4f6fb")) -> ImageTexture:
+	var key := col.to_html(true)
+	if _pause_tex_cache.has(key):
+		return _pause_tex_cache[key]
+	var im := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var rows := [
+		"............",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"..###..###..",
+		"............",
+	]
+	for y in range(12):
+		var r: String = rows[y]
+		for x in range(12):
+			if r[x] == "#":
+				im.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(im)
+	_pause_tex_cache[key] = tex
+	return tex
 
 static func apply_label(lbl: Label, size: int = 12, color: Color = TEXT_MAIN) -> void:
 	lbl.add_theme_font_size_override("font_size", snap_font_size(size))
@@ -588,9 +649,11 @@ static func make_language_row(compact: bool = false, height: int = 25, on_change
 	return {"row": row, "buttons": buttons, "sync": sync_fn}
 
 static func make_tile_color_row(height: int = 25, on_changed: Callable = Callable()) -> Dictionary:
-	## Shared 4-color tile back selector (green / blue / yellow / pink).
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	## Shared 6-color tile back selector (green / blue / yellow / pink / purple / red) in a crisp 3x2 grid.
+	var row := GridContainer.new()
+	row.columns = 3
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	var buttons: Dictionary = {}
 	var sync_fn := func() -> void:
 		for cid: String in Settings.TILE_BACK_COLORS:

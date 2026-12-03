@@ -25,16 +25,29 @@ var _scan_cooldown: float = 0.0
 var _last_summary_sig: String = ""
 var _confirm_clear_all: bool = false
 
-var _step_lbl: Label
+var _step_btn: Button
+var _step_picker_overlay: ColorRect = null
+var _step_picker_scroll: ScrollContainer = null
+var _step_picker_list_vb: VBoxContainer = null
+var _step_picker_btns: Array[Button] = []
+var _step_picker_meta: Array[Dictionary] = []
+var _picker_next_row: int = 0
+var _picker_last_cur_step: int = -1
+var _picker_built_round: int = -1
+var _picker_styles: Dictionary = {}
+var _round_states: Array[Dictionary] = []
+var _round_states_idx: int = -1
+var _warmup_stage: int = 0
 var _play_btn: Button
+var _play_icon_tr: TextureRect
+var _play_lbl: Label
+var _speed_btn: Button
 var _reveal_hands_btn: Button
 var _ai_toggle_btn: Button
 var _arena: PanelContainer
 var _ai_panel: PanelContainer
 var _ai_rate_lbl: Label
 var _ai_body_box: VBoxContainer
-var _ai_prev_err_btn: Button
-var _ai_next_err_btn: Button
 
 var _hl_tile_nodes: Array[Dictionary] = [] # {"node": TextureRect, "type": int, "base_mod": Color}
 var _wait_bar: PanelContainer = null
@@ -51,6 +64,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _step_picker_overlay != null and is_instance_valid(_step_picker_overlay) and _step_picker_overlay.visible:
+			if event.keycode == KEY_ESCAPE:
+				_close_step_picker()
+				get_viewport().set_input_as_handled()
+			return
 		if event.keycode == KEY_ESCAPE:
 			close_modal()
 			get_viewport().set_input_as_handled()
@@ -68,10 +86,22 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if not visible or _rounds.is_empty():
 		return
-	if _ai_enabled and _ai_panel != null and is_instance_valid(_ai_panel):
+	# Staged post-entry warmup: viewer renders immediately on frame 0, then caches warm incrementally
+	if _warmup_stage == 1:
+		_precache_round_states(_cur_round_idx)
+		_warmup_stage = 2
+	elif _warmup_stage == 2:
+		_analyzer.get_decision_steps(_analysis_seat)
+		_init_step_picker_shell()
+		_warmup_stage = 3
+		_refresh_ai_summary_header()
+	elif _warmup_stage == 3:
+		if _pump_step_picker_rows(28):
+			_warmup_stage = 4
+	elif _ai_enabled and not _playing and _ai_panel != null and is_instance_valid(_ai_panel):
 		_scan_cooldown -= delta
 		if _scan_cooldown <= 0.0:
-			_scan_cooldown = 0.03
+			_scan_cooldown = 0.025
 			var summary := _analyzer.get_round_summary(_analysis_seat)
 			if not bool(summary["done"]):
 				_analyzer.step_background_scan(_analysis_seat, 1)
@@ -112,6 +142,10 @@ func open_replays() -> void:
 	_show_list_view()
 
 func close_modal() -> void:
+	_destroy_step_picker()
+	_round_states.clear()
+	_round_states_idx = -1
+	_warmup_stage = 0
 	_playing = false
 	_confirm_clear_all = false
 	visible = false
@@ -121,6 +155,8 @@ func _clear_root() -> void:
 		c.queue_free()
 
 func _show_list_view() -> void:
+	_destroy_step_picker()
+	_warmup_stage = 0
 	theme = I18n.get_theme()
 	_clear_root()
 
@@ -280,17 +316,18 @@ func _show_list_view() -> void:
 			_replays_meta = StatsManager.list_replays()
 			_show_list_view()
 		)
+		var x_center := CenterContainer.new()
+		x_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+		x_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		del_b.add_child(x_center)
 		var x_icon := TextureRect.new()
 		x_icon.texture = NeonStyle.get_close_x_icon(NeonStyle.NEON_CRIMSON)
-		x_icon.set_anchors_preset(Control.PRESET_CENTER)
 		x_icon.custom_minimum_size = Vector2(18, 18)
-		x_icon.size = Vector2(18, 18)
-		x_icon.position = Vector2(-9, -9)
 		x_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		x_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		x_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		x_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		del_b.add_child(x_icon)
+		x_center.add_child(x_icon)
 		row.add_child(del_b)
 		list_vb.add_child(card)
 
@@ -324,7 +361,33 @@ func _open_replay_file(path: String) -> void:
 	_playing = false
 	_show_viewer()
 
+func _player_seat() -> int:
+	var pcount: int = int(_rounds[_cur_round_idx]["start"].get("player_count", 4)) if not _rounds.is_empty() else int(_current_data.get("player_count", 4))
+	return clampi(int(_current_data.get("local_seat", 0)), 0, maxi(0, pcount - 1))
+
+func _apply_speed_btn_style() -> void:
+	if _speed_btn == null or not is_instance_valid(_speed_btn):
+		return
+	var is_fast := _play_speed >= 1.5
+	var acc := NeonStyle.NEON_AMBER if is_fast else NeonStyle.NEON_CYAN
+	_speed_btn.text = "x2" if is_fast else "x1"
+	_speed_btn.tooltip_text = "x2" if is_fast else "x1"
+	NeonStyle.apply_button_style(_speed_btn, acc, 12)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb := _speed_btn.get_theme_stylebox(st_name) as StyleBoxFlat
+		if sb != null:
+			sb.content_margin_left = 0
+			sb.content_margin_right = 0
+
+func _toggle_speed() -> void:
+	SfxManager.play("hover")
+	_play_speed = 2.0 if _play_speed < 1.5 else 1.0
+	_apply_speed_btn_style()
+
 func _show_viewer() -> void:
+	_destroy_step_picker()
+	_round_states.clear()
+	_round_states_idx = -1
 	theme = I18n.get_theme()
 	_clear_root()
 	_ai_panel = null
@@ -333,8 +396,9 @@ func _show_viewer() -> void:
 	_last_summary_sig = ""
 
 	var pcount: int = int(_rounds[_cur_round_idx]["start"].get("player_count", 4))
-	_analysis_seat = clampi(_analysis_seat, 0, pcount - 1)
+	_analysis_seat = _player_seat()
 	_analyzer.bind_round(_rounds[_cur_round_idx], "%s:%d" % [_current_path, _cur_round_idx])
+	_warmup_stage = 1
 
 	# Top bar: Back to list + Round selector tabs + AI Review Toggle + Speed + Close
 	var top := HBoxContainer.new()
@@ -390,6 +454,7 @@ func _show_viewer() -> void:
 		_reveal_all_hands = not _reveal_all_hands
 		_reveal_hands_btn.text = "%s: %s" % [I18n.t("replay_reveal_hands"), "ON" if _reveal_all_hands else "OFF"]
 		NeonStyle.apply_button_style(_reveal_hands_btn, NeonStyle.NEON_AMBER if _reveal_all_hands else Color("#3a4966"), 12)
+		_refresh_step_picker_privacy()
 		_render_board()
 	)
 	top.add_child(_reveal_hands_btn)
@@ -435,7 +500,7 @@ func _show_viewer() -> void:
 	ctrl.add_theme_constant_override("separation", 8)
 	_root_vb.add_child(ctrl)
 
-	var start_b := NeonStyle.make_button(I18n.t("replay_start"), NeonStyle.NEON_CYAN, Vector2(88, 28), 12)
+	var start_b := NeonStyle.make_button(I18n.t("replay_start"), NeonStyle.NEON_CRIMSON, Vector2(88, 28), 12)
 	start_b.pressed.connect(func():
 		_playing = false
 		_cur_step_idx = 0
@@ -447,15 +512,40 @@ func _show_viewer() -> void:
 	prev_b.pressed.connect(func(): _step_delta(-1))
 	ctrl.add_child(prev_b)
 
-	_play_btn = NeonStyle.make_button(I18n.t("replay_play"), NeonStyle.NEON_GREEN, Vector2(104, 28), 12)
+	_play_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(98, 28), 12)
 	_play_btn.pressed.connect(_toggle_play)
+	var play_hb := HBoxContainer.new()
+	play_hb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	play_hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	play_hb.add_theme_constant_override("separation", 6)
+	play_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_play_btn.add_child(play_hb)
+	_play_icon_tr = TextureRect.new()
+	_play_icon_tr.custom_minimum_size = Vector2(12, 12)
+	_play_icon_tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_play_icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_play_icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_play_icon_tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_play_icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play_hb.add_child(_play_icon_tr)
+	_play_lbl = Label.new()
+	_play_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_play_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_play_lbl, 12, NeonStyle.TEXT_MAIN)
+	play_hb.add_child(_play_lbl)
 	ctrl.add_child(_play_btn)
+
+	_speed_btn = NeonStyle.make_button("x1", NeonStyle.NEON_CYAN, Vector2(28, 28), 12)
+	_speed_btn.size = Vector2(28, 28)
+	_speed_btn.pressed.connect(_toggle_speed)
+	_apply_speed_btn_style()
+	ctrl.add_child(_speed_btn)
 
 	var next_b := NeonStyle.make_button(I18n.t("replay_next"), NeonStyle.NEON_CYAN, Vector2(96, 28), 12)
 	next_b.pressed.connect(func(): _step_delta(1))
 	ctrl.add_child(next_b)
 
-	var end_b := NeonStyle.make_button(I18n.t("replay_end"), NeonStyle.NEON_AMBER, Vector2(88, 28), 12)
+	var end_b := NeonStyle.make_button(I18n.t("replay_end"), NeonStyle.NEON_CRIMSON, Vector2(88, 28), 12)
 	end_b.pressed.connect(func():
 		_playing = false
 		_cur_step_idx = _rounds[_cur_round_idx]["steps"].size()
@@ -463,13 +553,303 @@ func _show_viewer() -> void:
 	)
 	ctrl.add_child(end_b)
 
-	_step_lbl = Label.new()
-	_step_lbl.custom_minimum_size = Vector2(120, 0)
-	_step_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	NeonStyle.apply_label(_step_lbl, 12, Color.WHITE)
-	ctrl.add_child(_step_lbl)
+	_step_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(124, 28), 12)
+	_step_btn.tooltip_text = I18n.t("replay_jump_tip")
+	_step_btn.pressed.connect(_open_step_picker)
+	ctrl.add_child(_step_btn)
 
 	_render_board()
+
+func _get_picker_style_pack(kind: String) -> Dictionary:
+	if _picker_styles.has(kind):
+		return _picker_styles[kind]
+	var acc := Color("#283a5c")
+	var font_col := NeonStyle.TEXT_MAIN
+	if kind == "cur":
+		acc = NeonStyle.NEON_AMBER
+		font_col = NeonStyle.NEON_AMBER
+	elif kind == "dec":
+		acc = NeonStyle.NEON_CYAN
+		font_col = NeonStyle.NEON_CYAN
+	var normal := NeonStyle.panel(acc, Color(acc.r * 0.14 + 0.05, acc.g * 0.14 + 0.06, acc.b * 0.14 + 0.10, 0.96), 1 if kind == "normal" else 2, 3)
+	var hover := NeonStyle.panel(acc.lightened(0.28), Color(acc.r * 0.28 + 0.07, acc.g * 0.28 + 0.08, acc.b * 0.28 + 0.12, 0.98), 2, 3)
+	var pressed := NeonStyle.panel(Color.WHITE, Color(acc.r * 0.42, acc.g * 0.42, acc.b * 0.42, 1.0), 2, 3)
+	for sb in [normal, hover, pressed]:
+		sb.content_margin_left = 10
+		sb.content_margin_right = 10
+		sb.shadow_size = 0
+	var pack := {"normal": normal, "hover": hover, "pressed": pressed, "font_col": font_col}
+	_picker_styles[kind] = pack
+	return pack
+
+func _destroy_step_picker() -> void:
+	if _step_picker_overlay != null and is_instance_valid(_step_picker_overlay):
+		_step_picker_overlay.queue_free()
+	_step_picker_overlay = null
+	_step_picker_scroll = null
+	_step_picker_list_vb = null
+	_step_picker_btns.clear()
+	_step_picker_meta.clear()
+	_picker_next_row = 0
+	_picker_last_cur_step = -1
+	_picker_built_round = -1
+
+func _close_step_picker() -> void:
+	if _step_picker_overlay != null and is_instance_valid(_step_picker_overlay):
+		_step_picker_overlay.visible = false
+
+func _apply_picker_row_visual(step_i: int, is_cur: bool) -> void:
+	if step_i < 0 or step_i >= _step_picker_btns.size() or step_i >= _step_picker_meta.size():
+		return
+	var btn: Button = _step_picker_btns[step_i]
+	if not is_instance_valid(btn):
+		return
+	var meta: Dictionary = _step_picker_meta[step_i]
+	var is_dec: bool = bool(meta["is_dec"])
+	var kind := "cur" if is_cur else ("dec" if is_dec else "normal")
+	var pack := _get_picker_style_pack(kind)
+	btn.add_theme_stylebox_override("normal", pack["normal"])
+	btn.add_theme_stylebox_override("hover", pack["hover"])
+	btn.add_theme_stylebox_override("pressed", pack["pressed"])
+	btn.add_theme_color_override("font_color", pack["font_col"])
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	btn.add_theme_color_override("font_pressed_color", Color.WHITE)
+	var desc: String = str(meta["desc_reveal"]) if _reveal_all_hands else str(meta["desc_hidden"])
+	var prefix := "[%s] " % I18n.t("replay_step_cur_tag") if is_cur else ("★ " if is_dec else "  ")
+	btn.text = "%s%s   %s" % [prefix, str(meta["left"]), desc]
+
+func _refresh_step_picker_privacy() -> void:
+	if _step_picker_overlay == null or not is_instance_valid(_step_picker_overlay):
+		return
+	for i in range(_step_picker_btns.size()):
+		if bool(_step_picker_meta[i].get("privacy_sensitive", false)):
+			_apply_picker_row_visual(i, i == _picker_last_cur_step)
+
+func _init_step_picker_shell() -> void:
+	if _rounds.is_empty() or _cur_round_idx < 0 or _cur_round_idx >= _rounds.size():
+		return
+	if _step_picker_overlay != null and is_instance_valid(_step_picker_overlay) and _picker_built_round == _cur_round_idx:
+		return
+	_destroy_step_picker()
+	_picker_built_round = _cur_round_idx
+
+	var r: Dictionary = _rounds[_cur_round_idx]
+	var rs: Dictionary = r["start"]
+	var steps: Array = r["steps"]
+	var aka: bool = bool(rs.get("aka_dora_enabled", true))
+	var pcount: int = int(rs.get("player_count", 4))
+	var pseat: int = _player_seat()
+
+	var dstep_set: Dictionary = {}
+	for sidx in _analyzer.get_decision_steps(pseat):
+		dstep_set[int(sidx)] = true
+
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.02, 0.04, 0.09, 0.72)
+	overlay.position = Vector2.ZERO
+	overlay.size = Vector2(960, 540)
+	overlay.visible = false
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_close_step_picker()
+	)
+	add_child(overlay)
+	_step_picker_overlay = overlay
+
+	var win := PanelContainer.new()
+	win.position = Vector2(240, 62)
+	win.size = Vector2(480, 416)
+	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	win.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#0d1526", 0.99), 2, 10))
+	overlay.add_child(win)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	win.add_child(vb)
+
+	# Sub-window header
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	vb.add_child(hdr)
+
+	var r_title := I18n.t("round_fmt", {"wind": I18n.t("wind_%d" % int(rs.get("round_wind", 0))), "num": int(rs.get("round_index", 0)) + 1})
+	var ttl := Label.new()
+	ttl.text = "%s  ·  %s" % [I18n.t("replay_jump_title"), r_title]
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	NeonStyle.apply_label(ttl, 14, NeonStyle.NEON_AMBER)
+	hdr.add_child(ttl)
+
+	var close_b := NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(26, 26), 12)
+	close_b.size = Vector2(26, 26)
+	close_b.tooltip_text = I18n.t("menu_close")
+	close_b.pressed.connect(func():
+		SfxManager.play("hover")
+		_close_step_picker()
+	)
+	var x_center := CenterContainer.new()
+	x_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	x_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	close_b.add_child(x_center)
+	var x_ic := TextureRect.new()
+	x_ic.texture = NeonStyle.get_close_x_icon(NeonStyle.NEON_CRIMSON)
+	x_ic.custom_minimum_size = Vector2(14, 14)
+	x_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	x_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	x_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	x_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	x_center.add_child(x_ic)
+	hdr.add_child(close_b)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	_step_picker_scroll = scroll
+
+	var list_vb := VBoxContainer.new()
+	list_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_vb.add_theme_constant_override("separation", 3)
+	scroll.add_child(list_vb)
+	_step_picker_list_vb = list_vb
+
+	# Precompute lightweight metadata rows (buttons are created incrementally per frame)
+	var start_lbl := I18n.t("replay_start").replace("|◀ ", "").replace("|◀", "").strip_edges()
+	_step_picker_meta.append({
+		"left": I18n.t("replay_turn_step_fmt", {"t": 0, "s": 0}),
+		"desc_hidden": start_lbl,
+		"desc_reveal": start_lbl,
+		"is_dec": false,
+		"privacy_sensitive": false,
+	})
+
+	var turns_taken: Array[int] = [0, 0, 0, 0]
+	var cur_turn := 1
+	for idx in range(1, steps.size() + 1):
+		var ev: Dictionary = steps[idx - 1]
+		var etype := str(ev.get("event", ""))
+		if etype == "draw" and ev.has("tenpai"):
+			etype = "round_draw"
+		var s := clampi(int(ev.get("seat", 0)), 0, maxi(0, pcount - 1))
+		if etype in ["draw", "discard", "chi", "pon", "daiminkan", "kan", "kita"]:
+			cur_turn = maxi(cur_turn, turns_taken[s] + 1)
+
+		var desc_hidden := ""
+		var desc_reveal := ""
+		var priv := false
+		match etype:
+			"draw":
+				var tid := int(ev.get("tile", -1))
+				var full_t := "%s %s %s" % [_seat_name(s), I18n.t("replay_ev_draw"), MahjongTile.code_of(tid, aka)] if tid >= 0 else "%s %s" % [_seat_name(s), I18n.t("replay_ev_draw")]
+				desc_reveal = full_t
+				if s == pseat:
+					desc_hidden = full_t
+				else:
+					desc_hidden = "%s %s" % [_seat_name(s), I18n.t("replay_ev_draw")]
+					priv = true
+			"discard":
+				var tid := int(ev.get("tile", -1))
+				var ri := bool(ev.get("riichi", false))
+				desc_hidden = "%s %s %s%s" % [
+					_seat_name(s),
+					I18n.t("replay_ev_discard"),
+					MahjongTile.code_of(tid, aka) if tid >= 0 else "",
+					(" [%s]" % I18n.t("act_riichi")) if ri else "",
+				]
+				desc_reveal = desc_hidden
+			"chi", "pon", "daiminkan":
+				desc_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_" + ("kan" if etype == "daiminkan" else etype))]
+				desc_reveal = desc_hidden
+			"kan":
+				desc_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_kan")]
+				desc_reveal = desc_hidden
+			"kita":
+				desc_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_kita")]
+				desc_reveal = desc_hidden
+			"tsumo":
+				desc_hidden = "%s · %s" % [_seat_name(s), I18n.t("res_tsumo")]
+				desc_reveal = desc_hidden
+			"ron":
+				desc_hidden = I18n.t("res_ron")
+				desc_reveal = desc_hidden
+			"round_draw":
+				desc_hidden = I18n.t("res_draw")
+				desc_reveal = desc_hidden
+			"abort":
+				desc_hidden = I18n.t(str(ev.get("reason", "res_draw")))
+				desc_reveal = desc_hidden
+			_:
+				desc_hidden = etype
+				desc_reveal = etype
+
+		_step_picker_meta.append({
+			"left": I18n.t("replay_turn_step_fmt", {"t": cur_turn, "s": idx}),
+			"desc_hidden": desc_hidden,
+			"desc_reveal": desc_reveal,
+			"is_dec": dstep_set.has(idx),
+			"privacy_sensitive": priv,
+		})
+		if etype == "discard":
+			turns_taken[s] += 1
+
+	_picker_next_row = 0
+	_picker_last_cur_step = _cur_step_idx
+
+func _pump_step_picker_rows(budget: int) -> bool:
+	if _step_picker_list_vb == null or not is_instance_valid(_step_picker_list_vb):
+		return true
+	var total := _step_picker_meta.size()
+	var end_i := mini(total, _picker_next_row + budget)
+	var fs := NeonStyle.snap_font_size(12)
+	for step_i in range(_picker_next_row, end_i):
+		var row_btn := Button.new()
+		row_btn.custom_minimum_size = Vector2(0, 26)
+		row_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row_btn.clip_text = true
+		row_btn.focus_mode = Control.FOCUS_NONE
+		row_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		row_btn.add_theme_font_size_override("font_size", fs)
+		var cap_step := step_i
+		row_btn.pressed.connect(func():
+			SfxManager.play("hover")
+			_cur_step_idx = cap_step
+			_close_step_picker()
+			_render_board()
+		)
+		_step_picker_btns.append(row_btn)
+		_apply_picker_row_visual(step_i, step_i == _picker_last_cur_step)
+		_step_picker_list_vb.add_child(row_btn)
+	_picker_next_row = end_i
+	return _picker_next_row >= total
+
+func _ensure_step_picker_built() -> void:
+	_init_step_picker_shell()
+	if _picker_next_row < _step_picker_meta.size():
+		_pump_step_picker_rows(_step_picker_meta.size())
+	if _warmup_stage > 0 and _warmup_stage < 4:
+		_warmup_stage = 4
+
+func _open_step_picker() -> void:
+	if _rounds.is_empty():
+		return
+	SfxManager.play("hover")
+	_playing = false
+	_update_playback_labels()
+	_ensure_step_picker_built()
+	if _step_picker_overlay == null or not is_instance_valid(_step_picker_overlay):
+		return
+	if _picker_last_cur_step != _cur_step_idx:
+		var old_s := _picker_last_cur_step
+		_picker_last_cur_step = _cur_step_idx
+		_apply_picker_row_visual(old_s, false)
+		_apply_picker_row_visual(_cur_step_idx, true)
+	_step_picker_overlay.visible = true
+	var target_y := maxi(0, _cur_step_idx * 29 - 140)
+	if _step_picker_scroll != null and is_instance_valid(_step_picker_scroll):
+		_step_picker_scroll.scroll_vertical = target_y
+		_step_picker_scroll.set_deferred("scroll_vertical", target_y)
 
 func _toggle_play() -> void:
 	if _rounds.is_empty():
@@ -478,7 +858,7 @@ func _toggle_play() -> void:
 	if not _playing and _cur_step_idx >= max_s:
 		_cur_step_idx = 0
 	_playing = not _playing
-	_play_accum = 0.0
+	_play_accum = 0.42 if _playing else 0.0
 	_update_playback_labels()
 
 func _step_delta(delta: int) -> void:
@@ -488,151 +868,17 @@ func _step_delta(delta: int) -> void:
 	_render_board()
 
 func _update_playback_labels() -> void:
-	if _play_btn != null:
-		_play_btn.text = I18n.t("replay_pause") if _playing else I18n.t("replay_play")
-	if _step_lbl != null and not _rounds.is_empty():
-		_step_lbl.text = I18n.t("replay_step_fmt", {"cur": _cur_step_idx, "total": _rounds[_cur_round_idx]["steps"].size()})
+	if _play_icon_tr != null and is_instance_valid(_play_icon_tr) and _play_lbl != null and is_instance_valid(_play_lbl):
+		if _playing:
+			_play_icon_tr.texture = NeonStyle.get_pause_icon()
+			_play_lbl.text = I18n.t("replay_pause").replace("⏸ ", "").replace("⏸", "").strip_edges()
+		else:
+			_play_icon_tr.texture = NeonStyle.get_play_icon()
+			_play_lbl.text = I18n.t("replay_play").replace("▶ ", "").replace("▶", "").strip_edges()
+	if _step_btn != null and is_instance_valid(_step_btn) and not _rounds.is_empty():
+		_step_btn.text = I18n.t("replay_step_fmt", {"cur": _cur_step_idx, "total": _rounds[_cur_round_idx]["steps"].size()})
 
-func _reconstruct_state(round_idx: int, step_idx: int) -> Dictionary:
-	var r: Dictionary = _rounds[round_idx]
-	var rs: Dictionary = r["start"]
-	var pcount: int = int(rs.get("player_count", 4))
-	var aka: bool = bool(rs.get("aka_dora_enabled", true))
-	var kuitan: bool = bool(rs.get("kuitan_allowed", true))
-	var scores: Array = rs.get("scores", [25000, 25000, 25000, 25000]).duplicate()
-	var hands: Array = []
-	var raw_hands: Array = rs.get("hands", [])
-	for s in range(pcount):
-		var sh: Array = raw_hands[s].duplicate() if s < raw_hands.size() else []
-		hands.append(sh)
-	var melds: Array = [[], [], [], []]
-	var discards: Array = [[], [], [], []]
-	var kitas: Array = [[], [], [], []]
-	var is_riichi: Array[bool] = [false, false, false, false]
-	var turns_taken: Array[int] = [0, 0, 0, 0]
-	var dora_inds: Array = rs.get("dora_indicators", []).duplicate()
-	var wall_rem: int = int(rs.get("wall_remaining", 55 if pcount == 3 else 70))
-	var rsticks: int = int(rs.get("riichi_sticks", 0))
-	var drawn_seat := -1
-	var drawn_tile := -1
-	var last_discard_seat := -1
-	var last_discard_idx := -1
-	var last_ev_text := ""
-	var round_res: Dictionary = {}
-
-	var steps: Array = r["steps"]
-	var n := mini(step_idx, steps.size())
-	for idx in range(n):
-		var ev: Dictionary = steps[idx]
-		var etype := str(ev.get("event", ""))
-		# Support legacy replays where exhaustive draw was logged as "draw" with "tenpai" key
-		if etype == "draw" and ev.has("tenpai"):
-			etype = "round_draw"
-		match etype:
-			"draw":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				if tid >= 0:
-					hands[s].append(tid)
-				drawn_seat = s
-				drawn_tile = tid
-				if ev.has("wall_remaining"):
-					wall_rem = int(ev["wall_remaining"])
-				else:
-					wall_rem = maxi(0, wall_rem - 1)
-				var pov_seat := _analysis_seat if _ai_enabled else 0
-				if (_reveal_all_hands or s == pov_seat) and tid >= 0:
-					last_ev_text = "%s %s" % [_seat_name(s), MahjongTile.code_of(tid, aka)]
-				else:
-					last_ev_text = _seat_name(s)
-			"discard":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				var was_tsumogiri := bool(ev.get("tsumogiri", tid == drawn_tile))
-				hands[s].erase(tid)
-				var sorted_ints: Array[int] = []
-				for htid in hands[s]:
-					sorted_ints.append(int(htid))
-				MahjongTile.sort_ids(sorted_ints)
-				hands[s] = sorted_ints
-				var ri := bool(ev.get("riichi", false))
-				discards[s].append({
-					"tile_id": tid,
-					"is_riichi_tile": ri,
-					"is_tsumogiri": was_tsumogiri,
-					"called": false,
-				})
-				turns_taken[s] += 1
-				last_discard_seat = s
-				last_discard_idx = discards[s].size() - 1
-				if ri:
-					is_riichi[s] = true
-				if ev.has("scores"):
-					scores = ev["scores"].duplicate()
-				if ev.has("riichi_sticks"):
-					rsticks = int(ev["riichi_sticks"])
-				drawn_seat = -1
-				drawn_tile = -1
-				last_ev_text = "%s -> %s%s" % [_seat_name(s), MahjongTile.code_of(tid, aka), (" [%s]" % I18n.t("act_riichi")) if ri else ""]
-			"chi", "pon", "daiminkan":
-				var s := int(ev.get("seat", 0))
-				var fs := int(ev.get("from", 0))
-				var ctid := int(ev.get("called_tile", -1))
-				var mtiles: Array = ev.get("tiles", []).duplicate()
-				for t in mtiles:
-					if int(t) != ctid:
-						hands[s].erase(int(t))
-				if not discards[fs].is_empty():
-					discards[fs][-1]["called"] = true
-				melds[s].append({"type": etype, "tiles": mtiles, "from": fs, "called_tile": ctid})
-				drawn_seat = -1
-				drawn_tile = -1
-				last_discard_seat = -1
-				last_discard_idx = -1
-				last_ev_text = "%s [%s]" % [_seat_name(s), I18n.t("act_" + ("kan" if etype == "daiminkan" else etype))]
-			"kan":
-				var s := int(ev.get("seat", 0))
-				var kkind := str(ev.get("kan_kind", ""))
-				var ktiles: Array = ev.get("tiles", []).duplicate()
-				if ev.has("dora_indicators"):
-					dora_inds = ev["dora_indicators"].duplicate()
-				if kkind == "ankan":
-					for t in ktiles:
-						hands[s].erase(int(t))
-					melds[s].append({"type": "ankan", "tiles": ktiles, "from": s, "called_tile": -1})
-				elif kkind == "shouminkan" and not ktiles.is_empty():
-					var kt := int(ktiles[-1])
-					hands[s].erase(kt)
-					for m in melds[s]:
-						if m["type"] == "pon" and MahjongTile.type_of(int(m["tiles"][0])) == (kt >> 2):
-							m["type"] = "shouminkan"
-							m["tiles"].append(kt)
-							break
-				last_ev_text = "%s [%s]" % [_seat_name(s), I18n.t("act_kan")]
-			"kita":
-				var s := int(ev.get("seat", 0))
-				var tid := int(ev.get("tile", -1))
-				hands[s].erase(tid)
-				kitas[s].append(tid)
-				last_ev_text = "%s [%s]" % [_seat_name(s), I18n.t("act_kita")]
-			"tsumo", "ron", "round_draw", "abort":
-				if ev.has("scores"):
-					scores = ev["scores"].duplicate()
-				round_res = ev.get("result", {})
-				last_discard_seat = -1
-				last_discard_idx = -1
-				if etype == "tsumo" or etype == "ron":
-					rsticks = 0
-				if etype == "tsumo":
-					last_ev_text = "%s · %s" % [_seat_name(int(ev.get("seat", 0))), I18n.t("res_tsumo")]
-				elif etype == "ron":
-					last_ev_text = I18n.t("res_ron")
-				elif etype == "round_draw":
-					last_ev_text = I18n.t("res_draw")
-				else:
-					last_ev_text = I18n.t(str(ev.get("reason", "res_draw")))
-
-	# Compute live 1-based placement ranks (ties broken by lower seat index)
+func _compute_live_ranks(scores: Array, pcount: int) -> Array[int]:
 	var rank_order: Array[int] = []
 	for s in range(pcount):
 		rank_order.append(s)
@@ -646,33 +892,296 @@ func _reconstruct_state(round_idx: int, step_idx: int) -> Dictionary:
 	var ranks: Array[int] = [1, 2, 3, 4]
 	for ri_idx in range(rank_order.size()):
 		ranks[rank_order[ri_idx]] = ri_idx + 1
+	return ranks
 
-	return {
+func _precache_round_states(round_idx: int) -> void:
+	_round_states.clear()
+	_round_states_idx = round_idx
+	if round_idx < 0 or round_idx >= _rounds.size():
+		return
+
+	var r: Dictionary = _rounds[round_idx]
+	var rs: Dictionary = r["start"]
+	var pcount: int = int(rs.get("player_count", 4))
+	var aka: bool = bool(rs.get("aka_dora_enabled", true))
+	var kuitan: bool = bool(rs.get("kuitan_allowed", true))
+	var rwind: int = int(rs.get("round_wind", 0))
+	var rindex: int = int(rs.get("round_index", 0))
+	var dealer: int = int(rs.get("dealer", 0))
+	var honba: int = int(rs.get("honba", 0))
+	var pseat: int = _player_seat()
+
+	var scores: Array = rs.get("scores", [25000, 25000, 25000, 25000]).duplicate()
+	var ranks: Array[int] = _compute_live_ranks(scores, pcount)
+	var hands: Array = []
+	var raw_hands: Array = rs.get("hands", [])
+	for s in range(pcount):
+		hands.append(raw_hands[s].duplicate() if s < raw_hands.size() else [])
+	var melds: Array = [[], [], [], []]
+	var discards: Array = [[], [], [], []]
+	var kitas: Array = [[], [], [], []]
+	var is_riichi: Array[bool] = [false, false, false, false]
+	var turns_taken: Array[int] = [0, 0, 0, 0]
+	var dora_inds: Array = rs.get("dora_indicators", []).duplicate()
+	var wall_rem: int = int(rs.get("wall_remaining", 55 if pcount == 3 else 70))
+	var rsticks: int = int(rs.get("riichi_sticks", 0))
+	var drawn_seat := -1
+	var drawn_tile := -1
+	var last_discard_seat := -1
+	var last_discard_idx := -1
+	var last_ev_hidden := ""
+	var last_ev_reveal := ""
+	var round_res: Dictionary = {}
+
+	var st0 := {
 		"player_count": pcount,
 		"aka": aka,
 		"kuitan": kuitan,
-		"round_wind": int(rs.get("round_wind", 0)),
-		"round_index": int(rs.get("round_index", 0)),
-		"dealer": int(rs.get("dealer", 0)),
-		"honba": int(rs.get("honba", 0)),
+		"round_wind": rwind,
+		"round_index": rindex,
+		"dealer": dealer,
+		"honba": honba,
 		"riichi_sticks": rsticks,
 		"wall_remaining": wall_rem,
 		"dora_indicators": dora_inds,
 		"scores": scores,
 		"ranks": ranks,
-		"turns_taken": turns_taken,
-		"hands": hands,
-		"melds": melds,
-		"discards": discards,
-		"kitas": kitas,
-		"is_riichi": is_riichi,
+		"turns_taken": turns_taken.duplicate(),
+		"hands": hands.duplicate(),
+		"melds": melds.duplicate(),
+		"discards": discards.duplicate(),
+		"kitas": kitas.duplicate(),
+		"is_riichi": is_riichi.duplicate(),
 		"drawn_seat": drawn_seat,
 		"drawn_tile": drawn_tile,
 		"last_discard_seat": last_discard_seat,
 		"last_discard_idx": last_discard_idx,
-		"last_ev_text": last_ev_text,
+		"last_ev_hidden": last_ev_hidden,
+		"last_ev_reveal": last_ev_reveal,
+		"last_ev_text": last_ev_hidden,
 		"round_result": round_res,
 	}
+	_round_states.append(st0)
+
+	var steps: Array = r["steps"]
+	for idx in range(steps.size()):
+		var ev: Dictionary = steps[idx]
+		var etype := str(ev.get("event", ""))
+		if etype == "draw" and ev.has("tenpai"):
+			etype = "round_draw"
+		match etype:
+			"draw":
+				var s := int(ev.get("seat", 0))
+				var tid := int(ev.get("tile", -1))
+				if tid >= 0:
+					var sh: Array = hands[s].duplicate()
+					sh.append(tid)
+					hands[s] = sh
+				drawn_seat = s
+				drawn_tile = tid
+				if ev.has("wall_remaining"):
+					wall_rem = int(ev["wall_remaining"])
+				else:
+					wall_rem = maxi(0, wall_rem - 1)
+				var full_t := "%s %s" % [_seat_name(s), MahjongTile.code_of(tid, aka)] if tid >= 0 else _seat_name(s)
+				last_ev_reveal = full_t
+				last_ev_hidden = full_t if s == pseat else _seat_name(s)
+			"discard":
+				var s := int(ev.get("seat", 0))
+				var tid := int(ev.get("tile", -1))
+				var was_tsumogiri := bool(ev.get("tsumogiri", tid == drawn_tile))
+				var sh: Array = hands[s].duplicate()
+				sh.erase(tid)
+				var sorted_ints: Array[int] = []
+				for htid in sh:
+					sorted_ints.append(int(htid))
+				MahjongTile.sort_ids(sorted_ints)
+				hands[s] = sorted_ints
+				var ri := bool(ev.get("riichi", false))
+				var sd: Array = discards[s].duplicate()
+				sd.append({
+					"tile_id": tid,
+					"is_riichi_tile": ri,
+					"is_tsumogiri": was_tsumogiri,
+					"called": false,
+				})
+				discards[s] = sd
+				turns_taken[s] += 1
+				last_discard_seat = s
+				last_discard_idx = sd.size() - 1
+				if ri:
+					is_riichi[s] = true
+				if ev.has("scores"):
+					scores = ev["scores"].duplicate()
+					ranks = _compute_live_ranks(scores, pcount)
+				if ev.has("riichi_sticks"):
+					rsticks = int(ev["riichi_sticks"])
+				drawn_seat = -1
+				drawn_tile = -1
+				last_ev_hidden = "%s -> %s%s" % [_seat_name(s), MahjongTile.code_of(tid, aka), (" [%s]" % I18n.t("act_riichi")) if ri else ""]
+				last_ev_reveal = last_ev_hidden
+			"chi", "pon", "daiminkan":
+				var s := int(ev.get("seat", 0))
+				var fs := int(ev.get("from", 0))
+				var ctid := int(ev.get("called_tile", -1))
+				var mtiles: Array = ev.get("tiles", []).duplicate()
+				var sh: Array = hands[s].duplicate()
+				for t in mtiles:
+					if int(t) != ctid:
+						sh.erase(int(t))
+				hands[s] = sh
+				if not discards[fs].is_empty():
+					var fd: Array = discards[fs].duplicate()
+					var last_d: Dictionary = fd[-1].duplicate()
+					last_d["called"] = true
+					fd[-1] = last_d
+					discards[fs] = fd
+				var sm: Array = melds[s].duplicate()
+				sm.append({"type": etype, "tiles": mtiles, "from": fs, "called_tile": ctid})
+				melds[s] = sm
+				drawn_seat = -1
+				drawn_tile = -1
+				last_discard_seat = -1
+				last_discard_idx = -1
+				last_ev_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_" + ("kan" if etype == "daiminkan" else etype))]
+				last_ev_reveal = last_ev_hidden
+			"kan":
+				var s := int(ev.get("seat", 0))
+				var kkind := str(ev.get("kan_kind", ""))
+				var ktiles: Array = ev.get("tiles", []).duplicate()
+				if ev.has("dora_indicators"):
+					dora_inds = ev["dora_indicators"].duplicate()
+				if kkind == "ankan":
+					var sh: Array = hands[s].duplicate()
+					for t in ktiles:
+						sh.erase(int(t))
+					hands[s] = sh
+					var sm: Array = melds[s].duplicate()
+					sm.append({"type": "ankan", "tiles": ktiles, "from": s, "called_tile": -1})
+					melds[s] = sm
+				elif kkind == "shouminkan" and not ktiles.is_empty():
+					var kt := int(ktiles[-1])
+					var sh: Array = hands[s].duplicate()
+					sh.erase(kt)
+					hands[s] = sh
+					var sm: Array = melds[s].duplicate()
+					for mi in range(sm.size()):
+						if sm[mi]["type"] == "pon" and MahjongTile.type_of(int(sm[mi]["tiles"][0])) == (kt >> 2):
+							var nm: Dictionary = sm[mi].duplicate()
+							nm["type"] = "shouminkan"
+							var nt: Array = nm["tiles"].duplicate()
+							nt.append(kt)
+							nm["tiles"] = nt
+							sm[mi] = nm
+							break
+					melds[s] = sm
+				last_ev_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_kan")]
+				last_ev_reveal = last_ev_hidden
+			"kita":
+				var s := int(ev.get("seat", 0))
+				var tid := int(ev.get("tile", -1))
+				var sh: Array = hands[s].duplicate()
+				sh.erase(tid)
+				hands[s] = sh
+				var sk: Array = kitas[s].duplicate()
+				sk.append(tid)
+				kitas[s] = sk
+				last_ev_hidden = "%s [%s]" % [_seat_name(s), I18n.t("act_kita")]
+				last_ev_reveal = last_ev_hidden
+			"tsumo", "ron", "round_draw", "abort":
+				if ev.has("scores"):
+					scores = ev["scores"].duplicate()
+					ranks = _compute_live_ranks(scores, pcount)
+				round_res = ev.get("result", {})
+				last_discard_seat = -1
+				last_discard_idx = -1
+				if etype == "tsumo" or etype == "ron":
+					rsticks = 0
+				if etype == "tsumo":
+					last_ev_hidden = "%s · %s" % [_seat_name(int(ev.get("seat", 0))), I18n.t("res_tsumo")]
+				elif etype == "ron":
+					last_ev_hidden = I18n.t("res_ron")
+				elif etype == "round_draw":
+					last_ev_hidden = I18n.t("res_draw")
+				else:
+					last_ev_hidden = I18n.t(str(ev.get("reason", "res_draw")))
+				last_ev_reveal = last_ev_hidden
+		_round_states.append({
+			"player_count": pcount,
+			"aka": aka,
+			"kuitan": kuitan,
+			"round_wind": rwind,
+			"round_index": rindex,
+			"dealer": dealer,
+			"honba": honba,
+			"riichi_sticks": rsticks,
+			"wall_remaining": wall_rem,
+			"dora_indicators": dora_inds,
+			"scores": scores,
+			"ranks": ranks,
+			"turns_taken": turns_taken.duplicate(),
+			"hands": hands.duplicate(),
+			"melds": melds.duplicate(),
+			"discards": discards.duplicate(),
+			"kitas": kitas.duplicate(),
+			"is_riichi": is_riichi.duplicate(),
+			"drawn_seat": drawn_seat,
+			"drawn_tile": drawn_tile,
+			"last_discard_seat": last_discard_seat,
+			"last_discard_idx": last_discard_idx,
+			"last_ev_hidden": last_ev_hidden,
+			"last_ev_reveal": last_ev_reveal,
+			"last_ev_text": last_ev_hidden,
+			"round_result": round_res,
+		})
+
+func _build_step0_state(round_idx: int) -> Dictionary:
+	var r: Dictionary = _rounds[round_idx]
+	var rs: Dictionary = r["start"]
+	var pcount: int = int(rs.get("player_count", 4))
+	var scores: Array = rs.get("scores", [25000, 25000, 25000, 25000]).duplicate()
+	var hands: Array = []
+	var raw_hands: Array = rs.get("hands", [])
+	for s in range(pcount):
+		hands.append(raw_hands[s].duplicate() if s < raw_hands.size() else [])
+	return {
+		"player_count": pcount,
+		"aka": bool(rs.get("aka_dora_enabled", true)),
+		"kuitan": bool(rs.get("kuitan_allowed", true)),
+		"round_wind": int(rs.get("round_wind", 0)),
+		"round_index": int(rs.get("round_index", 0)),
+		"dealer": int(rs.get("dealer", 0)),
+		"honba": int(rs.get("honba", 0)),
+		"riichi_sticks": int(rs.get("riichi_sticks", 0)),
+		"wall_remaining": int(rs.get("wall_remaining", 55 if pcount == 3 else 70)),
+		"dora_indicators": rs.get("dora_indicators", []).duplicate(),
+		"scores": scores,
+		"ranks": _compute_live_ranks(scores, pcount),
+		"turns_taken": [0, 0, 0, 0],
+		"hands": hands,
+		"melds": [[], [], [], []],
+		"discards": [[], [], [], []],
+		"kitas": [[], [], [], []],
+		"is_riichi": [false, false, false, false],
+		"drawn_seat": -1,
+		"drawn_tile": -1,
+		"last_discard_seat": -1,
+		"last_discard_idx": -1,
+		"last_ev_hidden": "",
+		"last_ev_reveal": "",
+		"last_ev_text": "",
+		"round_result": {},
+	}
+
+func _reconstruct_state(round_idx: int, step_idx: int) -> Dictionary:
+	if _round_states_idx != round_idx or _round_states.is_empty():
+		if step_idx == 0:
+			return _build_step0_state(round_idx)
+		_precache_round_states(round_idx)
+	var clamped := clampi(step_idx, 0, maxi(0, _round_states.size() - 1))
+	var st: Dictionary = _round_states[clamped]
+	st["last_ev_text"] = st["last_ev_reveal"] if _reveal_all_hands else st["last_ev_hidden"]
+	return st
 
 func _seat_name(seat: int) -> String:
 	var chars: Array = _current_data.get("chars", [])
@@ -1022,7 +1531,7 @@ func _build_ai_panel(parent: Control, pcount: int) -> void:
 	vb.add_theme_constant_override("separation", 5)
 	_ai_panel.add_child(vb)
 
-	# Title + Seat cycle button
+	# Title + Player Seat badge (locked to the player's own decisions)
 	var hdr := HBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 4)
 	vb.add_child(hdr)
@@ -1033,46 +1542,36 @@ func _build_ai_panel(parent: Control, pcount: int) -> void:
 	NeonStyle.apply_label(ttl, 12, NeonStyle.NEON_MAGENTA)
 	hdr.add_child(ttl)
 
-	var seat_btn := NeonStyle.make_button(I18n.t("replay_ai_seat_fmt", {"name": _seat_name(_analysis_seat)}), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
-	seat_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_playing = false
-		_analysis_seat = (_analysis_seat + 1) % pcount
-		_show_viewer()
-	)
-	hdr.add_child(seat_btn)
+	var seat_sb := NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0b1324", 0.92), 1, 2)
+	seat_sb.content_margin_left = 6
+	seat_sb.content_margin_right = 6
+	var seat_badge := PanelContainer.new()
+	seat_badge.add_theme_stylebox_override("panel", seat_sb)
+	var seat_lbl := Label.new()
+	seat_lbl.text = I18n.t("replay_ai_seat_fmt", {"name": _seat_name(_analysis_seat)})
+	NeonStyle.apply_label(seat_lbl, 11, NeonStyle.NEON_CYAN)
+	seat_badge.add_child(seat_lbl)
+	hdr.add_child(seat_badge)
 
 	# Round match-rate / scan progress label
 	_ai_rate_lbl = Label.new()
 	NeonStyle.apply_label(_ai_rate_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_ai_rate_lbl)
 
-	# Quick Jump Controls (Decision & Mistake)
-	var jmp_grid := GridContainer.new()
-	jmp_grid.columns = 2
-	jmp_grid.add_theme_constant_override("h_separation", 4)
-	jmp_grid.add_theme_constant_override("v_separation", 4)
-	vb.add_child(jmp_grid)
+	# Quick Jump Controls (Player's own genuine decisions only)
+	var jmp_hb := HBoxContainer.new()
+	jmp_hb.add_theme_constant_override("separation", 6)
+	vb.add_child(jmp_hb)
 
-	var prev_dec := NeonStyle.make_button(I18n.t("replay_ai_prev_dec"), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+	var prev_dec := NeonStyle.make_button(I18n.t("replay_ai_prev_dec"), NeonStyle.NEON_CYAN, Vector2(0, 24), 12)
 	prev_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	prev_dec.pressed.connect(func(): _jump_decision(-1))
-	jmp_grid.add_child(prev_dec)
+	jmp_hb.add_child(prev_dec)
 
-	var next_dec := NeonStyle.make_button(I18n.t("replay_ai_next_dec"), NeonStyle.NEON_CYAN, Vector2(0, 22), 12)
+	var next_dec := NeonStyle.make_button(I18n.t("replay_ai_next_dec"), NeonStyle.NEON_CYAN, Vector2(0, 24), 12)
 	next_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next_dec.pressed.connect(func(): _jump_decision(1))
-	jmp_grid.add_child(next_dec)
-
-	_ai_prev_err_btn = NeonStyle.make_button(I18n.t("replay_ai_prev_err"), NeonStyle.NEON_CRIMSON, Vector2(0, 22), 12)
-	_ai_prev_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ai_prev_err_btn.pressed.connect(func(): _jump_mistake(-1))
-	jmp_grid.add_child(_ai_prev_err_btn)
-
-	_ai_next_err_btn = NeonStyle.make_button(I18n.t("replay_ai_next_err"), NeonStyle.NEON_CRIMSON, Vector2(0, 22), 12)
-	_ai_next_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ai_next_err_btn.pressed.connect(func(): _jump_mistake(1))
-	jmp_grid.add_child(_ai_next_err_btn)
+	jmp_hb.add_child(next_dec)
 
 	var div := ColorRect.new()
 	div.custom_minimum_size = Vector2(0, 1)
@@ -1091,6 +1590,10 @@ func _build_ai_panel(parent: Control, pcount: int) -> void:
 
 func _refresh_ai_summary_header() -> void:
 	if _ai_rate_lbl == null or not is_instance_valid(_ai_rate_lbl):
+		return
+	if _warmup_stage > 0 and _warmup_stage < 3:
+		_ai_rate_lbl.text = I18n.t("replay_ai_scanning", {"cur": 0, "total": "?"})
+		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
 		return
 	var s := _analyzer.get_round_summary(_analysis_seat)
 	var sig := "%s:%d:%d:%d" % [str(s["done"]), int(s["scanned"]), int(s["decisions"]), int(s["optimal"])]
@@ -1111,6 +1614,7 @@ func _refresh_ai_summary_header() -> void:
 func _jump_decision(direction: int) -> void:
 	SfxManager.play("hover")
 	_playing = false
+	_analysis_seat = _player_seat()
 	var dsteps := _analyzer.get_decision_steps(_analysis_seat)
 	if dsteps.is_empty():
 		return
@@ -1131,15 +1635,6 @@ func _jump_decision(direction: int) -> void:
 			target = dsteps[-1]
 	_cur_step_idx = target
 	_render_board()
-
-func _jump_mistake(direction: int) -> void:
-	SfxManager.play("hover")
-	_playing = false
-	var target := _analyzer.find_next_mistake(_analysis_seat, _cur_step_idx, direction)
-	_refresh_ai_summary_header()
-	if target >= 0:
-		_cur_step_idx = target
-		_render_board()
 
 func _format_cand_label(cand: Dictionary, aka: bool) -> String:
 	var act := str(cand.get("action", "discard"))

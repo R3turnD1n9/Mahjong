@@ -16,6 +16,7 @@ const COLOR_ACCENTS := {
 	"yellow": Color("#ffca3a"),
 	"pink": Color("#ff7eb3"),
 	"purple": Color("#b57aff"),
+	"red": Color("#ff4d5a"),
 }
 
 const SIDE_3D_COLORS := {
@@ -24,6 +25,7 @@ const SIDE_3D_COLORS := {
 	"yellow": Color("#b87f16"),
 	"pink": Color("#bd4978"),
 	"purple": Color("#6a3ea6"),
+	"red": Color("#8f1b24"),
 }
 
 # Exact palette remap from build_pixel_tiles.py emerald hexes -> blue / yellow / pink
@@ -67,6 +69,16 @@ const PALETTE_MAPS := {
 		"0f694d": Color("#49267d"),
 		"1ea377": Color("#8655cf"),
 		"0c523c": Color("#361963"),
+	},
+	"red": {
+		"1e9b71": Color("#b8252e"),
+		"38d49c": Color("#ff6b73"),
+		"136e52": Color("#7d141c"),
+		"1c8c68": Color("#a61f28"),
+		"178f68": Color("#ad2029"),
+		"0f694d": Color("#6e1017"),
+		"1ea377": Color("#c72c36"),
+		"0c523c": Color("#520b10"),
 	},
 }
 
