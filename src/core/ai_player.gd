@@ -1,29 +1,29 @@
 class_name AiPlayer
 extends RefCounted
 ## Adjustable-difficulty Japanese Riichi Mahjong AI (4P & 3P Sanma) with character playstyle weights.
-## Difficulties:
-##   - "easy":   Casual beginner-friendly opponent
-##   - "normal": Solid intermediate 1-step tile efficiency + basic Riichi defense
-##   - "hard":   Stage-1 Deep Expected-Value (EV) + 2-Step Lookahead + True Push/Fold/Mawashi-uchi engine
+## Difficulties (all upgraded +1 tier; top 2 neural, lower 2 traditional):
+##   - "easy":   Traditional 1-step tile efficiency + Dora/Yakuhai scoring + basic Riichi defense
+##   - "normal": Traditional Stage-1 Deep Expected-Value (EV) + 2-Step Lookahead + True Push/Fold/Mawashi-uchi
 ##               (table-wide post-Riichi Genbutsu, Suji/Half-Suji/Matagi-Suji, Kabe/One-Chance,
 ##                Early Outer-Tile safety, Open-Hand Flush/Dora threat reading, exact Tenpai HandEval EV,
 ##                Riichi vs Dama EV, EV-gated Pon/Chi/Kan, and All-Last placement awareness)
-##   - "master": Stage-2 Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2: 460K DiscardNet + 139K ClaimNet
-##               distilled on 33.6M augmented Tenhou Phoenix & Mahjong Soul Throne decisions; 3P uses Stage-1 Deep EV)
+##   - "hard":   Compact Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2-Lite; 3P uses Stage-1 EV)
+##   - "master": Full Distilled Vector4-SIMD Neural Network AI (NnAi MJNN v2: 460K DiscardNet + 139K ClaimNet
+##               distilled on 33.6M augmented Tenhou Phoenix & Mahjong Soul Throne decisions; 3P uses Stage-1 EV)
 ## Character ai_profile keys: call_tendency, defense_bias, flush_weight, dama_bias, riichi_aggression
 
 static func choose_self_action(
 	engine: MatchEngine, seat: int, difficulty: String = "normal", profile: Dictionary = {}
 ) -> Dictionary:
 	var acts := engine.get_self_actions(seat)
-	var is_high := (difficulty == "hard" or difficulty == "master")
+	var is_high := (difficulty != "easy")
 
 	# 1. Always take Tsumo win!
 	if acts["can_tsumo"]:
 		return {"action": "tsumo"}
 
 	# 2. Kyuushu Kyuuhai (Nine Terminals)
-	if acts["can_kyuushu"] and difficulty != "easy":
+	if acts["can_kyuushu"]:
 		var sh := ShantenCalc.calc_shanten(MahjongTile.counts34_from_ids(engine.hands[seat]), engine.melds[seat].size())
 		if is_high:
 			# Keep only if very close to Kokushi (<= 2 shanten) or strong Honitsu/Toitoi; otherwise abort weak hands
@@ -55,19 +55,23 @@ static func choose_self_action(
 				# Avoid giving extra Dora flips when another player is also threatening or when protecting 1st in All-Last
 				if not dctx_r["any_threat"] and not al["protect_lead"] and engine.get_wall_remaining() >= 10:
 					return {"action": "ankan", "tile_type": acts["ankan_types"][0]}
-			elif difficulty != "easy":
+			else:
 				return {"action": "ankan", "tile_type": acts["ankan_types"][0]}
 		return {"action": "discard", "tile_id": engine.drawn_tile_id, "riichi": false}
 
-	# Route Master difficulty to Stage-2 Neural AI (with automatic Stage-1 EV fallback for 3P Sanma)
+	# Route Master difficulty to Full Distilled Neural AI (MJNN v2)
 	if difficulty == "master":
-		return NnAi.choose_self_action(engine, seat, acts, profile)
+		return NnAi.choose_self_action(engine, seat, acts, profile, "master")
 
-	# Route Hard difficulty to the full Stage-1 Deep EV + Push/Fold Engine
+	# Route Hard difficulty to Compact Distilled Neural AI (MJNN v2-Lite)
 	if difficulty == "hard":
+		return NnAi.choose_self_action(engine, seat, acts, profile, "hard")
+
+	# Route Normal difficulty to Traditional Stage-1 Deep EV + Push/Fold Engine
+	if difficulty == "normal":
 		return _choose_self_action_hard(engine, seat, acts, profile)
 
-	# === EASY & NORMAL PATHS ===
+	# === EASY PATH (Upgraded to Traditional 1-Step Tile Efficiency + Basic Riichi Defense) ===
 	var visible := engine.get_visible_counts34(seat)
 	var legal_discards := engine.get_legal_discards(seat)
 	var flush_weight := float(profile.get("flush_weight", 0.3))
@@ -88,12 +92,11 @@ static func choose_self_action(
 			if live > best_r_waits:
 				best_r_waits = live
 				best_r_tid = int(tid)
-		var should_riichi := (difficulty == "easy") or (best_r_waits > 0)
-		if should_riichi and best_r_tid != -1 and (riichi_aggr >= 0.3 or best_r_waits >= 3):
+		if best_r_waits > 0 and best_r_tid != -1 and (riichi_aggr >= 0.3 or best_r_waits >= 3):
 			return {"action": "discard", "tile_id": best_r_tid, "riichi": true}
 
 	var any_opp_riichi := _any_opponent_riichi(engine, seat)
-	if not any_opp_riichi and difficulty != "easy":
+	if not any_opp_riichi:
 		if not acts["ankan_types"].is_empty():
 			return {"action": "ankan", "tile_type": acts["ankan_types"][0]}
 		if not acts["shouminkan_tiles"].is_empty() and engine.get_wall_remaining() > 16:
@@ -104,20 +107,11 @@ static func choose_self_action(
 	var analysis := ShantenCalc.analyze_discards(hand, meld_cnt, visible)
 	var best_shanten: int = analysis[0]["shanten"] if not analysis.is_empty() else 6
 
-	if any_opp_riichi and difficulty != "easy" and best_shanten >= 2:
+	if any_opp_riichi and best_shanten >= 2:
 		var safe_tid := _pick_safest_discard(engine, seat, legal_discards, visible)
 		return {"action": "discard", "tile_id": safe_tid, "riichi": false}
 
-	if difficulty == "easy":
-		var top_pool: Array[Dictionary] = []
-		for item in analysis:
-			if item["shanten"] <= best_shanten + 1 and top_pool.size() < 4:
-				top_pool.append(item)
-		var chosen_item: Dictionary = top_pool[engine.rng.randi_range(0, top_pool.size() - 1)] if not top_pool.is_empty() else analysis[0]
-		var tid := _find_legal_tile_of_type(legal_discards, chosen_item["tile_type"], true)
-		return {"action": "discard", "tile_id": tid, "riichi": false}
-
-	# Normal difficulty offensive scoring
+	# Easy difficulty offensive scoring (1-step efficiency + Dora/Yakuhai/Suit value)
 	var dora_types := _get_dora_types(engine)
 	var dominant_suit := _dominant_suit(hand, engine.melds[seat])
 	var best_tid := legal_discards[0]
@@ -309,18 +303,21 @@ static func choose_claim_action(
 		return {"type": "skip"}
 
 	if difficulty == "master":
-		return NnAi.choose_claim_action(engine, seat, opts, profile)
+		return NnAi.choose_claim_action(engine, seat, opts, profile, "master")
 
 	if difficulty == "hard":
+		return NnAi.choose_claim_action(engine, seat, opts, profile, "hard")
+
+	if difficulty == "normal":
 		return _choose_claim_action_hard(engine, seat, opts, profile)
 
-	# === EASY & NORMAL CLAIM LOGIC ===
+	# === EASY CLAIM LOGIC (Upgraded to Traditional Yaku-Checked + Basic Riichi Defense) ===
 	var call_tendency := float(profile.get("call_tendency", 0.45))
 	var flush_weight := float(profile.get("flush_weight", 0.30))
 	var any_opp_riichi := _any_opponent_riichi(engine, seat)
 	var hand: Array[int] = engine.hands[seat]
 	var cur_sh := ShantenCalc.calc_shanten(MahjongTile.counts34_from_ids(hand), engine.melds[seat].size())
-	if any_opp_riichi and difficulty != "easy" and cur_sh >= 2:
+	if any_opp_riichi and cur_sh >= 2:
 		return {"type": "skip"}
 
 	var called_t := engine.last_discard_tile_id >> 2
@@ -333,15 +330,11 @@ static func choose_claim_action(
 		for pt in opts["pon_tiles"]:
 			sim_h.erase(int(pt))
 		var new_sh := _min_shanten_after_one_discard(sim_h, engine.melds[seat].size() + 1)
-		if difficulty == "easy":
-			if new_sh < cur_sh or is_yakuhai_tile:
-				return {"type": "pon", "tiles": opts["pon_tiles"]}
-		else:
-			var has_yaku_path := is_yakuhai_tile or _open_yaku_viable(engine, seat, sim_h, called_t, flush_weight)
-			if is_yakuhai_tile and (new_sh <= cur_sh):
-				return {"type": "pon", "tiles": opts["pon_tiles"]}
-			if has_yaku_path and new_sh < cur_sh and (new_sh <= 1 or call_tendency >= 0.55):
-				return {"type": "pon", "tiles": opts["pon_tiles"]}
+		var has_yaku_path := is_yakuhai_tile or _open_yaku_viable(engine, seat, sim_h, called_t, flush_weight)
+		if is_yakuhai_tile and (new_sh <= cur_sh):
+			return {"type": "pon", "tiles": opts["pon_tiles"]}
+		if has_yaku_path and new_sh < cur_sh and (new_sh <= 1 or call_tendency >= 0.55):
+			return {"type": "pon", "tiles": opts["pon_tiles"]}
 
 	if not opts["chi_combos"].is_empty():
 		var best_combo: Array = []
@@ -355,16 +348,12 @@ static func choose_claim_action(
 				best_sh = new_sh
 				best_combo = combo
 		if not best_combo.is_empty():
-			if difficulty == "easy":
-				if engine.rng.randf() < 0.65:
-					return {"type": "chi", "tiles": best_combo}
-			else:
-				var sim_h2: Array[int] = hand.duplicate()
-				sim_h2.erase(int(best_combo[0]))
-				sim_h2.erase(int(best_combo[1]))
-				var yaku_ok := _open_yaku_viable(engine, seat, sim_h2, called_t, flush_weight)
-				if yaku_ok and (best_sh == 0 or (best_sh == 1 and call_tendency >= 0.55)):
-					return {"type": "chi", "tiles": best_combo}
+			var sim_h2: Array[int] = hand.duplicate()
+			sim_h2.erase(int(best_combo[0]))
+			sim_h2.erase(int(best_combo[1]))
+			var yaku_ok := _open_yaku_viable(engine, seat, sim_h2, called_t, flush_weight)
+			if yaku_ok and (best_sh == 0 or (best_sh == 1 and call_tendency >= 0.55)):
+				return {"type": "chi", "tiles": best_combo}
 
 	return {"type": "skip"}
 

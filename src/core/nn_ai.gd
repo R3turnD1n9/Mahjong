@@ -7,15 +7,55 @@ extends RefCounted
 ## at ~159M MACs/s via native Godot PackedVector4Array.dot() with zero external DLLs.
 
 const DEFAULT_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v2.bin"
+const LITE_WEIGHTS_PATH := "res://assets/ai/mahjong_nn_v2_lite.bin"
 
-static var _loaded := false
-static var _load_attempted := false
-static var _disc_cfg: Dictionary = {}
-static var _claim_cfg: Dictionary = {}
-static var _disc: Dictionary = {}
-static var _claim: Dictionary = {}
+const TIER_WEIGHTS_PATHS := {
+	"master": DEFAULT_WEIGHTS_PATH,
+	"hard": LITE_WEIGHTS_PATH,
+}
 
-# Pre-allocated scratch buffers (zero per-turn heap allocations)
+# Softmax sampling temperature per tier (0.0 = strict argmax; >0 = human-like top-candidate sampling)
+static var tier_temperatures: Dictionary = {
+	"master": 0.0,
+	"hard": 1.15,
+}
+
+static func _pick_logit_index(scores: Array, ids: Array, temp: float, rng: RandomNumberGenerator, max_gap: float = 1.8) -> int:
+	var best_pos := 0
+	var best_v: float = float(scores[0])
+	for i in range(1, scores.size()):
+		if float(scores[i]) > best_v:
+			best_v = float(scores[i])
+			best_pos = i
+	if temp <= 0.01 or scores.size() <= 1:
+		return int(ids[best_pos])
+	var weights: Array[float] = []
+	var cand_ids: Array[int] = []
+	var w_sum := 0.0
+	var inv_t := 1.0 / temp
+	for i in range(scores.size()):
+		var diff: float = best_v - float(scores[i])
+		if diff <= max_gap:
+			var w := exp(-diff * inv_t)
+			weights.append(w)
+			cand_ids.append(int(ids[i]))
+			w_sum += w
+	if cand_ids.size() <= 1 or w_sum <= 0.0:
+		return int(ids[best_pos])
+	var r := rng.randf() * w_sum
+	var acc := 0.0
+	for i in range(weights.size()):
+		acc += weights[i]
+		if r <= acc:
+			return cand_ids[i]
+	return cand_ids[cand_ids.size() - 1]
+
+# Loaded model bundles keyed by tier ("master", "hard", or custom benchmark slot)
+static var _models: Dictionary = {}
+static var _load_attempted: Dictionary = {}
+static var _buf_max_H: int = 0
+
+# Pre-allocated scratch buffers (zero per-turn heap allocations; shared across tiers)
 static var _x_a := PackedFloat32Array()
 static var _x_b := PackedFloat32Array()
 static var _x_v4 := PackedVector4Array()
@@ -28,10 +68,13 @@ static var _g_ctx := PackedFloat32Array()
 static var _tf_v4 := PackedVector4Array()
 static var _gf_v4 := PackedVector4Array()
 
-static func is_ready() -> bool:
-	if not _load_attempted:
-		load_weights(DEFAULT_WEIGHTS_PATH)
-	return _loaded
+static func is_ready(tier: String = "master") -> bool:
+	if _models.has(tier):
+		return true
+	if not _load_attempted.has(tier):
+		var path: String = str(TIER_WEIGHTS_PATHS.get(tier, DEFAULT_WEIGHTS_PATH))
+		load_weights(path, tier)
+	return _models.has(tier)
 
 static func _read_f16_f32(buf: PackedByteArray, off: Array, count: int) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -80,10 +123,10 @@ static func _load_backbone(buf: PackedByteArray, off: Array, H: int, n_blocks: i
 	d["blocks"] = blocks
 	return d
 
-static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH) -> bool:
-	if _loaded:
+static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH, tier: String = "master", force_reload: bool = false) -> bool:
+	if _models.has(tier) and not force_reload:
 		return true
-	_load_attempted = true
+	_load_attempted[tier] = true
 	var f := FileAccess.open(bin_path, FileAccess.READ)
 	if f == null:
 		printerr("NnAi: Cannot open ", bin_path)
@@ -108,44 +151,50 @@ static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH) -> bool:
 	var cG := buf.decode_u32(36)
 	var cC := buf.decode_u32(40)
 	var cFC := buf.decode_u32(44)
-	_disc_cfg = {"H": dH, "B": dB, "G": dG, "comp": dC, "fc": dFC}
-	_claim_cfg = {"H": cH, "B": cB, "G": cG, "comp": cC, "fc": cFC}
+	var disc_cfg := {"H": dH, "B": dB, "G": dG, "comp": dC, "fc": dFC}
+	var claim_cfg := {"H": cH, "B": cB, "G": cG, "comp": cC, "fc": cFC}
 
 	var off := [48]
-	_disc = _load_backbone(buf, off, dH, dB, dG)
-	_disc["comp_v4"] = _read_f16_v4(buf, off, dC * dH)
-	_disc["comp_b"] = _read_f16_f32(buf, off, dC)
-	_disc["wfc_v4"] = _read_f16_v4(buf, off, dFC * (34 * dC + 48))
-	_disc["wfc_b"] = _read_f16_f32(buf, off, dFC)
-	_disc["film_v4"] = _read_f16_v4(buf, off, dH * dFC)
-	_disc["film_b"] = _read_f16_f32(buf, off, dH)
-	_disc["ht_v4"] = _read_f16_v4(buf, off, 2 * dH)
-	_disc["ht_b"] = _read_f16_f32(buf, off, 2)
-	_disc["hd_v4"] = _read_f16_v4(buf, off, 68 * dFC)
-	_disc["hd_b"] = _read_f16_f32(buf, off, 68)
+	var disc := _load_backbone(buf, off, dH, dB, dG)
+	disc["comp_v4"] = _read_f16_v4(buf, off, dC * dH)
+	disc["comp_b"] = _read_f16_f32(buf, off, dC)
+	disc["wfc_v4"] = _read_f16_v4(buf, off, dFC * (34 * dC + 48))
+	disc["wfc_b"] = _read_f16_f32(buf, off, dFC)
+	disc["film_v4"] = _read_f16_v4(buf, off, dH * dFC)
+	disc["film_b"] = _read_f16_f32(buf, off, dH)
+	disc["ht_v4"] = _read_f16_v4(buf, off, 2 * dH)
+	disc["ht_b"] = _read_f16_f32(buf, off, 2)
+	disc["hd_v4"] = _read_f16_v4(buf, off, 68 * dFC)
+	disc["hd_b"] = _read_f16_f32(buf, off, 68)
 
-	_claim = _load_backbone(buf, off, cH, cB, cG)
-	_claim["comp_v4"] = _read_f16_v4(buf, off, cC * cH)
-	_claim["comp_b"] = _read_f16_f32(buf, off, cC)
-	_claim["ctx_v4"] = _read_f16_v4(buf, off, cFC * (34 * cC + cH + 48))
-	_claim["ctx_b"] = _read_f16_f32(buf, off, cFC)
-	_claim["opt_v4"] = _read_f16_v4(buf, off, cFC * 16)
-	_claim["out_w"] = _read_f16_f32(buf, off, cFC)
-	_claim["out_b"] = _read_f16_f32(buf, off, 1)
+	var claim := _load_backbone(buf, off, cH, cB, cG)
+	claim["comp_v4"] = _read_f16_v4(buf, off, cC * cH)
+	claim["comp_b"] = _read_f16_f32(buf, off, cC)
+	claim["ctx_v4"] = _read_f16_v4(buf, off, cFC * (34 * cC + cH + 48))
+	claim["ctx_b"] = _read_f16_f32(buf, off, cFC)
+	claim["opt_v4"] = _read_f16_v4(buf, off, cFC * 16)
+	claim["out_w"] = _read_f16_f32(buf, off, cFC)
+	claim["out_b"] = _read_f16_f32(buf, off, 1)
+
+	_models[tier] = {
+		"disc": disc, "disc_cfg": disc_cfg,
+		"claim": claim, "claim_cfg": claim_cfg,
+	}
 
 	var max_H := maxi(dH, cH)
-	_x_a.resize(34 * max_H)
-	_x_b.resize(34 * max_H)
-	_x_v4.resize(34 * (max_H / 4))
-	_h_v4.resize(34 * (max_H / 4))
-	_h_tmp.resize(max_H)
-	_gm.resize(max_H)
-	_gx.resize(max_H)
-	_g_cat_v4.resize((2 * max_H) / 4)
-	_g_ctx.resize(max_H)
-	_tf_v4.resize(34 * 16)
-	_gf_v4.resize(12)
-	_loaded = true
+	if max_H > _buf_max_H:
+		_buf_max_H = max_H
+		_x_a.resize(34 * max_H)
+		_x_b.resize(34 * max_H)
+		_x_v4.resize(34 * (max_H / 4))
+		_h_v4.resize(34 * (max_H / 4))
+		_h_tmp.resize(max_H)
+		_gm.resize(max_H)
+		_gx.resize(max_H)
+		_g_cat_v4.resize((2 * max_H) / 4)
+		_g_ctx.resize(max_H)
+		_tf_v4.resize(34 * 16)
+		_gf_v4.resize(12)
 	return true
 
 static func _dot_v4(a: PackedVector4Array, a_off: int, b: PackedVector4Array, b_off: int, n4: int) -> float:
@@ -325,19 +374,22 @@ static func _run_backbone(net: Dictionary, cfg: Dictionary, tf: PackedFloat32Arr
 
 	return cur
 
-static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array) -> PackedFloat32Array:
-	var x := _run_backbone(_disc, _disc_cfg, tf, gf)
-	var H: int = _disc_cfg["H"]
+static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array, tier: String = "master") -> PackedFloat32Array:
+	var m: Dictionary = _models[tier]
+	var disc: Dictionary = m["disc"]
+	var disc_cfg: Dictionary = m["disc_cfg"]
+	var x := _run_backbone(disc, disc_cfg, tf, gf)
+	var H: int = disc_cfg["H"]
 	var H4: int = H / 4
-	var comp_c: int = _disc_cfg["comp"]
-	var fc_dim: int = _disc_cfg["fc"]
+	var comp_c: int = disc_cfg["comp"]
+	var fc_dim: int = disc_cfg["fc"]
 	var fc4: int = fc_dim / 4
 
 	_pack_to_v4(x, _x_v4, 34 * H)
 
 	# 1. Compress [34, H] -> [34, comp_c] + ReLU + concat gf[48] -> wcat_v4
-	var comp_v4: PackedVector4Array = _disc["comp_v4"]
-	var comp_b: PackedFloat32Array = _disc["comp_b"]
+	var comp_v4: PackedVector4Array = disc["comp_v4"]
+	var comp_b: PackedFloat32Array = disc["comp_b"]
 	var wcat_len := 34 * comp_c + 48
 	var wcat_f := PackedFloat32Array(); wcat_f.resize(wcat_len)
 	for t in range(34):
@@ -354,8 +406,8 @@ static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array) -> P
 	_pack_to_v4(wcat_f, wcat_v4, wcat_len)
 
 	# 2. Whole-hand FC -> wctx [fc_dim] + ReLU
-	var wfc_v4: PackedVector4Array = _disc["wfc_v4"]
-	var wfc_b: PackedFloat32Array = _disc["wfc_b"]
+	var wfc_v4: PackedVector4Array = disc["wfc_v4"]
+	var wfc_b: PackedFloat32Array = disc["wfc_b"]
 	var wctx_f := PackedFloat32Array(); wctx_f.resize(fc_dim)
 	for o in range(fc_dim):
 		var v := wfc_b[o] + _dot_v4(wcat_v4, 0, wfc_v4, o * wcat_n4, wcat_n4)
@@ -364,17 +416,17 @@ static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array) -> P
 	_pack_to_v4(wctx_f, wctx_v4, fc_dim)
 
 	# 3. FiLM bias [H] from wctx
-	var film_v4: PackedVector4Array = _disc["film_v4"]
-	var film_b: PackedFloat32Array = _disc["film_b"]
+	var film_v4: PackedVector4Array = disc["film_v4"]
+	var film_b: PackedFloat32Array = disc["film_b"]
 	var film_vec := PackedFloat32Array(); film_vec.resize(H)
 	for o in range(H):
 		film_vec[o] = film_b[o] + _dot_v4(wctx_v4, 0, film_v4, o * fc4, fc4)
 
 	# 4. Per-tile head + Direct whole-hand head -> 68 logits
-	var ht_v4: PackedVector4Array = _disc["ht_v4"]
-	var ht_b: PackedFloat32Array = _disc["ht_b"]
-	var hd_v4: PackedVector4Array = _disc["hd_v4"]
-	var hd_b: PackedFloat32Array = _disc["hd_b"]
+	var ht_v4: PackedVector4Array = disc["ht_v4"]
+	var ht_b: PackedFloat32Array = disc["ht_b"]
+	var hd_v4: PackedVector4Array = disc["hd_v4"]
+	var hd_b: PackedFloat32Array = disc["hd_b"]
 	var logits := PackedFloat32Array(); logits.resize(68)
 	var xf_v4 := PackedVector4Array(); xf_v4.resize(H4)
 	for t in range(34):
@@ -392,12 +444,15 @@ static func forward_discard(tf: PackedFloat32Array, gf: PackedFloat32Array) -> P
 		logits[34 + t] = (d_base + r_delta) + hd_b[34 + t] + _dot_v4(wctx_v4, 0, hd_v4, (34 + t) * fc4, fc4)
 	return logits
 
-static func forward_claim(tf: PackedFloat32Array, gf: PackedFloat32Array, opts: PackedFloat32Array) -> PackedFloat32Array:
-	var x := _run_backbone(_claim, _claim_cfg, tf, gf)
-	var H: int = _claim_cfg["H"]
+static func forward_claim(tf: PackedFloat32Array, gf: PackedFloat32Array, opts: PackedFloat32Array, tier: String = "master") -> PackedFloat32Array:
+	var m: Dictionary = _models[tier]
+	var claim: Dictionary = m["claim"]
+	var claim_cfg: Dictionary = m["claim_cfg"]
+	var x := _run_backbone(claim, claim_cfg, tf, gf)
+	var H: int = claim_cfg["H"]
 	var H4: int = H / 4
-	var comp_c: int = _claim_cfg["comp"]
-	var fc_dim: int = _claim_cfg["fc"]
+	var comp_c: int = claim_cfg["comp"]
+	var fc_dim: int = claim_cfg["fc"]
 
 	_pack_to_v4(x, _x_v4, 34 * H)
 
@@ -407,8 +462,8 @@ static func forward_claim(tf: PackedFloat32Array, gf: PackedFloat32Array, opts: 
 			claim_t = t
 			break
 
-	var comp_v4: PackedVector4Array = _claim["comp_v4"]
-	var comp_b: PackedFloat32Array = _claim["comp_b"]
+	var comp_v4: PackedVector4Array = claim["comp_v4"]
+	var comp_b: PackedFloat32Array = claim["comp_b"]
 	var gin_len := 34 * comp_c + H + 48
 	var gin_f := PackedFloat32Array(); gin_f.resize(gin_len)
 	for t in range(34):
@@ -430,15 +485,15 @@ static func forward_claim(tf: PackedFloat32Array, gf: PackedFloat32Array, opts: 
 	var gin_v4 := PackedVector4Array(); gin_v4.resize(gin_n4)
 	_pack_to_v4(gin_f, gin_v4, gin_len)
 
-	var ctx_v4: PackedVector4Array = _claim["ctx_v4"]
-	var ctx_b: PackedFloat32Array = _claim["ctx_b"]
+	var ctx_v4: PackedVector4Array = claim["ctx_v4"]
+	var ctx_b: PackedFloat32Array = claim["ctx_b"]
 	var ctx := PackedFloat32Array(); ctx.resize(fc_dim)
 	for o in range(fc_dim):
 		ctx[o] = ctx_b[o] + _dot_v4(gin_v4, 0, ctx_v4, o * gin_n4, gin_n4)
 
-	var opt_v4: PackedVector4Array = _claim["opt_v4"]
-	var out_w: PackedFloat32Array = _claim["out_w"]
-	var ob0 := (_claim["out_b"] as PackedFloat32Array)[0]
+	var opt_v4: PackedVector4Array = claim["opt_v4"]
+	var out_w: PackedFloat32Array = claim["out_w"]
+	var ob0 := (claim["out_b"] as PackedFloat32Array)[0]
 	var logits := PackedFloat32Array(); logits.resize(6)
 	var opt_in_v4 := PackedVector4Array(); opt_in_v4.resize(4)
 	for a in range(6):
@@ -832,8 +887,8 @@ static func _extract_v2_features(
 # PUBLIC DECISION API
 # =============================================================================
 
-static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}) -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready():
+static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
 		return AiPlayer._choose_self_action_hard(engine, seat, acts, profile)
 
 	if acts["can_tsumo"]:
@@ -922,17 +977,17 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 					riichi_tid_by_type[t] = int(tid)
 
 	var feats := _extract_v2_features(engine, seat, false, -1, zeros34, can_r_arr, sh_arr, uk_arr, furi_arr, dw_arr, min_sh, best_uk, ch_sh)
-	var logits := forward_discard(feats[0], feats[1])
+	var logits := forward_discard(feats[0], feats[1], tier)
 	var pctx := AiPlayer._score_placement_context(engine, seat)
 	var protect_lead: bool = bool(pctx["protect_lead"])
 
-	var best_idx := -1
-	var best_val := -1e30
+	var cand_ids: Array[int] = []
+	var cand_scores: Array[float] = []
 	for t in range(34):
 		if h_cnt[t] <= 0 or (t in forbid): continue
 		var d_lg := logits[t]
-		if d_lg > best_val:
-			best_val = d_lg; best_idx = t
+		cand_ids.append(t)
+		cand_scores.append(d_lg)
 		if can_r_arr[t] > 0:
 			var r_lg := logits[34 + t]
 			# Guard 1: Never declare dead 0-live-tile Karaten Riichi
@@ -966,11 +1021,14 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 						has_dama_yaku = true; break
 				if not has_dama_yaku:
 					r_lg += 1.25
-			if r_lg > best_val:
-				best_val = r_lg; best_idx = 34 + t
+			cand_ids.append(34 + t)
+			cand_scores.append(r_lg)
 
-	if best_idx < 0:
+	if cand_ids.is_empty():
 		return {"action": "discard", "tile_id": hand[0], "riichi": false}
+
+	var temp: float = float(tier_temperatures.get(tier, 0.0))
+	var best_idx := _pick_logit_index(cand_scores, cand_ids, temp, engine.rng, 2.0)
 
 	var do_riichi := best_idx >= 34
 	var chosen_t := best_idx - 34 if do_riichi else best_idx
@@ -988,8 +1046,8 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 					elif (not cr) and tid == engine.drawn_tile_id: chosen_tid = tid
 	return {"action": "discard", "tile_id": chosen_tid, "riichi": do_riichi}
 
-static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}) -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready():
+static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
+	if engine.rules.is_sanma() or not is_ready(tier):
 		return AiPlayer._choose_claim_action_hard(engine, seat, opts, profile)
 
 	if opts["can_ron"]: return {"type": "ron"}
@@ -1094,18 +1152,21 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 
 	var zeros34: Array[int] = []; zeros34.resize(34); zeros34.fill(0)
 	var feats := _extract_v2_features(engine, seat, true, claim_t, cur_waits34, zeros34, zeros34, zeros34, zeros34, zeros34, sh_before, 0, ch_sh)
-	var logits := forward_claim(feats[0], feats[1], op_arr)
+	var logits := forward_claim(feats[0], feats[1], op_arr, tier)
 
-	var best_a := 0
-	var best_v := logits[0]
+	var cand_a: Array[int] = [0]
+	var cand_v: Array[float] = [logits[0]]
 	for a in range(1, 6):
 		if not legal[a]: continue
 		var ob := a * 10
 		# Guard 3: Never open a non-tenpai hand with zero viable open yaku
 		if a <= 4 and op_arr[ob + 9] < 0.5 and op_arr[ob + 8] <= 0.0:
 			continue
-		if logits[a] > best_v:
-			best_v = logits[a]; best_a = a
+		cand_a.append(a)
+		cand_v.append(logits[a])
+
+	var temp: float = float(tier_temperatures.get(tier, 0.0))
+	var best_a := _pick_logit_index(cand_v, cand_a, temp * 0.75, engine.rng, 1.5)
 
 	match best_a:
 		0: return {"type": "skip"}
