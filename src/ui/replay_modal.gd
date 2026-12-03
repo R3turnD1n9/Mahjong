@@ -19,7 +19,6 @@ var _play_accum: float = 0.0
 
 var _ai_enabled: bool = true
 var _reveal_all_hands: bool = false
-var _analysis_seat: int = 0
 var _analyzer: ReplayAnalyzer = ReplayAnalyzer.new()
 var _scan_cooldown: float = 0.0
 var _last_summary_sig: String = ""
@@ -91,7 +90,7 @@ func _process(delta: float) -> void:
 		_precache_round_states(_cur_round_idx)
 		_warmup_stage = 2
 	elif _warmup_stage == 2:
-		_analyzer.get_decision_steps(_analysis_seat)
+		_analyzer.get_decision_steps(_player_seat())
 		_init_step_picker_shell()
 		_warmup_stage = 3
 		_refresh_ai_summary_header()
@@ -102,9 +101,10 @@ func _process(delta: float) -> void:
 		_scan_cooldown -= delta
 		if _scan_cooldown <= 0.0:
 			_scan_cooldown = 0.025
-			var summary := _analyzer.get_round_summary(_analysis_seat)
+			var pseat := _player_seat()
+			var summary := _analyzer.get_round_summary(pseat)
 			if not bool(summary["done"]):
-				_analyzer.step_background_scan(_analysis_seat, 1)
+				_analyzer.step_background_scan(pseat, 1)
 				_refresh_ai_summary_header()
 	if not _playing:
 		return
@@ -356,7 +356,6 @@ func _open_replay_file(path: String) -> void:
 		return
 	_cur_round_idx = 0
 	_cur_step_idx = 0
-	_analysis_seat = 0
 	_reveal_all_hands = false
 	_playing = false
 	_show_viewer()
@@ -395,8 +394,6 @@ func _show_viewer() -> void:
 	_ai_body_box = null
 	_last_summary_sig = ""
 
-	var pcount: int = int(_rounds[_cur_round_idx]["start"].get("player_count", 4))
-	_analysis_seat = _player_seat()
 	_analyzer.bind_round(_rounds[_cur_round_idx], "%s:%d" % [_current_path, _cur_round_idx])
 	_warmup_stage = 1
 
@@ -492,7 +489,7 @@ func _show_viewer() -> void:
 	body_hb.add_child(_arena)
 
 	if _ai_enabled:
-		_build_ai_panel(body_hb, pcount)
+		_build_ai_panel(body_hb)
 
 	# Bottom Playback Controls
 	var ctrl := HBoxContainer.new()
@@ -1403,7 +1400,7 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dicti
 
 	var card := PanelContainer.new()
 	var is_turn := (int(st["drawn_seat"]) == seat)
-	var is_focused_seat := _ai_enabled and (seat == _analysis_seat)
+	var is_focused_seat := _ai_enabled and (seat == _player_seat())
 	var border_col := NeonStyle.NEON_AMBER if is_turn else (NeonStyle.NEON_MAGENTA if is_focused_seat else Color("#27463c"))
 	card.add_theme_stylebox_override(
 		"panel",
@@ -1468,7 +1465,7 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dicti
 	vb.add_child(hand_flow)
 	var h: Array = st["hands"][seat]
 	var dt := int(st["drawn_tile"]) if int(st["drawn_seat"]) == seat else -1
-	var pov_seat := _analysis_seat if _ai_enabled else 0
+	var pov_seat := _player_seat()
 	var reveal_hand := _reveal_all_hands or (seat == pov_seat) or _is_seat_revealed_at_end(st, seat)
 	var skipped_drawn := false
 	for tid in h:
@@ -1520,7 +1517,7 @@ func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dicti
 
 	return card
 
-func _build_ai_panel(parent: Control, pcount: int) -> void:
+func _build_ai_panel(parent: Control) -> void:
 	_ai_panel = PanelContainer.new()
 	_ai_panel.custom_minimum_size = Vector2(246, 0)
 	_ai_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1531,27 +1528,10 @@ func _build_ai_panel(parent: Control, pcount: int) -> void:
 	vb.add_theme_constant_override("separation", 5)
 	_ai_panel.add_child(vb)
 
-	# Title + Player Seat badge (locked to the player's own decisions)
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 4)
-	vb.add_child(hdr)
-
 	var ttl := Label.new()
 	ttl.text = I18n.t("replay_ai_title")
-	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	NeonStyle.apply_label(ttl, 12, NeonStyle.NEON_MAGENTA)
-	hdr.add_child(ttl)
-
-	var seat_sb := NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0b1324", 0.92), 1, 2)
-	seat_sb.content_margin_left = 6
-	seat_sb.content_margin_right = 6
-	var seat_badge := PanelContainer.new()
-	seat_badge.add_theme_stylebox_override("panel", seat_sb)
-	var seat_lbl := Label.new()
-	seat_lbl.text = I18n.t("replay_ai_seat_fmt", {"name": _seat_name(_analysis_seat)})
-	NeonStyle.apply_label(seat_lbl, 11, NeonStyle.NEON_CYAN)
-	seat_badge.add_child(seat_lbl)
-	hdr.add_child(seat_badge)
+	vb.add_child(ttl)
 
 	# Round match-rate / scan progress label
 	_ai_rate_lbl = Label.new()
@@ -1595,7 +1575,7 @@ func _refresh_ai_summary_header() -> void:
 		_ai_rate_lbl.text = I18n.t("replay_ai_scanning", {"cur": 0, "total": "?"})
 		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
 		return
-	var s := _analyzer.get_round_summary(_analysis_seat)
+	var s := _analyzer.get_round_summary(_player_seat())
 	var sig := "%s:%d:%d:%d" % [str(s["done"]), int(s["scanned"]), int(s["decisions"]), int(s["optimal"])]
 	if sig == _last_summary_sig:
 		return
@@ -1614,8 +1594,7 @@ func _refresh_ai_summary_header() -> void:
 func _jump_decision(direction: int) -> void:
 	SfxManager.play("hover")
 	_playing = false
-	_analysis_seat = _player_seat()
-	var dsteps := _analyzer.get_decision_steps(_analysis_seat)
+	var dsteps := _analyzer.get_decision_steps(_player_seat())
 	if dsteps.is_empty():
 		return
 	var target := -1
@@ -1666,7 +1645,7 @@ func _render_ai_analysis(analysis: Dictionary) -> void:
 		var wait_l := Label.new()
 		wait_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if I18n.current_locale == "en" else TextServer.AUTOWRAP_ARBITRARY
-		wait_l.text = I18n.t("replay_ai_wait_turn", {"name": _seat_name(_analysis_seat)})
+		wait_l.text = I18n.t("replay_ai_wait_turn", {"name": _seat_name(_player_seat())})
 		NeonStyle.apply_label(wait_l, 12, NeonStyle.TEXT_DIM)
 		_ai_body_box.add_child(wait_l)
 		return
@@ -1827,7 +1806,7 @@ func _refresh_wait_bar(hover_discard_type: int) -> void:
 
 	var pcount: int = int(_last_st["player_count"])
 	var aka: bool = bool(_last_st["aka"])
-	var pov_seat := _analysis_seat if _ai_enabled else 0
+	var pov_seat := _player_seat()
 	if pov_seat < 0 or pov_seat >= pcount:
 		return
 
@@ -2207,7 +2186,7 @@ func _render_board() -> void:
 
 	var analysis: Dictionary = {}
 	if _ai_enabled:
-		analysis = _analyzer.analyze_step(_cur_step_idx, _analysis_seat, true)
+		analysis = _analyzer.analyze_step(_cur_step_idx, _player_seat(), true)
 		_render_ai_analysis(analysis)
 
 	var scroll := ScrollContainer.new()
