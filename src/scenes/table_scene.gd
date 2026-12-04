@@ -21,6 +21,7 @@ var _client_self_actions: Dictionary = {}
 var _client_legal_discards: Array[int] = []
 var _client_claim_options: Dictionary = {}
 var _client_furiten: bool = false
+var _client_riichi_furiten: bool = false
 var _client_visible_counts34: Array[int] = []
 var _client_final_standings: Array[Dictionary] = []
 
@@ -103,7 +104,7 @@ func _ready() -> void:
 			engine.hands.append([]); engine.melds.append([]); engine.discards.append([]); engine.kitas.append([]); engine.is_riichi.append(false)
 		engine.dead_wall = []
 		engine.dead_wall.resize(14)
-		engine.dead_wall.fill(0)
+		engine.dead_wall.fill(-1)
 		BgmManager.play_track("match", 0.5)
 	else:
 		_start_new_match()
@@ -737,6 +738,7 @@ func _refresh_top_bar() -> void:
 func _refresh_dora_tray() -> void:
 	_dora_lbl.text = I18n.t("dora_label")
 	for c in _dora_box.get_children():
+		_dora_box.remove_child(c)
 		c.queue_free()
 	_dora_tile_entries.clear()
 	var inds := engine.get_dora_indicators()
@@ -1057,7 +1059,12 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 		item.add_child(cnt_lbl)
 		_wait_helper_box.add_child(item)
 
-	var is_furi := _client_furiten if _is_lan_client else engine.is_furiten(_local_seat)
+	var is_furi := false
+	if hover_discard_tid != -1:
+		var rf := _client_riichi_furiten if _is_lan_client else engine.riichi_furiten[_local_seat]
+		is_furi = MatchEngine.is_post_discard_furiten(h, m_cnt, engine.discards[_local_seat], hover_discard_tid, rf)
+	else:
+		is_furi = _client_furiten if _is_lan_client else engine.is_furiten(_local_seat)
 	if is_furi:
 		var flbl := Label.new()
 		flbl.text = "[" + I18n.t("furiten_warn") + "]"
@@ -1711,6 +1718,7 @@ func _build_sanitized_snapshot_for_seat(seat: int) -> Dictionary:
 		"my_legal_discards": engine.get_legal_discards(seat) if my_turn else [],
 		"my_claim_options": engine.get_claim_options(seat) if has_claim else {},
 		"my_furiten": engine.is_furiten(seat),
+		"my_riichi_furiten": engine.riichi_furiten[seat],
 		"visible_counts34": engine.get_visible_counts34(seat),
 		"last_round_result": engine.last_round_result.duplicate(true) if reveal_res else {},
 		"final_standings": engine.get_final_standings() if engine.phase == MatchEngine.Phase.MATCH_OVER else [],
@@ -1751,7 +1759,7 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	engine.dora_count = maxi(1, d_inds.size())
 	engine.dead_wall.clear()
 	engine.dead_wall.resize(14)
-	engine.dead_wall.fill(0)
+	engine.dead_wall.fill(-1)
 	for i in range(mini(d_inds.size(), 5)):
 		engine.dead_wall[4 + i] = int(d_inds[i])
 
@@ -1786,6 +1794,7 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 		_client_legal_discards.append(int(lid))
 	_client_claim_options = snap.get("my_claim_options", {})
 	_client_furiten = bool(snap.get("my_furiten", false))
+	_client_riichi_furiten = bool(snap.get("my_riichi_furiten", false))
 	_client_visible_counts34.clear()
 	for vc in snap.get("visible_counts34", []):
 		_client_visible_counts34.append(int(vc))

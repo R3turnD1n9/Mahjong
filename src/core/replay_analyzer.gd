@@ -8,6 +8,7 @@ var _round_key: String = ""
 var _cache: Dictionary = {} # "seat:step_idx" -> analysis Dictionary
 var _decision_steps: Dictionary = {} # seat -> Array[int]
 var _scan_cursor: Dictionary = {} # seat -> next index in _decision_steps[seat] to analyze
+var _step_furiten_state: Dictionary = {} # "seat:step_idx" -> [temp_furiten, riichi_furiten]
 
 func bind_round(round_data: Dictionary, round_key: String) -> void:
 	if _round_key == round_key and not _round_data.is_empty():
@@ -17,6 +18,7 @@ func bind_round(round_data: Dictionary, round_key: String) -> void:
 	_cache.clear()
 	_decision_steps.clear()
 	_scan_cursor.clear()
+	_step_furiten_state.clear()
 
 static func _init_engine_from_start(rs: Dictionary, step_seed: int) -> Dictionary:
 	var pcount: int = int(rs.get("player_count", 4))
@@ -147,6 +149,7 @@ static func _apply_replay_event(eng: MatchEngine, ev: Dictionary, wall_rem: int)
 			eng.drawn_tile_id = -1
 			eng.rinshan_pending = false
 			eng.forbidden_discard_types.clear()
+			eng.temp_furiten[s] = false
 			eng.last_discard_tile_id = tid
 			eng.last_discard_seat = s
 			eng.phase = MatchEngine.Phase.WAIT_CLAIMS
@@ -225,7 +228,7 @@ static func _apply_replay_event(eng: MatchEngine, ev: Dictionary, wall_rem: int)
 						m["type"] = "shouminkan"
 						(m["tiles"] as Array).append(kt)
 						break
-			eng.total_kans += 1
+			eng.total_kans = int(ev.get("total_kans", eng.total_kans + (0 if kkind == "daiminkan" else 1)))
 			eng.first_turn_intact = false
 			for si in range(pcount):
 				eng.ippatsu_active[si] = false
@@ -277,6 +280,17 @@ static func _extract_actual_self_action(ev: Dictionary) -> Dictionary:
 			"key": "kita:30",
 			"action": "kita",
 			"tile_type": 30,
+			"tile_id": tid,
+		}
+	elif etype == "kan":
+		var kkind := str(ev.get("kan_kind", "ankan"))
+		var ktiles: Array = ev.get("tiles", [])
+		var tid := int(ktiles[-1]) if not ktiles.is_empty() else -1
+		var t := (tid >> 2) if tid >= 0 else -1
+		return {
+			"key": "%s:%d" % [kkind, t],
+			"action": kkind,
+			"tile_type": t,
 			"tile_id": tid,
 		}
 	return {}
@@ -347,27 +361,49 @@ func get_decision_steps(seat: int) -> Array[int]:
 		var nseat := int(next_ev.get("seat", -1))
 		if ptype == "draw" and prev_ev.has("tenpai"):
 			continue
-		if seat < 0 or seat >= eng.player_count or eng.is_riichi[seat]:
+		if seat < 0 or seat >= eng.player_count:
 			continue
 
-		# Self decision: seat just drew or called chi/pon and actually chooses a discard/riichi/kita
+		# Self decision: seat just drew or called chi/pon and chooses discard/riichi/kita/ankan/shouminkan
 		if (ptype == "draw" or ptype == "chi" or ptype == "pon") and pseat == seat:
-			if nseat == seat and (ntype == "discard" or ntype == "kita"):
+			if nseat == seat and (ntype == "discard" or ntype == "kita" or ntype == "kan"):
 				var acts := eng.get_self_actions(seat)
 				if not bool(acts.get("can_tsumo", false)):
-					out.append(idx)
-		# Genuine claim decision: another seat discarded and `seat` actually had a legal chi/pon/kan option
+					if not eng.is_riichi[seat]:
+						out.append(idx)
+					elif not (acts.get("ankan_types", []) as Array).is_empty() or not (acts.get("kita_tiles", []) as Array).is_empty():
+						out.append(idx)
+		# Genuine claim decision: another seat discarded and `seat` had a legal chi/pon/daiminkan option
 		elif ptype == "discard" and pseat != seat:
-			if ntype in ["ron", "pon", "daiminkan"] and nseat != seat:
+			var fk := "%d:%d" % [seat, idx]
+			_step_furiten_state[fk] = [eng.temp_furiten[seat], eng.riichi_furiten[seat]]
+			eng.phase = MatchEngine.Phase.WAIT_CLAIMS
+			eng.last_discard_seat = pseat
+			eng.last_discard_tile_id = int(prev_ev.get("tile", -1))
+			eng.chankan_mode = false
+			eng.pending_claim_seats.assign([seat])
+			eng.submitted_claims.clear()
+			var opts := eng.get_claim_options(seat)
+
+			var won_ron := false
+			if ntype == "ron":
+				var winners: Array = next_ev.get("winners", [])
+				won_ron = (seat in winners) or (nseat == seat)
+			if bool(opts.get("can_ron", false)) and not won_ron:
+				eng.temp_furiten[seat] = true
+				if eng.is_riichi[seat]:
+					eng.riichi_furiten[seat] = true
+
+			if eng.is_riichi[seat] or wall_rem <= 0:
 				continue
-			if wall_rem > 0:
-				eng.phase = MatchEngine.Phase.WAIT_CLAIMS
-				eng.last_discard_seat = pseat
-				eng.last_discard_tile_id = int(prev_ev.get("tile", -1))
-				eng.chankan_mode = false
-				var opts := eng.get_claim_options(seat)
-				if bool(opts.get("has_any", false)) and not bool(opts.get("can_ron", false)):
-					out.append(idx)
+			if ntype == "ron":
+				continue
+			var did_call := (nseat == seat) and (ntype in ["chi", "pon", "daiminkan"])
+			if ntype in ["pon", "daiminkan"] and nseat != seat:
+				continue
+			var has_call := bool(opts.get("can_pon", false)) or bool(opts.get("can_daiminkan", false)) or not (opts.get("chi_combos", []) as Array).is_empty()
+			if has_call and ((not bool(opts.get("can_ron", false))) or did_call):
+				out.append(idx)
 
 	_decision_steps[seat] = out
 	_scan_cursor[seat] = 0
@@ -386,7 +422,7 @@ func analyze_step(step_idx: int, seat: int, allow_prev_fallback: bool = true) ->
 			var just_ev: Dictionary = steps[step_idx - 1]
 			var jtype := str(just_ev.get("event", ""))
 			var jseat := int(just_ev.get("seat", -1))
-			if jseat == seat and jtype in ["discard", "kita", "chi", "pon", "daiminkan"]:
+			if jseat == seat and jtype in ["discard", "kita", "chi", "pon", "daiminkan", "kan"]:
 				var prev_res := _analyze_exact_step(step_idx - 1, seat)
 				if bool(prev_res.get("valid", false)):
 					var copy := prev_res.duplicate()
@@ -417,17 +453,17 @@ func _analyze_exact_step(step_idx: int, seat: int) -> Dictionary:
 
 	var result: Dictionary = {"valid": false}
 
-	# Case 1: Self discard / riichi / kita decision by `seat`
+	# Case 1: Self discard / riichi / kita / ankan / shouminkan decision by `seat`
 	if (ptype == "draw" or ptype == "chi" or ptype == "pon") and pseat == seat and nseat == seat:
 		var actual := _extract_actual_self_action(next_ev)
 		if not actual.is_empty():
 			var eng := build_engine_at(_round_data, step_idx)
-			if not eng.is_riichi[seat]:
-				var acts := eng.get_self_actions(seat)
-				if not bool(acts.get("can_tsumo", false)):
-					var raw := NnAi3P.analyze_self_action(eng, seat, acts, "master") if eng.rules.is_sanma() else NnAi4P.analyze_self_action(eng, seat, acts, "master")
-					if bool(raw.get("valid", false)):
-						result = _finalize_analysis(raw, actual, step_idx, eng.rules.aka_dora_enabled)
+			var acts := eng.get_self_actions(seat)
+			var allow_riichi_choice := (not (acts.get("ankan_types", []) as Array).is_empty()) or (not (acts.get("kita_tiles", []) as Array).is_empty())
+			if (not eng.is_riichi[seat] or allow_riichi_choice) and not bool(acts.get("can_tsumo", false)):
+				var raw := NnAi3P.analyze_self_action(eng, seat, acts, "master") if eng.rules.is_sanma() else NnAi4P.analyze_self_action(eng, seat, acts, "master")
+				if bool(raw.get("valid", false)):
+					result = _finalize_analysis(raw, actual, step_idx, eng.rules.aka_dora_enabled)
 
 	# Case 2: Claim decision (chi / pon / daiminkan / skip) by `seat` on another seat's discard
 	elif ptype == "discard" and pseat != seat:
@@ -435,13 +471,22 @@ func _analyze_exact_step(step_idx: int, seat: int) -> Dictionary:
 		var actual := _extract_actual_claim_action(next_ev, seat, claim_tid)
 		if not actual.is_empty() and not bool(actual.get("overridden", false)):
 			var eng := build_engine_at(_round_data, step_idx)
+			var fk := "%d:%d" % [seat, step_idx]
+			if _step_furiten_state.has(fk):
+				var fpair: Array = _step_furiten_state[fk]
+				eng.temp_furiten[seat] = bool(fpair[0])
+				eng.riichi_furiten[seat] = bool(fpair[1])
 			if not eng.is_riichi[seat] and eng.get_wall_remaining() > 0:
 				eng.phase = MatchEngine.Phase.WAIT_CLAIMS
 				eng.last_discard_seat = pseat
 				eng.last_discard_tile_id = claim_tid
 				eng.chankan_mode = false
+				eng.pending_claim_seats.assign([seat])
+				eng.submitted_claims.clear()
 				var opts := eng.get_claim_options(seat)
-				if bool(opts.get("has_any", false)) and not bool(opts.get("can_ron", false)):
+				var has_call := bool(opts.get("can_pon", false)) or bool(opts.get("can_daiminkan", false)) or not (opts.get("chi_combos", []) as Array).is_empty()
+				var did_call := str(actual.get("action", "")) in ["chi", "pon", "daiminkan"]
+				if has_call and ((not bool(opts.get("can_ron", false))) or did_call):
 					var raw := NnAi3P.analyze_claim_action(eng, seat, opts, "master") if eng.rules.is_sanma() else NnAi4P.analyze_claim_action(eng, seat, opts, "master")
 					if bool(raw.get("valid", false)):
 						result = _finalize_analysis(raw, actual, step_idx, eng.rules.aka_dora_enabled)
