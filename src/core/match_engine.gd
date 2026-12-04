@@ -181,13 +181,17 @@ func seat_wind_of(seat: int) -> int:
 func get_dora_indicators() -> Array[int]:
 	var out: Array[int] = []
 	for i in range(mini(dora_count, 5)):
-		out.append(dead_wall[4 + i])
+		var idx := 4 + i
+		if idx < dead_wall.size() and dead_wall[idx] >= 0:
+			out.append(dead_wall[idx])
 	return out
 
 func get_ura_dora_indicators() -> Array[int]:
 	var out: Array[int] = []
 	for i in range(mini(dora_count, 5)):
-		out.append(dead_wall[9 + i])
+		var idx := 9 + i
+		if idx < dead_wall.size() and dead_wall[idx] >= 0:
+			out.append(dead_wall[idx])
 	return out
 
 func get_wall_remaining() -> int:
@@ -219,7 +223,7 @@ func _draw_for_turn(seat: int, is_rinshan: bool) -> void:
 	temp_furiten[seat] = false
 
 	if is_rinshan:
-		if dead_wall.size() < 4:
+		if dead_wall.size() < 4 or dead_wall[0] < 0:
 			_finish_exhaustive_draw()
 			return
 		drawn_tile_id = dead_wall[0]
@@ -230,6 +234,8 @@ func _draw_for_turn(seat: int, is_rinshan: bool) -> void:
 		dead_wall[2] = dead_wall[3]
 		if not wall.is_empty():
 			dead_wall[3] = wall.pop_front()
+		else:
+			dead_wall[3] = -1
 		rinshan_pending = true
 	else:
 		if wall.is_empty():
@@ -276,11 +282,38 @@ func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false) ->
 func is_furiten(seat: int) -> bool:
 	if temp_furiten[seat] or riichi_furiten[seat]:
 		return true
-	var counts := MahjongTile.counts34_from_ids(hands[seat])
+	var h: Array[int] = hands[seat]
+	# Discard-pile furiten only applies to a 3n+1 resting hand (after discarding).
+	if h.size() != 13 - 3 * melds[seat].size():
+		return false
+	var counts := MahjongTile.counts34_from_ids(h)
 	var waits := ShantenCalc.get_tenpai_waits(counts, melds[seat].size())
 	if waits.is_empty():
 		return false
 	for d in discards[seat]:
+		var dt := int(d["tile_id"]) >> 2
+		if dt in waits:
+			return true
+	return false
+
+static func is_post_discard_furiten(
+	hand_after: Array[int],
+	meld_count: int,
+	seat_discards: Array,
+	extra_discard_tid: int = -1,
+	riichi_furi: bool = false
+) -> bool:
+	if riichi_furi:
+		return true
+	if hand_after.size() != 13 - 3 * meld_count:
+		return false
+	var counts := MahjongTile.counts34_from_ids(hand_after)
+	var waits := ShantenCalc.get_tenpai_waits(counts, meld_count)
+	if waits.is_empty():
+		return false
+	if extra_discard_tid >= 0 and ((extra_discard_tid >> 2) in waits):
+		return true
+	for d in seat_discards:
 		var dt := int(d["tile_id"]) >> 2
 		if dt in waits:
 			return true
@@ -418,8 +451,9 @@ func do_discard(seat: int, tile_id: int, declare_riichi: bool = false) -> bool:
 	rinshan_pending = false
 	forbidden_discard_types.clear()
 
-	# Clear own ippatsu when discarding without winning
+	# Clear own ippatsu & temporary furiten when completing a discard
 	ippatsu_active[seat] = false
+	temp_furiten[seat] = false
 
 	var riichi_now := false
 	if declare_riichi and not is_riichi[seat] and scores[seat] >= 1000:

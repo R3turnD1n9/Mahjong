@@ -1019,7 +1019,14 @@ func sync_from_state(state: Dictionary) -> void:
 
 	_highlightable_tiles.clear()
 	_rebuild_walls(wall_rem, pcount)
-	_rebuild_opponent_hands(state.get("opp_hand_counts", [13, 13, 13, 13]), pcount)
+	_rebuild_opponent_hands(
+		state.get("opp_hand_counts", [13, 13, 13, 13]),
+		pcount,
+		state.get("opp_hands", []),
+		aka,
+		int(state.get("drawn_visual_seat", -1)),
+		int(state.get("drawn_tile_id", -1))
+	)
 	_rebuild_rivers(
 		state.get("discards", [[], [], [], []]),
 		int(state.get("last_discard_visual_seat", -1)),
@@ -1038,81 +1045,90 @@ func _clear_node3d(n: Node3D) -> void:
 	for c in n.get_children():
 		c.queue_free()
 
-func _rebuild_walls(wall_rem: int, pcount: int) -> void:
+func _rebuild_walls(_wall_rem: int, _pcount: int) -> void:
 	_clear_node3d(_wall_root)
-	var max_wall := 55 if pcount == 3 else 70
-	var ratio := clampf(float(wall_rem) / float(max_wall), 0.0, 1.0)
-	var wscale := Vector3(0.84, 0.72, 0.84)
-	var yh1 := TILE_H * 0.72 * 0.5
-	var yh2 := TILE_H * 0.72 * 1.48
 
-	var wall_step := TILE_W * 0.84 + 0.002
-	var right_stacks := int(roundf(8.0 * ratio))
-	if right_stacks > 0:
-		var z0 := -0.40
-		var z1 := -0.40 + float(right_stacks - 1) * wall_step
-		_spawn_soft_shadow_rect(
-			_wall_root,
-			Vector2(3.92, (z0 + z1) * 0.5),
-			(z1 - z0) + TILE_W * 0.84 * 1.04,
-			TILE_D * 0.84 * 1.04,
-			90.0
-		)
-	for i in range(right_stacks):
-		var z := -0.40 + float(i) * wall_step
-		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh1, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
-		_spawn_tile_3d(_wall_root, "back", Vector3(3.92, yh2, z), Vector3(0.0, 90.0, 180.0), false, false, wscale)
-
-	var bot_stacks := int(roundf(5.0 * ratio))
-	if bot_stacks > 0:
-		var x0 := 3.56
-		var x1 := 3.56 - float(bot_stacks - 1) * wall_step
-		_spawn_soft_shadow_rect(
-			_wall_root,
-			Vector2((x0 + x1) * 0.5, 2.72),
-			absf(x0 - x1) + TILE_W * 0.84 * 1.04,
-			TILE_D * 0.84 * 1.04,
-			0.0
-		)
-	for i in range(bot_stacks):
-		var x := 3.56 - float(i) * wall_step
-		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh1, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
-		_spawn_tile_3d(_wall_root, "back", Vector3(x, yh2, 2.72), Vector3(0.0, 0.0, 180.0), false, false, wscale)
-
-func _rebuild_opponent_hands(counts: Array, pcount: int) -> void:
+func _rebuild_opponent_hands(counts: Array, pcount: int, opp_hands: Array = [], aka: bool = true, drawn_vs: int = -1, drawn_tid: int = -1) -> void:
 	_clear_node3d(_opp_hand_root)
 	var svec := Vector3(0.96, 0.96, 0.96)
 	var step := TILE_W * 0.96 + 0.002
 	var stand_y := TILE_D * 0.48
 	var sh_depth := TILE_D * 0.96 * 1.04
 
-	if pcount == 4:
-		var cnt2: int = int(counts[2])
-		if cnt2 > 0:
-			var span2 := float(cnt2 - 1) * step + TILE_W * 0.96 * 1.04
-			_spawn_soft_shadow_rect(_opp_hand_root, Vector2(0.0, -4.55), span2, sh_depth, 0.0)
-			var start_x := -(float(cnt2 - 1) * step) * 0.5
-			for i in range(cnt2):
-				var pos := Vector3(start_x + float(i) * step, stand_y, -4.55)
-				_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 0.0, 0.0), false, false, svec)
+	var open_scale := Vector3(0.90, 0.90, 0.90)
+	var open_step := TILE_W * 0.90 + 0.002
+	var open_gap := 0.14
+	var open_y := TILE_H * 0.90 * 0.5 + 0.005
 
-	var cnt3: int = int(counts[3])
-	if cnt3 > 0:
-		var span3 := float(cnt3 - 1) * step + TILE_W * 0.96 * 1.04
-		_spawn_soft_shadow_rect(_opp_hand_root, Vector2(-4.58, 0.0), span3, sh_depth, 90.0)
-		var start_z3 := -(float(cnt3 - 1) * step) * 0.5
-		for i in range(cnt3):
-			var pos := Vector3(-4.58, stand_y, start_z3 + float(i) * step)
-			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, 90.0, 0.0), false, false, svec)
+	var slots := [1, 2, 3] if pcount == 4 else [1, 3]
+	for vs in slots:
+		var open_ids: Array = opp_hands[vs] if vs < opp_hands.size() and typeof(opp_hands[vs]) == TYPE_ARRAY else []
+		if not open_ids.is_empty():
+			var ordered: Array[int] = []
+			var has_drawn: bool = drawn_vs == vs and drawn_tid >= 0 and open_ids.has(drawn_tid)
+			var skipped_d := false
+			for tid in open_ids:
+				var ti := int(tid)
+				if has_drawn and ti == drawn_tid and not skipped_d:
+					skipped_d = true
+					continue
+				ordered.append(ti)
+			if has_drawn and skipped_d:
+				ordered.append(drawn_tid)
+			var total_w := float(ordered.size() - 1) * open_step + (open_gap if (has_drawn and skipped_d and ordered.size() > 1) else 0.0)
+			var half_span := total_w * 0.5
+			var sh_w := total_w + TILE_W * 0.90 * 1.04
+			var sh_d := TILE_D * 0.90 * 1.04
+			if vs == 2:
+				_spawn_soft_shadow_rect(_opp_hand_root, Vector2(0.0, -4.62), sh_w, sh_d, 0.0)
+			elif vs == 3:
+				_spawn_soft_shadow_rect(_opp_hand_root, Vector2(-4.66, 0.0), sh_w, sh_d, 90.0)
+			else:
+				_spawn_soft_shadow_rect(_opp_hand_root, Vector2(4.66, 0.0), sh_w, sh_d, -90.0)
+			for i in range(ordered.size()):
+				var tid := ordered[i]
+				var along := -half_span + float(i) * open_step + (open_gap if (has_drawn and skipped_d and i == ordered.size() - 1) else 0.0)
+				var pos := Vector3.ZERO
+				var rot := Vector3.ZERO
+				if vs == 2:
+					pos = Vector3(-along, open_y, -4.62)
+					rot = Vector3(0.0, 180.0, 0.0)
+				elif vs == 3:
+					pos = Vector3(-4.66, open_y, along)
+					rot = Vector3(0.0, -90.0, 0.0)
+				else:
+					pos = Vector3(4.66, open_y, -along)
+					rot = Vector3(0.0, 90.0, 0.0)
+				var code := MahjongTile.code_of(tid, aka)
+				var mi := _spawn_tile_3d(_opp_hand_root, code, pos, rot, false, false, open_scale)
+				_highlightable_tiles.append({
+					"mesh": mi,
+					"tile_type": tid >> 2,
+					"code": code,
+					"base_y": open_y,
+					"rot_y": rot.y,
+					"scale": open_scale,
+					"is_last": false,
+				})
+			continue
 
-	var cnt1: int = int(counts[1])
-	if cnt1 > 0:
-		var span1 := float(cnt1 - 1) * step + TILE_W * 0.96 * 1.04
-		_spawn_soft_shadow_rect(_opp_hand_root, Vector2(4.58, 0.0), span1, sh_depth, -90.0)
-		var start_z1 := -(float(cnt1 - 1) * step) * 0.5
-		for i in range(cnt1):
-			var pos := Vector3(4.58, stand_y, start_z1 + float(i) * step)
-			_spawn_tile_3d(_opp_hand_root, "back", pos, Vector3(-90.0, -90.0, 0.0), false, false, svec)
+		var cnt: int = int(counts[vs]) if vs < counts.size() else 0
+		if cnt <= 0:
+			continue
+		var span := float(cnt - 1) * step + TILE_W * 0.96 * 1.04
+		var start_off := -(float(cnt - 1) * step) * 0.5
+		if vs == 2:
+			_spawn_soft_shadow_rect(_opp_hand_root, Vector2(0.0, -4.55), span, sh_depth, 0.0)
+			for i in range(cnt):
+				_spawn_tile_3d(_opp_hand_root, "back", Vector3(start_off + float(i) * step, stand_y, -4.55), Vector3(-90.0, 0.0, 0.0), false, false, svec)
+		elif vs == 3:
+			_spawn_soft_shadow_rect(_opp_hand_root, Vector2(-4.58, 0.0), span, sh_depth, 90.0)
+			for i in range(cnt):
+				_spawn_tile_3d(_opp_hand_root, "back", Vector3(-4.58, stand_y, start_off + float(i) * step), Vector3(-90.0, 90.0, 0.0), false, false, svec)
+		else:
+			_spawn_soft_shadow_rect(_opp_hand_root, Vector2(4.58, 0.0), span, sh_depth, -90.0)
+			for i in range(cnt):
+				_spawn_tile_3d(_opp_hand_root, "back", Vector3(4.58, stand_y, start_off + float(i) * step), Vector3(-90.0, -90.0, 0.0), false, false, svec)
 
 func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bool, pcount: int) -> void:
 	_clear_node3d(_river_root)

@@ -1059,13 +1059,125 @@ static func _score_self_candidates(engine: MatchEngine, seat: int, acts: Diction
 		"candidates": _rank_candidates(raw_cands),
 	}
 
+static func _append_kan_analysis_candidates(engine: MatchEngine, seat: int, acts: Dictionary, raw_cands: Array[Dictionary]) -> void:
+	var ankans: Array = acts.get("ankan_types", [])
+	var shouminkans: Array = acts.get("shouminkan_tiles", [])
+	if ankans.is_empty() and shouminkans.is_empty():
+		return
+
+	var hand: Array[int] = engine.hands[seat]
+	var h_cnt := MahjongTile.counts34_from_ids(hand)
+	var meld_cnt: int = (engine.melds[seat] as Array).size()
+	var vis := engine.get_visible_counts34(seat)
+	var bsh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
+
+	var max_lg := -999.0
+	for rc in raw_cands:
+		max_lg = maxf(max_lg, float(rc.get("logit", 0.0)))
+	if max_lg < -500.0:
+		max_lg = 0.0
+
+	var any_opp_r := false
+	for s in range(engine.player_count):
+		if s != seat and engine.is_riichi[s]:
+			any_opp_r = true
+			break
+
+	for kt in ankans:
+		var t := int(kt)
+		var saved := h_cnt[t]
+		h_cnt[t] = 0
+		var ash := ShantenCalc.calc_shanten(h_cnt, meld_cnt + 1)
+		var auk := int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt + 1, vis)["count"])
+		h_cnt[t] = saved
+
+		var pick_ankan := false
+		if engine.is_riichi[seat]:
+			var dctx_r := AiPlayer._build_defense_context(engine, seat)
+			var al := AiPlayer._score_placement_context(engine, seat)
+			pick_ankan = (not bool(dctx_r["any_threat"])) and (not bool(al["protect_lead"])) and engine.get_wall_remaining() >= 10
+		else:
+			pick_ankan = (not any_opp_r) and engine.get_wall_remaining() >= 12 and bsh <= 1 and ash <= bsh
+
+		var k_lg := max_lg + 1.5
+		if not pick_ankan:
+			if ash > bsh:
+				k_lg = max_lg - 3.6
+			elif any_opp_r or engine.get_wall_remaining() < 12:
+				k_lg = max_lg - 2.3
+			else:
+				k_lg = max_lg - 0.85
+
+		raw_cands.append({
+			"key": "ankan:%d" % t,
+			"action": "ankan",
+			"tile_type": t,
+			"tile_id": _pick_hand_tile_id(engine, hand, t),
+			"logit": k_lg,
+			"shanten": ash,
+			"ukeire": auk,
+		})
+
+	for sk in shouminkans:
+		var sk_tid := int(sk)
+		var t := sk_tid >> 2
+		h_cnt[t] -= 1
+		var ssh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
+		var suk := int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)["count"])
+		h_cnt[t] += 1
+
+		var sk_lg := max_lg - (0.75 if (not any_opp_r and engine.get_wall_remaining() >= 16 and ssh <= bsh) else 2.8)
+		raw_cands.append({
+			"key": "shouminkan:%d" % t,
+			"action": "shouminkan",
+			"tile_type": t,
+			"tile_id": sk_tid,
+			"logit": sk_lg,
+			"shanten": ssh,
+			"ukeire": suk,
+		})
+
 static func analyze_self_action(engine: MatchEngine, seat: int, acts: Dictionary, tier: String = "master") -> Dictionary:
 	if engine.rules.is_sanma() or not is_ready(tier):
 		return {"valid": false}
 	if engine.is_riichi[seat]:
-		return {"valid": false}
+		var ankans: Array = acts.get("ankan_types", [])
+		if ankans.is_empty():
+			return {"valid": false}
+		var hand: Array[int] = engine.hands[seat]
+		var dtid := engine.drawn_tile_id if engine.drawn_tile_id != -1 else hand[hand.size() - 1]
+		var dt := dtid >> 2
+		var h_cnt := MahjongTile.counts34_from_ids(hand)
+		var meld_cnt: int = (engine.melds[seat] as Array).size()
+		var vis := engine.get_visible_counts34(seat)
+		h_cnt[dt] -= 1
+		var dsh := ShantenCalc.calc_shanten(h_cnt, meld_cnt)
+		var duk := int(ShantenCalc.calc_ukeire(h_cnt, meld_cnt, vis)["count"])
+		h_cnt[dt] += 1
+		var rcands: Array[Dictionary] = [{
+			"key": "discard:%d" % dt,
+			"action": "discard",
+			"tile_type": dt,
+			"tile_id": dtid,
+			"logit": 0.0,
+			"shanten": dsh,
+			"ukeire": duk,
+		}]
+		_append_kan_analysis_candidates(engine, seat, acts, rcands)
+		var rranked := _rank_candidates(rcands)
+		return {
+			"valid": true,
+			"kind": "self",
+			"seat": seat,
+			"best": rranked[0],
+			"candidates": rranked,
+		}
 	var scored := _score_self_candidates(engine, seat, acts, tier)
-	var ranked: Array[Dictionary] = scored["candidates"]
+	var raw_cands: Array[Dictionary] = []
+	for cd in scored["candidates"]:
+		raw_cands.append((cd as Dictionary).duplicate())
+	_append_kan_analysis_candidates(engine, seat, acts, raw_cands)
+	var ranked := _rank_candidates(raw_cands)
 	if ranked.is_empty():
 		return {"valid": false}
 	return {
@@ -1126,7 +1238,7 @@ static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary,
 	var chosen_tid: int = int(riichi_tid_by_type[chosen_t]) if (do_riichi and riichi_tid_by_type.has(chosen_t)) else _pick_hand_tile_id(engine, hand, chosen_t)
 	return {"action": "discard", "tile_id": chosen_tid, "riichi": do_riichi}
 
-static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master") -> Dictionary:
+static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master", include_guarded: bool = false) -> Dictionary:
 	var claim_tid := engine.last_discard_tile_id
 	var claim_t := claim_tid >> 2
 	var src_seat := engine.last_discard_seat
@@ -1251,10 +1363,12 @@ static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictio
 		if not legal[a]: continue
 		var ob := a * 10
 		# Guard 3: Never open a non-tenpai hand with zero viable open yaku
-		if a <= 4 and op_arr[ob + 9] < 0.5 and op_arr[ob + 8] <= 0.0:
+		var is_guarded := (a <= 4 and op_arr[ob + 9] < 0.5 and op_arr[ob + 8] <= 0.0)
+		if is_guarded and not include_guarded:
 			continue
+		var cand_lg := minf(logits[a], logits[0] - 4.5) if is_guarded else logits[a]
 		cand_a.append(a)
-		cand_v.append(logits[a])
+		cand_v.append(cand_lg)
 		raw_cands.append({
 			"key": key_names[a],
 			"action": act_names[a],
@@ -1262,7 +1376,7 @@ static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictio
 			"tile_type": claim_t,
 			"tile_id": claim_tid,
 			"chi_tiles": chi_by_kind.get(a, []),
-			"logit": logits[a],
+			"logit": cand_lg,
 			"shanten": sh_by_a[a],
 			"ukeire": uk_by_a[a],
 		})
@@ -1278,9 +1392,9 @@ static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictio
 static func analyze_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master") -> Dictionary:
 	if engine.rules.is_sanma() or not is_ready(tier):
 		return {"valid": false}
-	if opts.get("can_ron", false) or not opts.get("has_any", false):
+	if not opts.get("has_any", false):
 		return {"valid": false}
-	var scored := _score_claim_candidates(engine, seat, opts, tier)
+	var scored := _score_claim_candidates(engine, seat, opts, tier, true)
 	if not bool(scored.get("any_call", false)):
 		return {"valid": false}
 	var ranked: Array[Dictionary] = scored["candidates"]
