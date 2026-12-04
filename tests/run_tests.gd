@@ -20,6 +20,8 @@ func _init() -> void:
 	_test_sanma_rules_and_matches()
 	_test_meld_variants_and_draw_reveal()
 	_test_replay_ai_analysis()
+	_test_dora_stability_and_furiten_timing()
+	_test_replay_call_and_kan_analysis()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -450,3 +452,147 @@ func _test_replay_ai_analysis() -> void:
 				break
 		_assert_true(checked_prob, "[%s] Verified at least one valid analyzed decision step" % mode)
 		print("  [%s] ReplayAnalyzer parity verified: %d/%d optimal (100%%)" % [mode, int(summary["optimal"]), int(summary["decisions"])])
+
+func _test_dora_stability_and_furiten_timing() -> void:
+	# 1. Dora & Ura-Dora indicators (dead_wall[4..8], [9..13]) must NEVER shift on Rinshan draws (Kita / Kan)
+	var eng3 := MatchEngine.new()
+	eng3.start_match(RulesConfig.from_mode("3p_east"), 5151)
+	var init_d0 := eng3.dead_wall[4]
+	var init_u0 := eng3.dead_wall[9]
+	var north_ids: Array[int] = [120, 121, 122, 123]
+	for k in range(4):
+		var nid := north_ids[k]
+		if not (nid in eng3.hands[0]):
+			eng3.hands[0][0] = nid
+		eng3.drawn_tile_id = nid
+		eng3.turn_seat = 0
+		eng3.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+		var ok := eng3.do_kita(0, nid)
+		_assert_true(ok, "Sanma Kita #%d succeeded" % (k + 1))
+		if eng3.phase == MatchEngine.Phase.WAIT_CLAIMS:
+			for cs in eng3.pending_claim_seats.duplicate():
+				eng3.submit_claim(cs, {"type": "skip"})
+		_assert_eq(eng3.get_dora_indicators()[0], init_d0, "Dora indicator 0 unchanged after Kita #%d" % (k + 1))
+		_assert_eq(eng3.get_ura_dora_indicators()[0], init_u0, "Ura-dora indicator 0 unchanged after Kita #%d" % (k + 1))
+
+	# 4P Ankan + Shouminkan preserve Dora indicator 0 while revealing additional indicators
+	var eng4 := MatchEngine.new()
+	eng4.start_match(RulesConfig.from_mode("4p_east"), 6262)
+	var d4_0 := eng4.dead_wall[4]
+	var d4_1 := eng4.dead_wall[5]
+	var u4_0 := eng4.dead_wall[9]
+	eng4.hands[0] = MahjongTile.parse_hand_notation("1111m456p789s234m5s")
+	eng4.drawn_tile_id = eng4.hands[0][-1]
+	eng4.turn_seat = 0
+	eng4.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng4.do_ankan(0, 0), "Ankan succeeded")
+	_assert_eq(eng4.get_dora_indicators(), [d4_0, d4_1], "Ankan preserves Dora[0] and reveals Dora[1]")
+	_assert_eq(eng4.get_ura_dora_indicators()[0], u4_0, "Ankan preserves Ura-Dora[0]")
+
+	# 2. Furiten timing: 14-tile pre-discard hand must NOT trigger false furiten before discarding
+	var eng_f := MatchEngine.new()
+	eng_f.start_match(RulesConfig.from_mode("4p_east"), 7373)
+	eng_f.discards[0] = [{"tile_id": 21 * 4, "is_riichi_tile": false, "is_tsumogiri": false, "called": false}] # 4s in discards
+	# 14-tile hand before discarding: must NOT report discard-furiten on 14 tiles
+	eng_f.hands[0] = MahjongTile.parse_hand_notation("123m456p45678s77z1s")
+	eng_f.melds[0] = []
+	eng_f.temp_furiten[0] = false
+	eng_f.riichi_furiten[0] = false
+	_assert_true(not eng_f.is_furiten(0), "14-tile pre-discard hand does NOT report false discard-furiten")
+
+	var h13_waits_47 := MahjongTile.parse_hand_notation("123m456p11s56s777z") # 13 tiles waiting 4s/7s
+	_assert_true(MatchEngine.is_post_discard_furiten(h13_waits_47, 0, eng_f.discards[0], -1, false), "Post-discard hand waiting on discarded 4s is furiten")
+
+	var h_no_furi := MahjongTile.parse_hand_notation("123m456p567s77z23p") # 13 tiles waiting 1p/4p (not 4s)
+	_assert_true(not MatchEngine.is_post_discard_furiten(h_no_furi, 0, eng_f.discards[0], -1, false), "Post-discard hand waiting on 1p/4p is NOT furiten")
+
+	# Hovering a discard that creates self-discard furiten (23455m discarding 5m -> 2345m nobetan waits 2m/5m)
+	var h_2345m := MahjongTile.parse_hand_notation("2345m456p789s111z")
+	_assert_true(MatchEngine.is_post_discard_furiten(h_2345m, 0, [], 4 * 4 + 1, false), "Hovering 5m on 23455m preview detects post-discard furiten")
+	_assert_true(not MatchEngine.is_post_discard_furiten(h_2345m, 0, [], 8 * 4, false), "Hovering 9m on 2345m does not trigger furiten")
+
+	# Temporary furiten clears upon completing a discard after Pon
+	eng_f.temp_furiten[0] = true
+	eng_f.turn_seat = 0
+	eng_f.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	eng_f.hands[0] = MahjongTile.parse_hand_notation("123m456p789s11z223p")
+	eng_f.drawn_tile_id = -1
+	_assert_true(eng_f.do_discard(0, eng_f.hands[0][-1], false), "Discard after Pon succeeds")
+	_assert_true(not eng_f.temp_furiten[0], "temp_furiten clears upon completing discard")
+
+func _test_replay_call_and_kan_analysis() -> void:
+	# Verify ReplayAnalyzer detects & analyzes Chi, Pon, Daiminkan, Ankan, and Shouminkan!
+	var start_ev := {
+		"event": "round_start",
+		"player_count": 4,
+		"match_mode": "4p_east",
+		"aka_dora_enabled": true,
+		"kuitan_allowed": true,
+		"round_wind": 0,
+		"round_index": 0,
+		"dealer": 0,
+		"honba": 0,
+		"riichi_sticks": 0,
+		"wall_remaining": 64,
+		"dora_indicators": [31 * 4],
+		"scores": [25000, 25000, 25000, 25000],
+		"hands": [
+			MahjongTile.parse_hand_notation("23m44p5555s111z22z"), # seat 0: has 5555s (ankan), 44p (pon), 23m (chi)
+			MahjongTile.parse_hand_notation("123456789p1234z"),
+			MahjongTile.parse_hand_notation("123456789m1234z"),
+			MahjongTile.parse_hand_notation("11223344556677s"),
+		],
+	}
+	var h0: Array = start_ev["hands"][0]
+	var tile_5s_list: Array[int] = []
+	var tile_4p_list: Array[int] = []
+	var tile_2z := -1
+	for tid in h0:
+		if (tid >> 2) == 22: tile_5s_list.append(int(tid))
+		elif (tid >> 2) == 12: tile_4p_list.append(int(tid))
+		elif (tid >> 2) == 28: tile_2z = int(tid)
+	var draw_6p := 14 * 4 + 1
+	var disc_1m := 0 * 4 + 1 # seat 3 discards 1m -> seat 0 can Chi!
+	var disc_4p := 12 * 4 + 2 # seat 1 discards 4p -> seat 0 can Pon!
+	var draw_4p := 12 * 4 + 3 # seat 0 draws 4th 4p -> can Shouminkan!
+
+	var steps := [
+		{"event": "draw", "seat": 0, "tile": draw_6p, "rinshan": false, "wall_remaining": 63},
+		{"event": "kan", "seat": 0, "kan_kind": "ankan", "tiles": tile_5s_list, "dora_indicators": [31 * 4, 32 * 4], "total_kans": 1},
+		{"event": "draw", "seat": 0, "tile": 33 * 4, "rinshan": true, "wall_remaining": 62},
+		{"event": "discard", "seat": 0, "tile": tile_2z, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+		{"event": "discard", "seat": 1, "tile": disc_4p, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+		{"event": "pon", "seat": 0, "from": 1, "called_tile": disc_4p, "tiles": [disc_4p, tile_4p_list[0], tile_4p_list[1]]},
+		{"event": "discard", "seat": 0, "tile": 33 * 4, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+		{"event": "draw", "seat": 0, "tile": draw_4p, "rinshan": false, "wall_remaining": 61},
+		{"event": "kan", "seat": 0, "kan_kind": "shouminkan", "tiles": [disc_4p, tile_4p_list[0], tile_4p_list[1], draw_4p], "dora_indicators": [31 * 4, 32 * 4, 33 * 4], "total_kans": 2},
+		{"event": "draw", "seat": 0, "tile": 29 * 4, "rinshan": true, "wall_remaining": 60},
+		{"event": "discard", "seat": 0, "tile": draw_6p, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+		{"event": "discard", "seat": 3, "tile": disc_1m, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+		{"event": "draw", "seat": 0, "tile": 30 * 4, "rinshan": false, "wall_remaining": 59}, # seat 0 skipped Chi on 1m
+	]
+	var rdata := {"start": start_ev, "steps": steps}
+	var an := ReplayAnalyzer.new()
+	an.bind_round(rdata, "kan_call_test")
+	var dsteps := an.get_decision_steps(0)
+	_assert_true(1 in dsteps, "Ankan step detected as decision step")
+	_assert_true(5 in dsteps, "Pon claim step detected as decision step")
+	_assert_true(8 in dsteps, "Shouminkan step detected as decision step")
+	_assert_true(12 in dsteps, "Chi skip claim step detected as decision step")
+
+	var res_ankan := an.analyze_step(1, 0, false)
+	_assert_true(bool(res_ankan.get("valid", false)) and str(res_ankan["actual"]["action"]) == "ankan", "Ankan decision analyzed with actual=ankan")
+	var has_ankan_cand := false
+	for cd in res_ankan.get("candidates", []):
+		if str(cd.get("action", "")) == "ankan":
+			has_ankan_cand = true
+	_assert_true(has_ankan_cand, "Ankan candidate present in Softmax candidates")
+
+	var res_pon := an.analyze_step(5, 0, false)
+	_assert_true(bool(res_pon.get("valid", false)) and str(res_pon["actual"]["action"]) == "pon", "Pon claim analyzed with actual=pon")
+
+	var res_kakan := an.analyze_step(8, 0, false)
+	_assert_true(bool(res_kakan.get("valid", false)) and str(res_kakan["actual"]["action"]) == "shouminkan", "Shouminkan analyzed with actual=shouminkan")
+
+	var res_chi := an.analyze_step(12, 0, false)
+	_assert_true(bool(res_chi.get("valid", false)) and str(res_chi["actual"]["action"]) == "skip", "Skipped Chi claim analyzed with actual=skip")
