@@ -1,6 +1,6 @@
 {
   "id": "sakiko",
-  "sort_order": 8,
+  "sort_order": 6,
   "names": {
     "zh_CN": "丰川 祥子",
     "en": "Sakiko Togawa",
@@ -8,100 +8,40 @@
     "zh_TW": "豐川 祥子"
   },
   "titles": {
-    "zh_CN": "Oblivionis · 命运主宰",
-    "en": "Oblivionis · Sovereign Puppeteer",
-    "ja": "オブリビオニス · 運命の鍵盤",
-    "zh_TW": "Oblivionis · 命運主宰"
+    "zh_CN": "羽丘女子学园 · 落魄千金",
+    "en": "Haneoka Academy · Fallen Heiress",
+    "ja": "羽丘女子学園 · 孤高の令嬢",
+    "zh_TW": "羽丘女子學園 · 落魄千金"
   },
   "bios": {
-    "zh_CN": "Ave Mujica 的创始人与键盘手。优雅却锋芒毕露，以绝对支配者的气场在牌桌上奏响命运乐章。点击上方可切换舞台礼服与日常常服。",
-    "en": "Founder and keyboardist of Ave Mujica (Oblivionis). Regal, proud, and fiercely commanding. Switch between Masquerade and Casual skins.",
-    "ja": "Ave Mujicaの創設者にして鍵盤担当「オブリビオニス」。気高く冷徹に卓を支配する。仮面舞台衣装と私服スキンを切替可能。",
-    "zh_TW": "Ave Mujica 的創始人與鍵盤手。優雅卻鋒芒畢露，以絕對支配者的氣場在牌桌上奏響命運樂章。點擊上方可切換舞台禮服與日常常服。"
+    "zh_CN": "曾就读于名门月之森、如今转入羽丘女子学园的丰川祥子。纵使家道中落且身兼重担，挺直的背脊与优雅的仪态依旧未改，于琴键与牌桌之间独力背负起一切因果。",
+    "en": "Sakiko Togawa in her Haneoka Academy blazer. Despite losing her fortune and working hard to survive, her noble poise never wavers as she carries every fate alone across keys and tiles.",
+    "ja": "名門・月ノ森から羽丘女子学園へ転校した豊川祥子。家運の没落を背負いながらも気高い所作を失わず、鍵盤と麻雀卓の上で己の運命を一人で背負い続ける。",
+    "zh_TW": "曾就讀於名門月之森、如今轉入羽丘女子學園的豐川祥子。縱使家道中落且身兼重擔，挺直的背脊與優雅的儀態依舊未改，於琴鍵與牌桌之間獨力背負起一切因果。"
   },
-  "accent_color": "#6c8cff",
-  "secondary_color": "#f0c45a",
+  "accent_color": "#77aaff",
+  "secondary_color": "#ffd97d",
   "vfx_theme": "moonlit_lace",
-  "assets": {
-    "portrait_half": "res://assets/characters/sakiko/oblivionis/half.png",
-    "avatars": {
-      "neutral": "res://assets/characters/sakiko/oblivionis/avatar_neutral.png",
-      "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident.png",
-      "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat.png"
-    },
-    "animations": {
-      "half_blink": [
-        "res://assets/characters/sakiko/oblivionis/half_blink_1.png",
-        "res://assets/characters/sakiko/oblivionis/half_blink_2.png"
-      ],
-      "half_action": [
-        "res://assets/characters/sakiko/oblivionis/half_act_0.png",
-        "res://assets/characters/sakiko/oblivionis/half_act_1.png",
-        "res://assets/characters/sakiko/oblivionis/half_act_2.png",
-        "res://assets/characters/sakiko/oblivionis/half_act_3.png",
-        "res://assets/characters/sakiko/oblivionis/half_act_4.png"
-      ],
-      "avatar_blink": "res://assets/characters/sakiko/oblivionis/avatar_blink.png",
-      "avatar_action": [
-        "res://assets/characters/sakiko/oblivionis/avatar_act_1.png",
-        "res://assets/characters/sakiko/oblivionis/avatar_act_2.png"
-      ],
-      "avatar_expr_alts": {
-        "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident_2.png",
-        "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat_2.png"
-      }
-    }
-  },
   "skins": [
-    {
-      "id": "oblivionis",
-      "names": {
-        "zh_CN": "Oblivionis·舞台装",
-        "en": "Oblivionis Stage",
-        "ja": "オブリビオニス舞台",
-        "zh_TW": "Oblivionis·舞台裝"
-      },
-      "accent_color": "#6c8cff",
-      "secondary_color": "#f0c45a",
-      "vfx_theme": "moonlit_lace",
-      "assets": {
-        "portrait_half": "res://assets/characters/sakiko/oblivionis/half.png",
-        "avatars": {
-          "neutral": "res://assets/characters/sakiko/oblivionis/avatar_neutral.png",
-          "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident.png",
-          "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat.png"
-        },
-        "animations": {
-          "half_blink": [
-            "res://assets/characters/sakiko/oblivionis/half_blink_1.png",
-            "res://assets/characters/sakiko/oblivionis/half_blink_2.png"
-          ],
-          "half_action": [
-            "res://assets/characters/sakiko/oblivionis/half_act_0.png",
-            "res://assets/characters/sakiko/oblivionis/half_act_1.png",
-            "res://assets/characters/sakiko/oblivionis/half_act_2.png",
-            "res://assets/characters/sakiko/oblivionis/half_act_3.png",
-            "res://assets/characters/sakiko/oblivionis/half_act_4.png"
-          ],
-          "avatar_blink": "res://assets/characters/sakiko/oblivionis/avatar_blink.png",
-          "avatar_action": [
-            "res://assets/characters/sakiko/oblivionis/avatar_act_1.png",
-            "res://assets/characters/sakiko/oblivionis/avatar_act_2.png"
-          ],
-          "avatar_expr_alts": {
-            "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident_2.png",
-            "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat_2.png"
-          }
-        }
-      }
-    },
     {
       "id": "uniform",
       "names": {
-        "zh_CN": "日常常服·蓝白",
-        "en": "Casual Striped",
-        "ja": "私服·青白シャツ",
-        "zh_TW": "日常常服·藍白"
+        "zh_CN": "校园",
+        "en": "School",
+        "ja": "学園",
+        "zh_TW": "校園"
+      },
+      "titles": {
+        "zh_CN": "羽丘女子学园 · 落魄千金",
+        "en": "Haneoka Academy · Fallen Heiress",
+        "ja": "羽丘女子学園 · 孤高の令嬢",
+        "zh_TW": "羽丘女子學園 · 落魄千金"
+      },
+      "bios": {
+        "zh_CN": "曾就读于名门月之森、如今转入羽丘女子学园的丰川祥子。纵使家道中落且身兼重担，挺直的背脊与优雅的仪态依旧未改，于琴键与牌桌之间独力背负起一切因果。",
+        "en": "Sakiko Togawa in her Haneoka Academy blazer. Despite losing her fortune and working hard to survive, her noble poise never wavers as she carries every fate alone across keys and tiles.",
+        "ja": "名門・月ノ森から羽丘女子学園へ転校した豊川祥子。家運の没落を背負いながらも気高い所作を失わず、鍵盤と麻雀卓の上で己の運命を一人で背負い続ける。",
+        "zh_TW": "曾就讀於名門月之森、如今轉入羽丘女子學園的豐川祥子。縱使家道中落且身兼重擔，挺直的背脊與優雅的儀態依舊未改，於琴鍵與牌桌之間獨力背負起一切因果。"
       },
       "accent_color": "#77aaff",
       "secondary_color": "#ffd97d",
@@ -123,16 +63,163 @@
             "res://assets/characters/sakiko/uniform/half_act_1.png",
             "res://assets/characters/sakiko/uniform/half_act_2.png",
             "res://assets/characters/sakiko/uniform/half_act_3.png",
-            "res://assets/characters/sakiko/uniform/half_act_4.png"
+            "res://assets/characters/sakiko/uniform/half_act_4.png",
+            "res://assets/characters/sakiko/uniform/half_act_5.png",
+            "res://assets/characters/sakiko/uniform/half_act_6.png",
+            "res://assets/characters/sakiko/uniform/half_act_7.png",
+            "res://assets/characters/sakiko/uniform/half_act_8.png",
+            "res://assets/characters/sakiko/uniform/half_act_9.png",
+            "res://assets/characters/sakiko/uniform/half_act_10.png",
+            "res://assets/characters/sakiko/uniform/half_act_11.png"
           ],
           "avatar_blink": "res://assets/characters/sakiko/uniform/avatar_blink.png",
           "avatar_action": [
+            "res://assets/characters/sakiko/uniform/avatar_act_0.png",
             "res://assets/characters/sakiko/uniform/avatar_act_1.png",
-            "res://assets/characters/sakiko/uniform/avatar_act_2.png"
+            "res://assets/characters/sakiko/uniform/avatar_act_2.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_3.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_4.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_5.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_6.png",
+            "res://assets/characters/sakiko/uniform/avatar_act_7.png"
           ],
           "avatar_expr_alts": {
             "confident": "res://assets/characters/sakiko/uniform/avatar_confident_2.png",
             "sweat": "res://assets/characters/sakiko/uniform/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "oblivionis",
+      "names": {
+        "zh_CN": "演出",
+        "en": "Stage",
+        "ja": "ライブ",
+        "zh_TW": "演出"
+      },
+      "titles": {
+        "zh_CN": "Ave Mujica · Oblivionis",
+        "en": "Ave Mujica · Oblivionis",
+        "ja": "Ave Mujica · オブリビオニス",
+        "zh_TW": "Ave Mujica · Oblivionis"
+      },
+      "bios": {
+        "zh_CN": "Ave Mujica 的创始人与键盘手「Oblivionis」，代号取自月球「忘却之海」。以「背负他人人生」的觉悟为迷途人偶指引方向，以绝对支配者的气场在牌桌上奏响命运乐章。",
+        "en": "Founder and keyboardist of Ave Mujica, \"Oblivionis\" (Sea of Oblivion). Guiding lost dolls under a solemn vow to bear their fates, she commands the table like a grand symphony.",
+        "ja": "Ave Mujicaの創設者にして鍵盤担当「オブリビオニス」。迷える人形たちに道を示す覚悟を胸に、圧倒的な支配者の気迫で卓上の運命を奏でる。",
+        "zh_TW": "Ave Mujica 的創始人與鍵盤手「Oblivionis」，代號取自月球「忘卻之海」。以「背負他人人生」的覺悟為迷途人偶指引方向，以絕對支配者的氣場在牌桌上奏響命運樂章。"
+      },
+      "accent_color": "#6c8cff",
+      "secondary_color": "#f0c45a",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/sakiko/oblivionis/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sakiko/oblivionis/avatar_neutral.png",
+          "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident.png",
+          "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sakiko/oblivionis/half_blink_1.png",
+            "res://assets/characters/sakiko/oblivionis/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sakiko/oblivionis/half_act_0.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_1.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_2.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_3.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_4.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_5.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_6.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_7.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_8.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_9.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_10.png",
+            "res://assets/characters/sakiko/oblivionis/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/sakiko/oblivionis/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sakiko/oblivionis/avatar_act_0.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_1.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_2.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_3.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_4.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_5.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_6.png",
+            "res://assets/characters/sakiko/oblivionis/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sakiko/oblivionis/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sakiko/oblivionis/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "demon",
+      "names": {
+        "zh_CN": "联动",
+        "en": "Collab",
+        "ja": "コラボ",
+        "zh_TW": "聯動"
+      },
+      "titles": {
+        "zh_CN": "明日方舟联动 · 无忧梦呓",
+        "en": "Arknights Collab · Somniloquium",
+        "ja": "アークナイツコラボ · 無憂夢囈",
+        "zh_TW": "明日方舟聯動 · 無憂夢囈"
+      },
+      "bios": {
+        "zh_CN": "《明日方舟》× Ave Mujica 联动 SideStory「无忧梦呓」特别装束。化身六星近卫「领主」干员 Oblivionis，以双月夜下的苍蓝蝶影与星辰剑辉裁断虚妄梦魇，誓不任谁再度坠落。",
+        "en": "Arknights × Ave Mujica SideStory \"Somniloquium Serenum\" special attire. Manifesting as 6★ Lord Guard Oblivionis, she cleaves hollow nightmares beneath twin moons with azure butterflies and starlit resolve.",
+        "ja": "『アークナイツ』× Ave Mujica コラボ「無憂夢囈」特別衣装。★6領主前衛オペレーター・オブリビオニスとして蒼き蝶と星の刃を纏い、甘美な悪夢を断ち切る。",
+        "zh_TW": "《明日方舟》× Ave Mujica 聯動 SideStory「無憂夢囈」特別裝束。化身六星近衛「領主」幹員 Oblivionis，以雙月夜下的蒼藍蝶影與星辰劍輝裁斷虛妄夢魘，誓不任誰再度墜落。"
+      },
+      "accent_color": "#5e7bff",
+      "secondary_color": "#b48aff",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/sakiko/demon/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sakiko/demon/avatar_neutral.png",
+          "confident": "res://assets/characters/sakiko/demon/avatar_confident.png",
+          "sweat": "res://assets/characters/sakiko/demon/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sakiko/demon/half_blink_1.png",
+            "res://assets/characters/sakiko/demon/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sakiko/demon/half_act_0.png",
+            "res://assets/characters/sakiko/demon/half_act_1.png",
+            "res://assets/characters/sakiko/demon/half_act_2.png",
+            "res://assets/characters/sakiko/demon/half_act_3.png",
+            "res://assets/characters/sakiko/demon/half_act_4.png",
+            "res://assets/characters/sakiko/demon/half_act_5.png",
+            "res://assets/characters/sakiko/demon/half_act_6.png",
+            "res://assets/characters/sakiko/demon/half_act_7.png",
+            "res://assets/characters/sakiko/demon/half_act_8.png",
+            "res://assets/characters/sakiko/demon/half_act_9.png",
+            "res://assets/characters/sakiko/demon/half_act_10.png",
+            "res://assets/characters/sakiko/demon/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/sakiko/demon/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sakiko/demon/avatar_act_0.png",
+            "res://assets/characters/sakiko/demon/avatar_act_1.png",
+            "res://assets/characters/sakiko/demon/avatar_act_2.png",
+            "res://assets/characters/sakiko/demon/avatar_act_3.png",
+            "res://assets/characters/sakiko/demon/avatar_act_4.png",
+            "res://assets/characters/sakiko/demon/avatar_act_5.png",
+            "res://assets/characters/sakiko/demon/avatar_act_6.png",
+            "res://assets/characters/sakiko/demon/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sakiko/demon/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sakiko/demon/avatar_sweat_2.png"
           }
         }
       }

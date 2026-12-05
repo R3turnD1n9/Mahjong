@@ -110,8 +110,8 @@ func _run_qa_flow() -> void:
 	for prof in CharacterRegistry.get_all_characters():
 		total_voices += prof.voices.size()
 		total_anim_frames += prof.half_blink_frames.size() + prof.half_action_frames.size() + prof.avatar_action_frames.size()
-	_assert_true(total_voices == 42, "All 42 character voice clips loaded (%d/42)" % total_voices)
-	_assert_true(total_anim_frames == 54, "All 54 character animation frames loaded (%d/54)" % total_anim_frames)
+	_assert_true(total_voices == 70, "All 70 character voice clips loaded (%d/70)" % total_voices)
+	_assert_true(total_anim_frames == 194, "All 194 character animation frames loaded (%d/194)" % total_anim_frames)
 
 	# 2. Load redesigned Title Screen
 	var title_scene := (load("res://src/scenes/title_screen.tscn") as PackedScene).instantiate()
@@ -122,26 +122,26 @@ func _run_qa_flow() -> void:
 	_assert_true(title_scene._quit_btn.size == Vector2(36, 36) and title_scene._quit_btn.get_child_count() > 0, "Quit button is 36x36 square power icon")
 	await _snap("qa_m3_01_title.png")
 
-	# Open Character Select Modal -> select Rin (triggers glasses-adjust + cyan glint)
+	# Open Character Select Modal -> select Roxy (triggers mage sheen)
 	await _click_control(title_scene._char_btn)
 	await _wait_frames(6)
 	if not title_scene._char_modal.visible:
 		title_scene._char_btn.pressed.emit()
 		await _wait_frames(4)
 	_assert_true(title_scene._char_modal.visible, "Character Select modal opened")
-	await _click_control(title_scene._char_modal._char_buttons["rin"])
+	await _click_control(title_scene._char_modal._char_buttons["roxy"])
 	await get_tree().create_timer(0.30).timeout
-	await _snap("qa_m3_02_char_rin.png")
+	await _snap("qa_m3_02_char_roxy.png")
 	await _click_control(title_scene._char_modal._char_buttons["sakiko"])
 	await _wait_frames(3)
 	_assert_true(title_scene._char_modal._skin_row.visible and title_scene._char_modal._skin_buttons.has("uniform"), "Sakiko skin selector visible with uniform skin")
 	await _click_control(title_scene._char_modal._skin_buttons["uniform"])
 	await _wait_frames(3)
 	_assert_true(Settings.get_character_skin("sakiko") == "uniform", "Sakiko skin switched to uniform")
-	await _click_control(title_scene._char_modal._char_buttons["rin"])
+	await _click_control(title_scene._char_modal._char_buttons["roxy"])
 	await _click_control(title_scene._char_modal._confirm_btn)
 	await _wait_frames(4)
-	_assert_true(not title_scene._char_modal.visible and Settings.player_character_id == "rin", "Character Select confirmed Rin and closed")
+	_assert_true(not title_scene._char_modal.visible and Settings.player_character_id == "roxy", "Character Select confirmed Roxy and closed")
 
 	# Open Settings Modal -> verify 4P/3P match types, Windowed/Fullscreen, 4 languages
 	await _wait_frames(6)

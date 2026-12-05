@@ -19,21 +19,44 @@ func _ready() -> void:
 
 	# 2. Verify CharacterRegistry discovery & extensibility API
 	var chars := CharacterRegistry.get_all_characters()
-	if chars.size() < 6:
-		printerr("[FAIL] Expected >= 6 built-in characters, got %d" % chars.size())
+	if chars.size() != 10 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null:
+		printerr("[FAIL] Expected 10 built-in characters without rin/yoi, got %d" % chars.size())
 		errs += 1
 	else:
 		print("  [OK] CharacterRegistry loaded %d characters: %s" % [chars.size(), str(CharacterRegistry.get_character_ids())])
 
-	# Verify Sakiko multi-skin resolution (Oblivionis <-> Casual Uniform)
-	var sakiko := CharacterRegistry.get_character("sakiko")
-	var s_obl := CharacterRegistry.resolve_character("sakiko:oblivionis")
-	var s_uni := CharacterRegistry.resolve_character("sakiko:uniform")
-	if sakiko == null or not sakiko.has_skins() or s_obl == null or s_uni == null or s_obl.portrait_half == s_uni.portrait_half or s_uni.get_full_spec() != "sakiko:uniform":
-		printerr("[FAIL] Sakiko skin resolution check failed")
+	# Verify Mushoku Tensei & Ave Mujica multi-skin & per-skin bio/title resolution
+	I18n.set_locale("zh_CN")
+	var roxy_m := CharacterRegistry.resolve_character("roxy:mage")
+	var roxy_c := CharacterRegistry.resolve_character("roxy:casual")
+	var syl_c := CharacterRegistry.resolve_character("sylphy:casual")
+	var syl_f := CharacterRegistry.resolve_character("sylphy:fitz")
+	var eri_d := CharacterRegistry.resolve_character("eris:default")
+	var eri_k := CharacterRegistry.resolve_character("eris:sword_king")
+	if roxy_m == null or roxy_c == null or roxy_m.portrait_half == roxy_c.portrait_half or roxy_m.voices.size() != 7 or syl_c == null or syl_f == null or syl_c.get_title() == syl_f.get_title() or syl_f.voices.size() != 7 or eri_d == null or eri_k == null or eri_d.get_bio() == eri_k.get_bio() or eri_k.half_action_frames.size() != 12 or eri_k.avatar_action_frames.size() != 8:
+		printerr("[FAIL] Mushoku Tensei 2-skin resolution check failed")
 		errs += 1
 	else:
-		print("  [OK] Sakiko skin resolution verified (%s <-> %s)" % [s_obl.active_skin_id, s_uni.active_skin_id])
+		print("  [OK] Roxy / Sylphy / Eris 2-skin & 12/8-frame animations verified")
+
+	var sakiko := CharacterRegistry.get_character("sakiko")
+	var s_uni := CharacterRegistry.resolve_character("sakiko:uniform")
+	var s_obl := CharacterRegistry.resolve_character("sakiko:oblivionis")
+	var s_dem := CharacterRegistry.resolve_character("sakiko:demon")
+	if sakiko == null or sakiko.skins.size() != 3 or s_uni == null or s_obl == null or s_dem == null or s_obl.portrait_half == s_uni.portrait_half or s_dem.portrait_half == s_obl.portrait_half or s_obl.get_full_spec() != "sakiko:oblivionis" or s_uni.get_bio() == s_dem.get_bio():
+		printerr("[FAIL] Sakiko 3-skin resolution check failed")
+		errs += 1
+	else:
+		print("  [OK] Sakiko 3-skin resolution verified (%s / %s / %s)" % [s_uni.active_skin_id, s_obl.active_skin_id, s_dem.active_skin_id])
+
+	var m_sch := CharacterRegistry.resolve_character("mutsumi:school")
+	var m_stg := CharacterRegistry.resolve_character("mutsumi:stage")
+	var m_col := CharacterRegistry.resolve_character("mutsumi:collab")
+	if m_sch == null or m_stg == null or m_col == null or m_sch.get_title() == m_stg.get_title() or m_stg.get_title() == m_col.get_title() or m_col.half_action_frames.size() != 12 or m_col.avatar_action_frames.size() != 8 or m_col.voices.size() != 7:
+		printerr("[FAIL] Mutsumi skin/animation/voice check failed")
+		errs += 1
+	else:
+		print("  [OK] Mutsumi 3-skin & 12/8-frame animations verified")
 
 	# Dynamically register a 5th custom character to verify future extensibility
 	var custom := CharacterProfile.new()

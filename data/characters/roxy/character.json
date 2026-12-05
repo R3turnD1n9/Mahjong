@@ -1,6 +1,6 @@
 {
   "id": "roxy",
-  "sort_order": 5,
+  "sort_order": 1,
   "names": {
     "zh_CN": "洛琪希",
     "en": "Roxy Migurdia",
@@ -14,44 +14,150 @@
     "zh_TW": "水聖級魔術師 · 精密控場"
   },
   "bios": {
-    "zh_CN": "来自魔大陆的米格路迪亚族天才魔导师，水蓝色双麻花辫与尖顶魔女帽是她的标志，总能以冷静严谨的推演掌控牌局。",
-    "en": "A Water Saint-tier Migurd mage with twin blue braids and a pointed wizard hat who treats every hand like precise spellcraft.",
-    "ja": "水色の三つ編みと三角帽子がトレードマークの水聖級魔術師。冷静な理論で対局を読み切る。",
-    "zh_TW": "來自魔大陸的米格路迪亞族天才魔導師，水藍色雙麻花辮與尖頂魔女帽是她的標誌，總能以冷靜嚴謹的推演掌控牌局。"
+    "zh_CN": "来自魔大陆米格路迪亚族的天才魔导师。深蓝法师袍、尖顶魔女帽与双麻花辫是她的标志，手握法杖以冷静严谨的魔术理论拆解牌局。",
+    "en": "A Water Saint-tier Migurd mage clad in her blue travel robe and pointed witch hat. Twin blue braids sway as she decodes every discard like an exact arcane formula.",
+    "ja": "魔大陸ミグルド族の水聖級魔術師。三角帽子と深い藍色のローブ、三つ編みの先に宿る冷静な理論で対局の術式を解き明かす。",
+    "zh_TW": "來自魔大陸米格路迪亞族的天才魔導師。深藍法師袍、尖頂魔女帽與雙麻花辮是她的標誌，手握法杖以冷靜嚴謹的魔術理論拆解牌局。"
   },
   "accent_color": "#4da6ff",
   "secondary_color": "#c9e8ff",
   "vfx_theme": "azure_rune",
-  "assets": {
-    "portrait_half": "res://assets/characters/roxy/half.png",
-    "avatars": {
-      "neutral": "res://assets/characters/roxy/avatar_neutral.png",
-      "confident": "res://assets/characters/roxy/avatar_confident.png",
-      "sweat": "res://assets/characters/roxy/avatar_sweat.png"
+  "skins": [
+    {
+      "id": "mage",
+      "names": {
+        "zh_CN": "魔女",
+        "en": "Mage",
+        "ja": "魔術師",
+        "zh_TW": "魔女"
+      },
+      "titles": {
+        "zh_CN": "水圣级魔术师 · 精密控场",
+        "en": "Water Saint Mage · Arcane Control",
+        "ja": "水聖級魔術師 · 精密術式",
+        "zh_TW": "水聖級魔術師 · 精密控場"
+      },
+      "bios": {
+        "zh_CN": "来自魔大陆米格路迪亚族的天才魔导师。深蓝法师袍、尖顶魔女帽与双麻花辫是她的标志，手握法杖以冷静严谨的魔术理论拆解牌局。",
+        "en": "A Water Saint-tier Migurd mage clad in her blue travel robe and pointed witch hat. Twin blue braids sway as she decodes every discard like an exact arcane formula.",
+        "ja": "魔大陸ミグルド族の水聖級魔術師。三角帽子と深い藍色のローブ、三つ編みの先に宿る冷静な理論で対局の術式を解き明かす。",
+        "zh_TW": "來自魔大陸米格路迪亞族的天才魔導師。深藍法師袍、尖頂魔女帽與雙麻花辮是她的標誌，手握法杖以冷靜嚴謹的魔術理論拆解牌局。"
+      },
+      "accent_color": "#4da6ff",
+      "secondary_color": "#c9e8ff",
+      "vfx_theme": "azure_rune",
+      "assets": {
+        "portrait_half": "res://assets/characters/roxy/mage/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/roxy/mage/avatar_neutral.png",
+          "confident": "res://assets/characters/roxy/mage/avatar_confident.png",
+          "sweat": "res://assets/characters/roxy/mage/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/roxy/mage/half_blink_1.png",
+            "res://assets/characters/roxy/mage/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/roxy/mage/half_act_0.png",
+            "res://assets/characters/roxy/mage/half_act_1.png",
+            "res://assets/characters/roxy/mage/half_act_2.png",
+            "res://assets/characters/roxy/mage/half_act_3.png",
+            "res://assets/characters/roxy/mage/half_act_4.png",
+            "res://assets/characters/roxy/mage/half_act_5.png",
+            "res://assets/characters/roxy/mage/half_act_6.png",
+            "res://assets/characters/roxy/mage/half_act_7.png",
+            "res://assets/characters/roxy/mage/half_act_8.png",
+            "res://assets/characters/roxy/mage/half_act_9.png",
+            "res://assets/characters/roxy/mage/half_act_10.png",
+            "res://assets/characters/roxy/mage/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/roxy/mage/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/roxy/mage/avatar_act_0.png",
+            "res://assets/characters/roxy/mage/avatar_act_1.png",
+            "res://assets/characters/roxy/mage/avatar_act_2.png",
+            "res://assets/characters/roxy/mage/avatar_act_3.png",
+            "res://assets/characters/roxy/mage/avatar_act_4.png",
+            "res://assets/characters/roxy/mage/avatar_act_5.png",
+            "res://assets/characters/roxy/mage/avatar_act_6.png",
+            "res://assets/characters/roxy/mage/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/roxy/mage/avatar_confident_2.png",
+            "sweat": "res://assets/characters/roxy/mage/avatar_sweat_2.png"
+          }
+        }
+      }
     },
-    "animations": {
-      "half_blink": [
-        "res://assets/characters/roxy/half_blink_1.png",
-        "res://assets/characters/roxy/half_blink_2.png"
-      ],
-      "half_action": [
-        "res://assets/characters/roxy/half_act_0.png",
-        "res://assets/characters/roxy/half_act_1.png",
-        "res://assets/characters/roxy/half_act_2.png",
-        "res://assets/characters/roxy/half_act_3.png",
-        "res://assets/characters/roxy/half_act_4.png"
-      ],
-      "avatar_blink": "res://assets/characters/roxy/avatar_blink.png",
-      "avatar_action": [
-        "res://assets/characters/roxy/avatar_act_1.png",
-        "res://assets/characters/roxy/avatar_act_2.png"
-      ],
-      "avatar_expr_alts": {
-        "confident": "res://assets/characters/roxy/avatar_confident_2.png",
-        "sweat": "res://assets/characters/roxy/avatar_sweat_2.png"
+    {
+      "id": "casual",
+      "names": {
+        "zh_CN": "私服",
+        "en": "Casual",
+        "ja": "私服",
+        "zh_TW": "私服"
+      },
+      "titles": {
+        "zh_CN": "拉诺亚学院 · 薰衣蓝常服",
+        "en": "Ranoa Academy · Lavender Casual",
+        "ja": "ラノア魔法大学 · 薫衣草私服",
+        "zh_TW": "拉諾亞學院 · 薰衣藍常服"
+      },
+      "bios": {
+        "zh_CN": "卸下尖顶魔女帽与旅行法杖，换上淡蓝与薰衣草紫叠搭裙装的洛琪希。单侧编发衬出难得的柔和神情，在午后茶歇的对局里依旧保持着师者般的细心推演。",
+        "en": "Hat and staff set aside, Roxy wears a soft sky-blue and lavender layered dress. With a gentle side braid and calm poise, she brings a teacher's sharp insight to a quiet afternoon table.",
+        "ja": "三角帽子と杖を下ろし、水色とラベンダーの可憐なワンピースを纏ったロキシー。穏やかな微笑みの奥でも、師匠らしい緻密な読みは健在。",
+        "zh_TW": "卸下尖頂魔女帽與旅行法杖，換上淡藍與薰衣草紫疊搭裙裝的洛琪希。單側編髮襯出難得的柔和神情，在午後茶歇的對局裡依舊保持著師者般的細心推演。"
+      },
+      "accent_color": "#8fa8ff",
+      "secondary_color": "#d6dcff",
+      "vfx_theme": "azure_rune",
+      "assets": {
+        "portrait_half": "res://assets/characters/roxy/casual/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/roxy/casual/avatar_neutral.png",
+          "confident": "res://assets/characters/roxy/casual/avatar_confident.png",
+          "sweat": "res://assets/characters/roxy/casual/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/roxy/casual/half_blink_1.png",
+            "res://assets/characters/roxy/casual/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/roxy/casual/half_act_0.png",
+            "res://assets/characters/roxy/casual/half_act_1.png",
+            "res://assets/characters/roxy/casual/half_act_2.png",
+            "res://assets/characters/roxy/casual/half_act_3.png",
+            "res://assets/characters/roxy/casual/half_act_4.png",
+            "res://assets/characters/roxy/casual/half_act_5.png",
+            "res://assets/characters/roxy/casual/half_act_6.png",
+            "res://assets/characters/roxy/casual/half_act_7.png",
+            "res://assets/characters/roxy/casual/half_act_8.png",
+            "res://assets/characters/roxy/casual/half_act_9.png",
+            "res://assets/characters/roxy/casual/half_act_10.png",
+            "res://assets/characters/roxy/casual/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/roxy/casual/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/roxy/casual/avatar_act_0.png",
+            "res://assets/characters/roxy/casual/avatar_act_1.png",
+            "res://assets/characters/roxy/casual/avatar_act_2.png",
+            "res://assets/characters/roxy/casual/avatar_act_3.png",
+            "res://assets/characters/roxy/casual/avatar_act_4.png",
+            "res://assets/characters/roxy/casual/avatar_act_5.png",
+            "res://assets/characters/roxy/casual/avatar_act_6.png",
+            "res://assets/characters/roxy/casual/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/roxy/casual/avatar_confident_2.png",
+            "sweat": "res://assets/characters/roxy/casual/avatar_sweat_2.png"
+          }
+        }
       }
     }
-  },
+  ],
   "ai_profile": {
     "call_tendency": 0.28,
     "defense_bias": 0.78,

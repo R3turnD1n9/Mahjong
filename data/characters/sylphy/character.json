@@ -1,0 +1,221 @@
+{
+  "id": "sylphy",
+  "sort_order": 2,
+  "names": {
+    "zh_CN": "希露菲叶特",
+    "en": "Sylphiette",
+    "ja": "シルフィエット",
+    "zh_TW": "希露菲葉特"
+  },
+  "titles": {
+    "zh_CN": "布耶纳村 · 翠发小精灵",
+    "en": "Buena Village · Emerald Elf",
+    "ja": "ブエナ村 · 翠髪の幼馴染",
+    "zh_TW": "布耶納村 · 翠髮小精靈"
+  },
+  "bios": {
+    "zh_CN": "拥有长耳与翠绿短发的温顺少女，自幼习得风、水等无咏唱魔术。虽然性格腼腆柔和，但一提到重要之人的名字便会露出坚定目光，以细腻温柔的守备守护每一巡手牌。",
+    "en": "A gentle quarter-elf gifted in silent-chant magic since childhood. Shy and tender-hearted yet unwavering for those she holds dear, she weaves careful, resilient defense across the table.",
+    "ja": "翠の髪とエルフ耳を持つ心優しい少女。幼少より無詠唱魔術を扱い、控えめな笑顔の内に大切な人を想う芯の強さを秘めて堅実に卓を守る。",
+    "zh_TW": "擁有長耳與翠綠短髮的溫順少女，自幼習得風、水等無詠唱魔術。雖然性格靦腆柔和，但一提到重要之人的名字便會露出堅定目光，以細膩溫柔的守備守護每一巡手牌。"
+  },
+  "accent_color": "#72db78",
+  "secondary_color": "#ff7e9d",
+  "vfx_theme": "sakura_neon",
+  "skins": [
+    {
+      "id": "casual",
+      "names": {
+        "zh_CN": "常服",
+        "en": "Casual",
+        "ja": "私服",
+        "zh_TW": "常服"
+      },
+      "titles": {
+        "zh_CN": "布耶纳村 · 翠发小精灵",
+        "en": "Buena Village · Emerald Elf",
+        "ja": "ブエナ村 · 翠髪の幼馴染",
+        "zh_TW": "布耶納村 · 翠髮小精靈"
+      },
+      "bios": {
+        "zh_CN": "拥有长耳与翠绿短发的温顺少女，自幼习得风、水等无咏唱魔术。虽然性格腼腆柔和，但一提到重要之人的名字便会露出坚定目光，以细腻温柔的守备守护每一巡手牌。",
+        "en": "A gentle quarter-elf gifted in silent-chant magic since childhood. Shy and tender-hearted yet unwavering for those she holds dear, she weaves careful, resilient defense across the table.",
+        "ja": "翠の髪とエルフ耳を持つ心優しい少女。幼少より無詠唱魔術を扱い、控えめな笑顔の内に大切な人を想う芯の強さを秘めて堅実に卓を守る。",
+        "zh_TW": "擁有長耳與翠綠短髮的溫順少女，自幼習得風、水等無詠唱魔術。雖然性格靦腆柔和，但一提到重要之人的名字便會露出堅定目光，以細膩溫柔的守備守護每一巡手牌。"
+      },
+      "accent_color": "#72db78",
+      "secondary_color": "#ff7e9d",
+      "vfx_theme": "sakura_neon",
+      "assets": {
+        "portrait_half": "res://assets/characters/sylphy/casual/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sylphy/casual/avatar_neutral.png",
+          "confident": "res://assets/characters/sylphy/casual/avatar_confident.png",
+          "sweat": "res://assets/characters/sylphy/casual/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sylphy/casual/half_blink_1.png",
+            "res://assets/characters/sylphy/casual/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sylphy/casual/half_act_0.png",
+            "res://assets/characters/sylphy/casual/half_act_1.png",
+            "res://assets/characters/sylphy/casual/half_act_2.png",
+            "res://assets/characters/sylphy/casual/half_act_3.png",
+            "res://assets/characters/sylphy/casual/half_act_4.png",
+            "res://assets/characters/sylphy/casual/half_act_5.png",
+            "res://assets/characters/sylphy/casual/half_act_6.png",
+            "res://assets/characters/sylphy/casual/half_act_7.png",
+            "res://assets/characters/sylphy/casual/half_act_8.png",
+            "res://assets/characters/sylphy/casual/half_act_9.png",
+            "res://assets/characters/sylphy/casual/half_act_10.png",
+            "res://assets/characters/sylphy/casual/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/sylphy/casual/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sylphy/casual/avatar_act_0.png",
+            "res://assets/characters/sylphy/casual/avatar_act_1.png",
+            "res://assets/characters/sylphy/casual/avatar_act_2.png",
+            "res://assets/characters/sylphy/casual/avatar_act_3.png",
+            "res://assets/characters/sylphy/casual/avatar_act_4.png",
+            "res://assets/characters/sylphy/casual/avatar_act_5.png",
+            "res://assets/characters/sylphy/casual/avatar_act_6.png",
+            "res://assets/characters/sylphy/casual/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sylphy/casual/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sylphy/casual/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "fitz",
+      "names": {
+        "zh_CN": "菲兹",
+        "en": "Fitz",
+        "ja": "フィッツ",
+        "zh_TW": "菲茲"
+      },
+      "titles": {
+        "zh_CN": "守护术师 · 无言的菲兹",
+        "en": "Guardian Mage · Silent Fitz",
+        "ja": "守護術師 · 無言のフィッツ",
+        "zh_TW": "守護術師 · 無言的菲茲"
+      },
+      "bios": {
+        "zh_CN": "因转移事件魔力枯竭而化为雪白短发、戴上遮光魔道具墨镜的「菲兹前辈」。身为爱丽儿公主的贴身守护术师活跃于拉诺亚魔法大学，以行云流水的无咏唱魔法沉着控场。",
+        "en": "With hair turned silver-white from mana exhaustion and eyes hidden behind a dark visor, \"Silent Fitz\" serves Princess Ariel at Ranoa University—commanding swift silent-chant magic and poised defense.",
+        "ja": "転移事件で白髪となり魔道具のサングラスを纏った「フィッツ先輩」。アリエル王女の守護術師として、優雅かつ隙のない無詠唱魔術で盤面を制する。",
+        "zh_TW": "因轉移事件魔力枯竭而化為雪白短髮、戴上遮光魔道具墨鏡的「菲茲前輩」。身為愛麗兒公主的貼身守護術師活躍於拉諾亞魔法大學，以行雲流水的無詠唱魔法沉著控場。"
+      },
+      "accent_color": "#b8cfff",
+      "secondary_color": "#749bff",
+      "vfx_theme": "cyan_grid",
+      "assets": {
+        "portrait_half": "res://assets/characters/sylphy/fitz/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/sylphy/fitz/avatar_neutral.png",
+          "confident": "res://assets/characters/sylphy/fitz/avatar_confident.png",
+          "sweat": "res://assets/characters/sylphy/fitz/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/sylphy/fitz/half_blink_1.png",
+            "res://assets/characters/sylphy/fitz/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/sylphy/fitz/half_act_0.png",
+            "res://assets/characters/sylphy/fitz/half_act_1.png",
+            "res://assets/characters/sylphy/fitz/half_act_2.png",
+            "res://assets/characters/sylphy/fitz/half_act_3.png",
+            "res://assets/characters/sylphy/fitz/half_act_4.png",
+            "res://assets/characters/sylphy/fitz/half_act_5.png",
+            "res://assets/characters/sylphy/fitz/half_act_6.png",
+            "res://assets/characters/sylphy/fitz/half_act_7.png",
+            "res://assets/characters/sylphy/fitz/half_act_8.png",
+            "res://assets/characters/sylphy/fitz/half_act_9.png",
+            "res://assets/characters/sylphy/fitz/half_act_10.png",
+            "res://assets/characters/sylphy/fitz/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/sylphy/fitz/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/sylphy/fitz/avatar_act_0.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_1.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_2.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_3.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_4.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_5.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_6.png",
+            "res://assets/characters/sylphy/fitz/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/sylphy/fitz/avatar_confident_2.png",
+            "sweat": "res://assets/characters/sylphy/fitz/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.30,
+    "defense_bias": 0.84,
+    "flush_weight": 0.30,
+    "dama_bias": 0.36,
+    "riichi_aggression": 0.56
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直……！无咏唱魔术已经准备好了。",
+      "en": "Riichi...! Silent-chant spellcasting is ready.",
+      "ja": "リーチ……！無詠唱の魔術、準備できたよ。",
+      "zh_TW": "立直……！無詠唱魔術已經準備好了。"
+    },
+    "ron": {
+      "zh_CN": "荣和！抓、抓到这一张了呢……太好了！",
+      "en": "Ron! I-I caught that tile... thank goodness!",
+      "ja": "ロン！そ、その牌を待っていたんだ…よかった！",
+      "zh_TW": "榮和！抓、抓到這一張了呢……太好了！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸♪ 顺着风与水的流向，正好和到了呢。",
+      "en": "Tsumo♪ Riding the flow of wind and water right home.",
+      "ja": "ツモ♪ 風と水の流れに乗って、しっかり決められたよ。",
+      "zh_TW": "自摸♪ 順著風與水的流向，正好和到了呢。"
+    },
+    "pon": {
+      "zh_CN": "碰……！这张牌请让我收下吧。",
+      "en": "Pon...! Excuse me, I'll take that tile.",
+      "ja": "ポン……！その牌、お借りしますね。",
+      "zh_TW": "碰……！這張牌請讓我收下吧。"
+    },
+    "chi": {
+      "zh_CN": "吃。把阵型好好衔接起来……！",
+      "en": "Chi. Linking the formation smoothly...!",
+      "ja": "チー。これで形を繋いで……！",
+      "zh_TW": "吃。把陣型好好銜接起來……！"
+    },
+    "kan": {
+      "zh_CN": "杠！这股魔力……稍微再放大一点吧！",
+      "en": "Kan! Let's amplify this mana flow just a little more!",
+      "ja": "カン！この魔力……もう少しだけ広げますね！",
+      "zh_TW": "槓！這股魔力……稍微再放大一點吧！"
+    },
+    "deal_in": {
+      "zh_CN": "呀啊……！对、对不起，我的防御漏掉了吗……",
+      "en": "Kyah...! S-sorry, did my guard slip right there...?!",
+      "ja": "きゃあっ……！ご、ごめん、守りが間に合わなかった……！",
+      "zh_TW": "呀啊……！對、對不起，我的防禦漏掉了嗎……"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

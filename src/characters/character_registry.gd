@@ -9,12 +9,16 @@ signal registry_reloaded
 const BUILTIN_DIR := "res://data/characters"
 const USER_MOD_DIR := "user://characters"
 const BUILTIN_SORT_ORDER := {
-	"rin": 1,
-	"yoi": 2,
-	"roxy": 3,
+	"roxy": 1,
+	"sylphy": 2,
+	"eris": 3,
 	"mio": 4,
 	"neco_arc": 5,
 	"sakiko": 6,
+	"mutsumi": 7,
+	"uika": 8,
+	"umiri": 9,
+	"nyamu": 10,
 }
 
 var _characters: Dictionary = {}       # id -> CharacterProfile
@@ -139,14 +143,19 @@ func _load_visual_bundle(asset_map: Dictionary, folder_path: String) -> Dictiona
 		var ab_path := _resolve_asset_path(str(anim_map.get("avatar_blink", "")), folder_path)
 		bundle["avatar_blink_tex"] = _load_texture(ab_path)
 		if ab_path != "":
-			var av_dir := ab_path.get_base_dir()
-			bundle["avatar_blink_half_tex"] = _load_texture("%s/avatar_blink_1.png" % av_dir)
-			bundle["avatar_action_lead_in"] = _load_texture("%s/avatar_act_0.png" % av_dir)
-			bundle["avatar_action_lead_out"] = _load_texture("%s/avatar_act_3.png" % av_dir)
+			bundle["avatar_blink_half_tex"] = _load_texture("%s/avatar_blink_1.png" % ab_path.get_base_dir())
 		for rel in anim_map.get("avatar_action", []):
 			var t := _load_texture(_resolve_asset_path(str(rel), folder_path))
 			if t != null:
 				bundle["avatar_action_frames"].append(t)
+		if anim_map.has("avatar_action_lead_in"):
+			bundle["avatar_action_lead_in"] = _load_texture(_resolve_asset_path(str(anim_map.get("avatar_action_lead_in", "")), folder_path))
+		elif ab_path != "" and bundle["avatar_action_frames"].size() <= 2:
+			bundle["avatar_action_lead_in"] = _load_texture("%s/avatar_act_0.png" % ab_path.get_base_dir())
+		if anim_map.has("avatar_action_lead_out"):
+			bundle["avatar_action_lead_out"] = _load_texture(_resolve_asset_path(str(anim_map.get("avatar_action_lead_out", "")), folder_path))
+		elif ab_path != "" and bundle["avatar_action_frames"].size() <= 2:
+			bundle["avatar_action_lead_out"] = _load_texture("%s/avatar_act_3.png" % ab_path.get_base_dir())
 		var alt_map = anim_map.get("avatar_expr_alts", {})
 		if typeof(alt_map) == TYPE_DICTIONARY:
 			for k in alt_map.keys():
@@ -201,9 +210,13 @@ func _load_character_manifest(manifest_path: String, folder_path: String) -> Cha
 				continue
 			var sk_assets = sk_raw.get("assets", {})
 			var sk_bundle: Dictionary = _load_visual_bundle(sk_assets if typeof(sk_assets) == TYPE_DICTIONARY else {}, folder_path)
+			var sk_titles = sk_raw.get("titles", {})
+			var sk_bios = sk_raw.get("bios", {})
 			var sk_entry := {
 				"id": str(sk_raw.get("id", "default")),
 				"names": sk_raw.get("names", {}),
+				"titles": sk_titles if typeof(sk_titles) == TYPE_DICTIONARY else {},
+				"bios": sk_bios if typeof(sk_bios) == TYPE_DICTIONARY else {},
 				"accent_color": Color(str(sk_raw.get("accent_color", data.get("accent_color", "#ffb84d")))),
 				"secondary_color": Color(str(sk_raw.get("secondary_color", data.get("secondary_color", "#38e8ff")))),
 				"vfx_theme": str(sk_raw.get("vfx_theme", p.vfx_theme)),
@@ -222,6 +235,10 @@ func _load_character_manifest(manifest_path: String, folder_path: String) -> Cha
 		if not p.skins.is_empty() and p.portrait_half == null:
 			var first_sk: Dictionary = p.skins[0]
 			p.active_skin_id = str(first_sk.get("id", ""))
+			if not (first_sk["titles"] as Dictionary).is_empty():
+				p.titles = first_sk["titles"]
+			if not (first_sk["bios"] as Dictionary).is_empty():
+				p.bios = first_sk["bios"]
 			p.accent_color = first_sk["accent_color"]
 			p.secondary_color = first_sk["secondary_color"]
 			p.vfx_theme = str(first_sk["vfx_theme"])

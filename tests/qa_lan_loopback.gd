@@ -47,8 +47,8 @@ func _run_host() -> void:
 	print("[HOST] Starting LAN Host (%s)..." % _mode)
 	var err := LanNetwork.host_room({
 		"room_name": "Loopback Test Room",
-		"nick": "HostRin",
-		"char_id": "rin",
+		"nick": "HostRoxy",
+		"char_id": "roxy",
 		"mode": _mode,
 		"ai_difficulty": "normal",
 		"aka_dora": true,
@@ -126,7 +126,7 @@ func _run_client() -> void:
 		_assert_true(not code_lookup.is_empty(), "4-digit room code lookup matched discovered room")
 
 	LanNetwork.match_starting_received.connect(func(): _started = true)
-	var err := LanNetwork.join_room(str(found_room.get("ip", "127.0.0.1")), int(found_room.get("port", 24700)), "ClientRin", "rin")
+	var err := LanNetwork.join_room(str(found_room.get("ip", "127.0.0.1")), int(found_room.get("port", 24700)), "ClientSylphy", "sylphy")
 	_assert_true(err == OK, "Client initiated ENet connection")
 
 	# Wait for match start signal from Host
