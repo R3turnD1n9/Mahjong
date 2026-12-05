@@ -325,6 +325,12 @@ static func _extract_actual_claim_action(ev: Dictionary, seat: int, claim_tile_i
 		return {"overridden": true}
 	return {"key": "skip", "action": "skip", "tile_type": -1, "tile_id": claim_tile_id}
 
+static func _array_has_int(arr: Array, target: int) -> bool:
+	for v in arr:
+		if int(v) == target:
+			return true
+	return false
+
 static func _classify_grade(is_best: bool, prob: float, delta: float) -> String:
 	if is_best or delta <= 0.15:
 		return "optimal"
@@ -388,7 +394,7 @@ func get_decision_steps(seat: int) -> Array[int]:
 			var won_ron := false
 			if ntype == "ron":
 				var winners: Array = next_ev.get("winners", [])
-				won_ron = (seat in winners) or (nseat == seat)
+				won_ron = _array_has_int(winners, seat) or (nseat == seat)
 			if bool(opts.get("can_ron", false)) and not won_ron:
 				eng.temp_furiten[seat] = true
 				if eng.is_riichi[seat]:
@@ -545,12 +551,17 @@ func step_background_scan(seat: int, budget: int = 1) -> bool:
 	_scan_cursor[seat] = cur
 	return cur >= dsteps.size()
 
+func is_seat_prepared(seat: int) -> bool:
+	return _decision_steps.has(seat)
+
 func get_round_summary(seat: int) -> Dictionary:
 	var dsteps := get_decision_steps(seat)
 	var cur := int(_scan_cursor.get(seat, 0))
 	var total_valid := 0
 	var optimal_cnt := 0
 	var good_cnt := 0
+	var inacc_cnt := 0
+	var blunder_cnt := 0
 	var mistake_steps: Array[int] = []
 	for sidx in dsteps:
 		var ck := "%d:%d" % [seat, sidx]
@@ -565,7 +576,11 @@ func get_round_summary(seat: int) -> Dictionary:
 			optimal_cnt += 1
 		elif g == "good":
 			good_cnt += 1
-		elif g == "inaccuracy" or g == "mistake":
+		elif g == "inaccuracy":
+			inacc_cnt += 1
+			mistake_steps.append(sidx)
+		elif g == "mistake":
+			blunder_cnt += 1
 			mistake_steps.append(sidx)
 	return {
 		"done": cur >= dsteps.size(),
@@ -574,8 +589,59 @@ func get_round_summary(seat: int) -> Dictionary:
 		"decisions": total_valid,
 		"optimal": optimal_cnt,
 		"good": good_cnt,
+		"inaccuracies": inacc_cnt,
+		"blunders": blunder_cnt,
 		"match_rate": (float(optimal_cnt) / float(total_valid)) if total_valid > 0 else 0.0,
+		"blunder_rate": (float(blunder_cnt) / float(total_valid)) if total_valid > 0 else 0.0,
 		"mistake_steps": mistake_steps,
+	}
+
+static func aggregate_summaries(analyzers: Array, seat: int) -> Dictionary:
+	var all_prepared := not analyzers.is_empty()
+	var all_done := not analyzers.is_empty()
+	var rounds_done := 0
+	var scanned := 0
+	var total_candidates := 0
+	var decisions := 0
+	var optimal := 0
+	var good := 0
+	var inaccuracies := 0
+	var blunders := 0
+	for item in analyzers:
+		var an := item as ReplayAnalyzer
+		if an == null:
+			continue
+		if not an.is_seat_prepared(seat):
+			all_prepared = false
+			all_done = false
+			continue
+		var s := an.get_round_summary(seat)
+		var r_done := bool(s["done"])
+		if r_done:
+			rounds_done += 1
+		else:
+			all_done = false
+		scanned += int(s["scanned"])
+		total_candidates += int(s["total_candidates"])
+		decisions += int(s["decisions"])
+		optimal += int(s["optimal"])
+		good += int(s["good"])
+		inaccuracies += int(s["inaccuracies"])
+		blunders += int(s["blunders"])
+	return {
+		"done": all_done and all_prepared,
+		"prepared": all_prepared,
+		"rounds_done": rounds_done,
+		"rounds_total": analyzers.size(),
+		"scanned": scanned,
+		"total_candidates": total_candidates,
+		"decisions": decisions,
+		"optimal": optimal,
+		"good": good,
+		"inaccuracies": inaccuracies,
+		"blunders": blunders,
+		"match_rate": (float(optimal) / float(decisions)) if decisions > 0 else 0.0,
+		"blunder_rate": (float(blunders) / float(decisions)) if decisions > 0 else 0.0,
 	}
 
 func find_next_mistake(seat: int, cur_step: int, direction: int = 1) -> int:

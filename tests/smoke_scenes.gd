@@ -119,5 +119,60 @@ func _ready() -> void:
 		])
 		table_node.queue_free()
 
+	# 5. Instantiate ReplayModal with JSON-parsed TYPE_FLOAT hands & multi-round global AI UI checks
+	var modal := ReplayModal.new()
+	add_child(modal)
+	var h0 := MahjongTile.parse_hand_notation("123m456p78s11124z")
+	var cut_5p := h0[4] # initial dealt tile (will become TYPE_FLOAT after JSON round-trip)
+	var draw_5z := 31 * 4 + 1
+	var raw_json := JSON.stringify({
+		"player_count": 4,
+		"local_seat": 0,
+		"match_mode": "4p_east",
+		"events": [
+			{
+				"event": "round_start", "player_count": 4, "match_mode": "4p_east",
+				"aka_dora_enabled": true, "kuitan_allowed": true, "round_wind": 0, "round_index": 0,
+				"dealer": 0, "honba": 0, "riichi_sticks": 0, "wall_remaining": 68,
+				"dora_indicators": [32 * 4], "scores": [25000, 25000, 25000, 25000],
+				"hands": [
+					h0,
+					MahjongTile.parse_hand_notation("123456789p1234z"),
+					MahjongTile.parse_hand_notation("123456789m1234z"),
+					MahjongTile.parse_hand_notation("11223344556677s"),
+				],
+			},
+			{"event": "draw", "seat": 0, "tile": draw_5z, "rinshan": false, "wall_remaining": 67},
+			{"event": "discard", "seat": 0, "tile": cut_5p, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+			{"event": "draw", "seat": 1, "tile": 33 * 4, "rinshan": false, "wall_remaining": 66},
+		],
+	})
+	var parsed_replay: Dictionary = JSON.parse_string(raw_json)
+	var evs: Array = parsed_replay["events"]
+	modal._current_path = "smoke_test_json"
+	modal._current_data = parsed_replay
+	modal._rounds = [{"start": evs[0], "steps": evs.slice(1)}]
+	modal._cur_round_idx = 0
+	modal._cur_step_idx = 0
+	modal._rebuild_round_analyzers()
+	modal._precache_round_states(0)
+	var st_after_disc := modal._reconstruct_state(0, 2)
+	var seat0_len: int = (st_after_disc["hands"][0] as Array).size()
+	var seat0_final_len: int = (modal._reconstruct_state(0, 3)["hands"][0] as Array).size()
+	if seat0_len != 13 or seat0_final_len != 13:
+		printerr("[FAIL] ReplayModal JSON float-discard regression: expected 13 tiles, got %d / %d" % [seat0_len, seat0_final_len])
+		errs += 1
+	else:
+		print("  [OK] ReplayModal JSON float-discard hand count strictly 13 tiles (no extra tile bug)")
+	modal._show_viewer()
+	modal._warmup_stage = 4
+	modal._jump_mistake(1)
+	if modal._cur_step_idx != 1 or modal._ai_prev_err_btn == null or modal._ai_next_err_btn == null or modal._ai_global_rate_lbl == null or modal._ai_global_blunder_lbl == null or modal._ai_blunder_lbl == null:
+		printerr("[FAIL] ReplayModal AI blunder/global/jump UI check failed (step=%d)" % modal._cur_step_idx)
+		errs += 1
+	else:
+		print("  [OK] ReplayModal Global/Round blunder rates & mistake jump controls verified (step=%d)" % modal._cur_step_idx)
+	modal.queue_free()
+
 	print("=== Smoke Test Complete (errors=%d) ===" % errs)
 	get_tree().quit(0 if errs == 0 else 1)

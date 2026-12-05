@@ -22,6 +22,7 @@ func _init() -> void:
 	_test_replay_ai_analysis()
 	_test_dora_stability_and_furiten_timing()
 	_test_replay_call_and_kan_analysis()
+	_test_replay_blunder_and_global_metrics()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -155,6 +156,8 @@ func _test_i18n_and_characters() -> void:
 		var txt := FileAccess.get_file_as_string("res://data/i18n/%s.json" % code)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.has("game_title") and parsed.has("yaku_riichi"), "Locale %s valid" % code)
+		for rk in ["replay_ai_round_rate_fmt", "replay_ai_round_blunder_fmt", "replay_ai_global_rate_fmt", "replay_ai_global_blunder_fmt", "replay_ai_global_scanning", "replay_ai_global_no_decisions", "replay_ai_prev_err", "replay_ai_next_err"]:
+			_assert_true(parsed.has(rk), "Locale %s contains %s" % [code, rk])
 
 	# Verify all 10 character manifests exist and parse cleanly
 	var skin_specs := {
@@ -618,3 +621,65 @@ func _test_replay_call_and_kan_analysis() -> void:
 
 	var res_chi := an.analyze_step(12, 0, false)
 	_assert_true(bool(res_chi.get("valid", false)) and str(res_chi["actual"]["action"]) == "skip", "Skipped Chi claim analyzed with actual=skip")
+
+func _test_replay_blunder_and_global_metrics() -> void:
+	# Build 2 rounds: R0 has an obvious blunder (breaking a closed meld), R1 has an optimal Master move
+	var h0_opt := MahjongTile.parse_hand_notation("123m456p78s11124z")
+	var d_5z := 31 * 4 + 1 # unrelated honor draw; cutting 5p breaks completed 456p meld
+	var cut_5p := h0_opt[4] # 5p
+	var r0_raw := {
+		"start": {
+			"event": "round_start", "player_count": 4, "match_mode": "4p_east",
+			"aka_dora_enabled": true, "kuitan_allowed": true, "round_wind": 0, "round_index": 0,
+			"dealer": 0, "honba": 0, "riichi_sticks": 0, "wall_remaining": 68,
+			"dora_indicators": [32 * 4], "scores": [25000, 25000, 25000, 25000],
+			"hands": [
+				h0_opt,
+				MahjongTile.parse_hand_notation("123456789p1234z"),
+				MahjongTile.parse_hand_notation("123456789m1234z"),
+				MahjongTile.parse_hand_notation("11223344556677s"),
+			],
+		},
+		"steps": [
+			{"event": "draw", "seat": 0, "tile": d_5z, "rinshan": false, "wall_remaining": 67},
+			{"event": "discard", "seat": 0, "tile": cut_5p, "riichi": false, "tsumogiri": false, "scores": [25000, 25000, 25000, 25000], "riichi_sticks": 0},
+			{"event": "draw", "seat": 1, "tile": 33 * 4, "rinshan": false, "wall_remaining": 66},
+		],
+	}
+	var eng1 := MatchEngine.new()
+	eng1.start_match(RulesConfig.from_mode("4p_east"), 7711)
+	var first_dec := AiPlayer.choose_self_action(eng1, 0, "master", {})
+	if str(first_dec.get("action", "")) == "discard":
+		eng1.do_discard(0, int(first_dec["tile_id"]), bool(first_dec.get("riichi", false)))
+	else:
+		eng1.do_discard(0, eng1.get_legal_discards(0)[0], false)
+	var r1_raw := {"start": eng1.replay_log[0], "steps": eng1.replay_log.slice(1)}
+
+	# Round-trip via JSON string so integer fields become TYPE_FLOAT just like disk replays
+	var r0: Dictionary = JSON.parse_string(JSON.stringify(r0_raw))
+	var r1: Dictionary = JSON.parse_string(JSON.stringify(r1_raw))
+
+	var an0 := ReplayAnalyzer.new()
+	an0.bind_round(r0, "test_blunder:0")
+	an0.step_background_scan(0, 16)
+	var s0 := an0.get_round_summary(0)
+	_assert_eq(int(s0["decisions"]), 1, "R0 has 1 decision")
+	_assert_eq(int(s0["blunders"]), 1, "R0 flags breaking completed 456p meld as blunder")
+	_assert_true(absf(float(s0["blunder_rate"]) - 1.0) < 0.001, "R0 blunder_rate == 1.0")
+	_assert_eq(an0.find_next_mistake(0, 0, 1), 1, "find_next_mistake locates step 1")
+
+	var an1 := ReplayAnalyzer.new()
+	an1.bind_round(r1, "test_blunder:1")
+	an1.step_background_scan(0, 16)
+	var s1 := an1.get_round_summary(0)
+	_assert_eq(int(s1["decisions"]), 1, "R1 has 1 decision")
+	_assert_eq(int(s1["optimal"]), 1, "R1 Master pick is optimal")
+	_assert_eq(int(s1["blunders"]), 0, "R1 blunder count == 0")
+
+	var gs := ReplayAnalyzer.aggregate_summaries([an0, an1], 0)
+	_assert_true(bool(gs["done"]) and bool(gs["prepared"]), "Global summary marks all prepared/done")
+	_assert_eq(int(gs["decisions"]), 2, "Global decisions == 2")
+	_assert_eq(int(gs["optimal"]), 1, "Global optimal == 1")
+	_assert_eq(int(gs["blunders"]), 1, "Global blunders == 1")
+	_assert_true(absf(float(gs["match_rate"]) - 0.5) < 0.001, "Global match_rate == 0.5")
+	_assert_true(absf(float(gs["blunder_rate"]) - 0.5) < 0.001, "Global blunder_rate == 0.5")

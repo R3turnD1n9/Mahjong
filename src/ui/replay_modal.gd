@@ -24,6 +24,7 @@ var _reveal_all_hands: bool = false
 var _overview_open: bool = false
 var _overview_dirty: bool = true
 var _analyzer: ReplayAnalyzer = ReplayAnalyzer.new()
+var _round_analyzers: Array[ReplayAnalyzer] = []
 var _scan_cooldown: float = 0.0
 var _last_summary_sig: String = ""
 var _confirm_clear_all: bool = false
@@ -75,7 +76,12 @@ var _replay_hand_mat_entries: Array[Dictionary] = []
 var _bookmark_tex_cache: Dictionary = {}
 var _last_analysis: Dictionary = {}
 var _ai_panel: PanelContainer
+var _ai_global_rate_lbl: Label
+var _ai_global_blunder_lbl: Label
 var _ai_rate_lbl: Label
+var _ai_blunder_lbl: Label
+var _ai_prev_err_btn: Button
+var _ai_next_err_btn: Button
 var _ai_body_box: VBoxContainer
 
 var _hl_tile_nodes: Array[Dictionary] = [] # {"node": TextureRect, "type": int, "base_mod": Color}
@@ -140,11 +146,27 @@ func _process(delta: float) -> void:
 	elif _ai_enabled and not _playing and _ai_panel != null and is_instance_valid(_ai_panel):
 		_scan_cooldown -= delta
 		if _scan_cooldown <= 0.0:
-			_scan_cooldown = 0.025
+			_scan_cooldown = 0.015
 			var pseat := _player_seat()
+			var progressed := false
 			var summary := _analyzer.get_round_summary(pseat)
 			if not bool(summary["done"]):
 				_analyzer.step_background_scan(pseat, 1)
+				progressed = true
+			else:
+				for r_off in range(1, _round_analyzers.size()):
+					var r_i := (_cur_round_idx + r_off) % _round_analyzers.size()
+					var ran: ReplayAnalyzer = _round_analyzers[r_i]
+					if not ran.is_seat_prepared(pseat):
+						ran.get_decision_steps(pseat)
+						progressed = true
+						break
+					var rs_sum := ran.get_round_summary(pseat)
+					if not bool(rs_sum["done"]):
+						ran.step_background_scan(pseat, 1)
+						progressed = true
+						break
+			if progressed:
 				_refresh_ai_summary_header()
 	if not _playing:
 		return
@@ -185,6 +207,8 @@ func close_modal() -> void:
 	_destroy_step_picker()
 	_round_states.clear()
 	_round_states_idx = -1
+	_round_analyzers.clear()
+	_analyzer = ReplayAnalyzer.new()
 	_warmup_stage = 0
 	_playing = false
 	_confirm_clear_all = false
@@ -221,6 +245,8 @@ func _clear_root() -> void:
 func _show_list_view() -> void:
 	_destroy_step_picker()
 	_warmup_stage = 0
+	_round_analyzers.clear()
+	_analyzer = ReplayAnalyzer.new()
 	theme = I18n.get_theme()
 	_clear_root()
 
@@ -424,7 +450,19 @@ func _open_replay_file(path: String) -> void:
 	_overview_open = false
 	_replay_result_collapsed = false
 	_playing = false
+	_rebuild_round_analyzers()
 	_show_viewer()
+
+func _rebuild_round_analyzers() -> void:
+	_round_analyzers.clear()
+	for i in range(_rounds.size()):
+		var an := ReplayAnalyzer.new()
+		an.bind_round(_rounds[i], "%s:%d" % [_current_path, i])
+		_round_analyzers.append(an)
+	if _cur_round_idx >= 0 and _cur_round_idx < _round_analyzers.size():
+		_analyzer = _round_analyzers[_cur_round_idx]
+	else:
+		_analyzer = ReplayAnalyzer.new()
 
 func _player_seat() -> int:
 	var pcount: int = int(_rounds[_cur_round_idx]["start"].get("player_count", 4)) if not _rounds.is_empty() else int(_current_data.get("player_count", 4))
@@ -456,11 +494,21 @@ func _show_viewer() -> void:
 	theme = I18n.get_theme()
 	_clear_root()
 	_ai_panel = null
+	_ai_global_rate_lbl = null
+	_ai_global_blunder_lbl = null
 	_ai_rate_lbl = null
+	_ai_blunder_lbl = null
+	_ai_prev_err_btn = null
+	_ai_next_err_btn = null
 	_ai_body_box = null
 	_last_summary_sig = ""
 
-	_analyzer.bind_round(_rounds[_cur_round_idx], "%s:%d" % [_current_path, _cur_round_idx])
+	if _round_analyzers.size() != _rounds.size():
+		_rebuild_round_analyzers()
+	if _cur_round_idx >= 0 and _cur_round_idx < _round_analyzers.size():
+		_analyzer = _round_analyzers[_cur_round_idx]
+	else:
+		_analyzer.bind_round(_rounds[_cur_round_idx], "%s:%d" % [_current_path, _cur_round_idx])
 	_warmup_stage = 1
 
 	# Top bar: Back to list + Round selector tabs + AI Review Toggle + Speed + Close
@@ -971,6 +1019,18 @@ func _compute_live_ranks(scores: Array, pcount: int) -> Array[int]:
 		ranks[rank_order[ri_idx]] = ri_idx + 1
 	return ranks
 
+static func _to_int_array(raw_arr: Array) -> Array[int]:
+	var out: Array[int] = []
+	for v in raw_arr:
+		out.append(int(v))
+	return out
+
+static func _array_has_int(arr: Array, target: int) -> bool:
+	for v in arr:
+		if int(v) == target:
+			return true
+	return false
+
 func _precache_round_states(round_idx: int) -> void:
 	_round_states.clear()
 	_round_states_idx = round_idx
@@ -988,18 +1048,19 @@ func _precache_round_states(round_idx: int) -> void:
 	var honba: int = int(rs.get("honba", 0))
 	var pseat: int = _player_seat()
 
-	var scores: Array = rs.get("scores", [25000, 25000, 25000, 25000]).duplicate()
+	var scores: Array[int] = _to_int_array(rs.get("scores", [25000, 25000, 25000, 25000]))
 	var ranks: Array[int] = _compute_live_ranks(scores, pcount)
 	var hands: Array = []
 	var raw_hands: Array = rs.get("hands", [])
 	for s in range(pcount):
-		hands.append(raw_hands[s].duplicate() if s < raw_hands.size() else [])
+		var sh0: Array[int] = _to_int_array(raw_hands[s]) if s < raw_hands.size() else ([] as Array[int])
+		hands.append(sh0)
 	var melds: Array = [[], [], [], []]
 	var discards: Array = [[], [], [], []]
 	var kitas: Array = [[], [], [], []]
 	var is_riichi: Array[bool] = [false, false, false, false]
 	var turns_taken: Array[int] = [0, 0, 0, 0]
-	var dora_inds: Array = rs.get("dora_indicators", []).duplicate()
+	var dora_inds: Array[int] = _to_int_array(rs.get("dora_indicators", []))
 	var wall_rem: int = int(rs.get("wall_remaining", 55 if pcount == 3 else 70))
 	var rsticks: int = int(rs.get("riichi_sticks", 0))
 	var drawn_seat := -1
@@ -1063,7 +1124,7 @@ func _precache_round_states(round_idx: int) -> void:
 				var s := int(ev.get("seat", 0))
 				var tid := int(ev.get("tile", -1))
 				if tid >= 0:
-					var sh: Array = hands[s].duplicate()
+					var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 					sh.append(tid)
 					hands[s] = sh
 				turn_seat = s
@@ -1083,13 +1144,10 @@ func _precache_round_states(round_idx: int) -> void:
 				var s := int(ev.get("seat", 0))
 				var tid := int(ev.get("tile", -1))
 				var was_tsumogiri := bool(ev.get("tsumogiri", tid == drawn_tile))
-				var sh: Array = hands[s].duplicate()
+				var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 				sh.erase(tid)
-				var sorted_ints: Array[int] = []
-				for htid in sh:
-					sorted_ints.append(int(htid))
-				MahjongTile.sort_ids(sorted_ints)
-				hands[s] = sorted_ints
+				MahjongTile.sort_ids(sh)
+				hands[s] = sh
 				var ri := bool(ev.get("riichi", false))
 				var sd: Array = discards[s].duplicate()
 				sd.append({
@@ -1109,7 +1167,7 @@ func _precache_round_states(round_idx: int) -> void:
 				if ri:
 					is_riichi[s] = true
 				if ev.has("scores"):
-					scores = ev["scores"].duplicate()
+					scores = _to_int_array(ev["scores"])
 					ranks = _compute_live_ranks(scores, pcount)
 				if ev.has("riichi_sticks"):
 					rsticks = int(ev["riichi_sticks"])
@@ -1156,7 +1214,7 @@ func _precache_round_states(round_idx: int) -> void:
 									var nev: Dictionary = steps[idx + 1]
 									if str(nev.get("event", "")) == "ron":
 										var ws: Array = nev.get("winners", [])
-										won_next = (pseat in ws) or (int(nev.get("seat", -1)) == pseat)
+										won_next = _array_has_int(ws, pseat) or (int(nev.get("seat", -1)) == pseat)
 								if not won_next:
 									temp_furiten[pseat] = true
 									if is_riichi[pseat]:
@@ -1167,11 +1225,12 @@ func _precache_round_states(round_idx: int) -> void:
 				var s := int(ev.get("seat", 0))
 				var fs := int(ev.get("from", 0))
 				var ctid := int(ev.get("called_tile", -1))
-				var mtiles: Array = ev.get("tiles", []).duplicate()
-				var sh: Array = hands[s].duplicate()
+				var mtiles: Array[int] = _to_int_array(ev.get("tiles", []))
+				var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 				for t in mtiles:
-					if int(t) != ctid:
-						sh.erase(int(t))
+					if t != ctid:
+						sh.erase(t)
+				MahjongTile.sort_ids(sh)
 				hands[s] = sh
 				if not discards[fs].is_empty():
 					var fd: Array = discards[fs].duplicate()
@@ -1195,21 +1254,23 @@ func _precache_round_states(round_idx: int) -> void:
 			"kan":
 				var s := int(ev.get("seat", 0))
 				var kkind := str(ev.get("kan_kind", ""))
-				var ktiles: Array = ev.get("tiles", []).duplicate()
+				var ktiles: Array[int] = _to_int_array(ev.get("tiles", []))
 				if ev.has("dora_indicators"):
-					dora_inds = ev["dora_indicators"].duplicate()
+					dora_inds = _to_int_array(ev["dora_indicators"])
 				if kkind == "ankan":
-					var sh: Array = hands[s].duplicate()
+					var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 					for t in ktiles:
-						sh.erase(int(t))
+						sh.erase(t)
+					MahjongTile.sort_ids(sh)
 					hands[s] = sh
 					var sm: Array = melds[s].duplicate()
 					sm.append({"type": "ankan", "tiles": ktiles, "from": s, "called_tile": -1})
 					melds[s] = sm
 				elif kkind == "shouminkan" and not ktiles.is_empty():
-					var kt := int(ktiles[-1])
-					var sh: Array = hands[s].duplicate()
+					var kt := ktiles[-1]
+					var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 					sh.erase(kt)
+					MahjongTile.sort_ids(sh)
 					hands[s] = sh
 					var sm: Array = melds[s].duplicate()
 					for mi in range(sm.size()):
@@ -1229,10 +1290,11 @@ func _precache_round_states(round_idx: int) -> void:
 			"kita":
 				var s := int(ev.get("seat", 0))
 				var tid := int(ev.get("tile", -1))
-				var sh: Array = hands[s].duplicate()
+				var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 				sh.erase(tid)
+				MahjongTile.sort_ids(sh)
 				hands[s] = sh
-				var sk: Array = kitas[s].duplicate()
+				var sk: Array[int] = _to_int_array(kitas[s])
 				sk.append(tid)
 				kitas[s] = sk
 				last_ev_seat = s
@@ -1241,7 +1303,7 @@ func _precache_round_states(round_idx: int) -> void:
 				last_ev_reveal = last_ev_hidden
 			"tsumo", "ron", "round_draw", "abort":
 				if ev.has("scores"):
-					scores = ev["scores"].duplicate()
+					scores = _to_int_array(ev["scores"])
 					ranks = _compute_live_ranks(scores, pcount)
 				round_res = ev.get("result", {})
 				turn_seat = -1
@@ -1300,11 +1362,11 @@ func _build_step0_state(round_idx: int) -> Dictionary:
 	var r: Dictionary = _rounds[round_idx]
 	var rs: Dictionary = r["start"]
 	var pcount: int = int(rs.get("player_count", 4))
-	var scores: Array = rs.get("scores", [25000, 25000, 25000, 25000]).duplicate()
+	var scores: Array[int] = _to_int_array(rs.get("scores", [25000, 25000, 25000, 25000]))
 	var hands: Array = []
 	var raw_hands: Array = rs.get("hands", [])
 	for s in range(pcount):
-		hands.append(raw_hands[s].duplicate() if s < raw_hands.size() else [])
+		hands.append(_to_int_array(raw_hands[s]) if s < raw_hands.size() else ([] as Array[int]))
 	return {
 		"player_count": pcount,
 		"aka": bool(rs.get("aka_dora_enabled", true)),
@@ -1315,7 +1377,7 @@ func _build_step0_state(round_idx: int) -> Dictionary:
 		"honba": int(rs.get("honba", 0)),
 		"riichi_sticks": int(rs.get("riichi_sticks", 0)),
 		"wall_remaining": int(rs.get("wall_remaining", 55 if pcount == 3 else 70)),
-		"dora_indicators": rs.get("dora_indicators", []).duplicate(),
+		"dora_indicators": _to_int_array(rs.get("dora_indicators", [])),
 		"scores": scores,
 		"ranks": _compute_live_ranks(scores, pcount),
 		"turns_taken": [0, 0, 0, 0],
@@ -1695,7 +1757,7 @@ func _build_ai_panel(parent: Control) -> void:
 	parent.add_child(_ai_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 5)
+	vb.add_theme_constant_override("separation", 4)
 	_ai_panel.add_child(vb)
 
 	var ttl := Label.new()
@@ -1703,15 +1765,35 @@ func _build_ai_panel(parent: Control) -> void:
 	NeonStyle.apply_label(ttl, 12, NeonStyle.NEON_MAGENTA)
 	vb.add_child(ttl)
 
-	# Round match-rate / scan progress label
+	# Global & Round match-rate / blunder-rate summary block
+	var stats_vb := VBoxContainer.new()
+	stats_vb.add_theme_constant_override("separation", 1)
+	vb.add_child(stats_vb)
+
+	_ai_global_rate_lbl = Label.new()
+	NeonStyle.apply_label(_ai_global_rate_lbl, 12, NeonStyle.TEXT_DIM)
+	stats_vb.add_child(_ai_global_rate_lbl)
+
+	_ai_global_blunder_lbl = Label.new()
+	NeonStyle.apply_label(_ai_global_blunder_lbl, 12, NeonStyle.NEON_AMBER)
+	stats_vb.add_child(_ai_global_blunder_lbl)
+
 	_ai_rate_lbl = Label.new()
 	NeonStyle.apply_label(_ai_rate_lbl, 12, NeonStyle.NEON_AMBER)
-	vb.add_child(_ai_rate_lbl)
+	stats_vb.add_child(_ai_rate_lbl)
 
-	# Quick Jump Controls (Player's own genuine decisions only)
+	_ai_blunder_lbl = Label.new()
+	NeonStyle.apply_label(_ai_blunder_lbl, 12, NeonStyle.NEON_AMBER)
+	stats_vb.add_child(_ai_blunder_lbl)
+
+	# Quick Jump Controls (Decision Turns & Mistakes)
+	var nav_vb := VBoxContainer.new()
+	nav_vb.add_theme_constant_override("separation", 4)
+	vb.add_child(nav_vb)
+
 	var jmp_hb := HBoxContainer.new()
 	jmp_hb.add_theme_constant_override("separation", 6)
-	vb.add_child(jmp_hb)
+	nav_vb.add_child(jmp_hb)
 
 	var prev_dec := NeonStyle.make_button(I18n.t("replay_ai_prev_dec"), NeonStyle.NEON_CYAN, Vector2(0, 24), 12)
 	prev_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1722,6 +1804,20 @@ func _build_ai_panel(parent: Control) -> void:
 	next_dec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	next_dec.pressed.connect(func(): _jump_decision(1))
 	jmp_hb.add_child(next_dec)
+
+	var err_hb := HBoxContainer.new()
+	err_hb.add_theme_constant_override("separation", 6)
+	nav_vb.add_child(err_hb)
+
+	_ai_prev_err_btn = NeonStyle.make_button(I18n.t("replay_ai_prev_err"), NeonStyle.NEON_AMBER, Vector2(0, 24), 12)
+	_ai_prev_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_prev_err_btn.pressed.connect(func(): _jump_mistake(-1))
+	err_hb.add_child(_ai_prev_err_btn)
+
+	_ai_next_err_btn = NeonStyle.make_button(I18n.t("replay_ai_next_err"), NeonStyle.NEON_AMBER, Vector2(0, 24), 12)
+	_ai_next_err_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ai_next_err_btn.pressed.connect(func(): _jump_mistake(1))
+	err_hb.add_child(_ai_next_err_btn)
 
 	var div := ColorRect.new()
 	div.custom_minimum_size = Vector2(0, 1)
@@ -1735,31 +1831,90 @@ func _build_ai_panel(parent: Control) -> void:
 
 	_ai_body_box = VBoxContainer.new()
 	_ai_body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ai_body_box.add_theme_constant_override("separation", 5)
+	_ai_body_box.add_theme_constant_override("separation", 4)
 	scroll.add_child(_ai_body_box)
+
+static func _match_rate_color(pct: int) -> Color:
+	return NeonStyle.NEON_GREEN if pct >= 70 else (NeonStyle.NEON_AMBER if pct >= 45 else NeonStyle.NEON_CRIMSON)
+
+static func _blunder_rate_color(pct: int) -> Color:
+	return NeonStyle.NEON_GREEN if pct <= 10 else (NeonStyle.NEON_AMBER if pct <= 25 else NeonStyle.NEON_CRIMSON)
 
 func _refresh_ai_summary_header() -> void:
 	if _ai_rate_lbl == null or not is_instance_valid(_ai_rate_lbl):
 		return
 	if _warmup_stage > 0 and _warmup_stage < 3:
+		_ai_global_rate_lbl.text = I18n.t("replay_ai_global_scanning", {"cur": 0, "total": "?"})
+		_ai_global_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_global_blunder_lbl.visible = false
 		_ai_rate_lbl.text = I18n.t("replay_ai_scanning", {"cur": 0, "total": "?"})
 		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_blunder_lbl.visible = false
 		return
-	var s := _analyzer.get_round_summary(_player_seat())
-	var sig := "%s:%d:%d:%d" % [str(s["done"]), int(s["scanned"]), int(s["decisions"]), int(s["optimal"])]
+
+	var pseat := _player_seat()
+	var s := _analyzer.get_round_summary(pseat)
+	var gs := ReplayAnalyzer.aggregate_summaries(_round_analyzers, pseat)
+	var sig := "%s:%d:%d:%d:%d|%s:%s:%d:%d:%d:%d:%d" % [
+		str(s["done"]), int(s["scanned"]), int(s["decisions"]), int(s["optimal"]), int(s["blunders"]),
+		str(gs["done"]), str(gs["prepared"]), int(gs["scanned"]), int(gs["total_candidates"]),
+		int(gs["decisions"]), int(gs["optimal"]), int(gs["blunders"]),
+	]
 	if sig == _last_summary_sig:
 		return
 	_last_summary_sig = sig
+
+	if not bool(gs["done"]):
+		var total_str: Variant = int(gs["total_candidates"]) if bool(gs["prepared"]) else "?"
+		_ai_global_rate_lbl.text = I18n.t("replay_ai_global_scanning", {"cur": int(gs["scanned"]), "total": total_str})
+		_ai_global_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_global_blunder_lbl.visible = false
+	elif int(gs["decisions"]) <= 0:
+		_ai_global_rate_lbl.text = I18n.t("replay_ai_global_no_decisions")
+		_ai_global_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_global_blunder_lbl.visible = false
+	else:
+		var g_pct := int(roundf(float(gs["match_rate"]) * 100.0))
+		var g_bpct := int(roundf(float(gs["blunder_rate"]) * 100.0))
+		_ai_global_rate_lbl.text = I18n.t("replay_ai_global_rate_fmt", {"rate": g_pct, "opt": int(gs["optimal"]), "total": int(gs["decisions"])})
+		_ai_global_rate_lbl.add_theme_color_override("font_color", _match_rate_color(g_pct))
+		_ai_global_blunder_lbl.visible = true
+		_ai_global_blunder_lbl.text = I18n.t("replay_ai_global_blunder_fmt", {"rate": g_bpct, "bad": int(gs["blunders"]), "total": int(gs["decisions"])})
+		_ai_global_blunder_lbl.add_theme_color_override("font_color", _blunder_rate_color(g_bpct))
+
 	if not bool(s["done"]):
 		_ai_rate_lbl.text = I18n.t("replay_ai_scanning", {"cur": int(s["scanned"]), "total": int(s["total_candidates"])})
 		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_blunder_lbl.visible = false
 	elif int(s["decisions"]) <= 0:
 		_ai_rate_lbl.text = I18n.t("replay_ai_no_decisions")
 		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.TEXT_DIM)
+		_ai_blunder_lbl.visible = false
 	else:
 		var pct := int(roundf(float(s["match_rate"]) * 100.0))
-		_ai_rate_lbl.text = I18n.t("replay_ai_rate_fmt", {"rate": pct, "opt": int(s["optimal"]), "total": int(s["decisions"])})
-		_ai_rate_lbl.add_theme_color_override("font_color", NeonStyle.NEON_GREEN if pct >= 70 else (NeonStyle.NEON_AMBER if pct >= 45 else NeonStyle.NEON_CRIMSON))
+		var bpct := int(roundf(float(s["blunder_rate"]) * 100.0))
+		_ai_rate_lbl.text = I18n.t("replay_ai_round_rate_fmt", {"rate": pct, "opt": int(s["optimal"]), "total": int(s["decisions"])})
+		_ai_rate_lbl.add_theme_color_override("font_color", _match_rate_color(pct))
+		_ai_blunder_lbl.visible = true
+		_ai_blunder_lbl.text = I18n.t("replay_ai_round_blunder_fmt", {"rate": bpct, "bad": int(s["blunders"]), "total": int(s["decisions"])})
+		_ai_blunder_lbl.add_theme_color_override("font_color", _blunder_rate_color(bpct))
+
+	var no_errs := bool(s["done"]) and (s["mistake_steps"] as Array).is_empty()
+	if _ai_prev_err_btn != null and is_instance_valid(_ai_prev_err_btn):
+		_ai_prev_err_btn.disabled = no_errs
+	if _ai_next_err_btn != null and is_instance_valid(_ai_next_err_btn):
+		_ai_next_err_btn.disabled = no_errs
+
+func _jump_mistake(direction: int) -> void:
+	SfxManager.play("hover")
+	_playing = false
+	var target := _analyzer.find_next_mistake(_player_seat(), _cur_step_idx, direction)
+	if target == -1:
+		_refresh_ai_summary_header()
+		_update_playback_labels()
+		return
+	_cur_step_idx = target
+	_render_board()
 
 func _jump_decision(direction: int) -> void:
 	SfxManager.play("hover")
@@ -1827,10 +1982,10 @@ func _render_ai_analysis(analysis: Dictionary) -> void:
 
 	# Verdict Summary Card
 	var vcard := PanelContainer.new()
-	vcard.add_theme_stylebox_override("panel", NeonStyle.panel(gcol, Color("#151f36", 0.96), 1, 5))
+	vcard.add_theme_stylebox_override("panel", NeonStyle.panel(gcol, Color("#151f36", 0.96), 1, 4))
 	_ai_body_box.add_child(vcard)
 	var vvb := VBoxContainer.new()
-	vvb.add_theme_constant_override("separation", 3)
+	vvb.add_theme_constant_override("separation", 2)
 	vcard.add_child(vvb)
 
 	var vhdr := HBoxContainer.new()
@@ -1903,7 +2058,7 @@ func _render_ai_analysis(analysis: Dictionary) -> void:
 
 		var row_card := PanelContainer.new()
 		var rborder := NeonStyle.NEON_CYAN if is_top else (gcol if is_act else Color("#24314a"))
-		row_card.add_theme_stylebox_override("panel", NeonStyle.panel(rborder, Color("#0e1629", 0.94), 1, 4))
+		row_card.add_theme_stylebox_override("panel", NeonStyle.panel(rborder, Color("#0e1629", 0.94), 1, 3))
 		_ai_body_box.add_child(row_card)
 
 		var rvb := VBoxContainer.new()
