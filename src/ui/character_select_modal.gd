@@ -6,7 +6,7 @@ extends ColorRect
 
 signal character_confirmed(char_id: String)
 
-var _selected_char_id: String = "rin"
+var _selected_char_id: String = "roxy"
 var _selected_skin_id: String = ""
 var _panel: PanelContainer
 var _title_lbl: Label
@@ -42,7 +42,7 @@ func open_modal(current_char_id: String) -> void:
 	_selected_char_id = parts[0]
 	if CharacterRegistry.get_character(_selected_char_id) == null:
 		var def_p := CharacterRegistry.get_default_character()
-		_selected_char_id = def_p.id if def_p != null else "rin"
+		_selected_char_id = def_p.id if def_p != null else "roxy"
 	_selected_skin_id = parts[1] if parts[1] != "" else Settings.get_character_skin(_selected_char_id)
 	visible = true
 	refresh()
@@ -260,7 +260,8 @@ func _rebuild_skin_row(base_prof: CharacterProfile, active_skin_id: String) -> v
 		var sid := str(sk.get("id", ""))
 		var acc: Color = sk.get("accent_color", base_prof.accent_color)
 		var is_sel := (sid == active_skin_id)
-		var sbtn := NeonStyle.make_button(base_prof.get_skin_display_name(sid), acc if is_sel else Color("#4a5b7a"), Vector2(126, 26), 12)
+		var sbtn := NeonStyle.make_button(base_prof.get_skin_display_name(sid), acc if is_sel else Color("#4a5b7a"), Vector2(96, 26), 12)
+		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sbtn.pressed.connect(func():
 			SfxManager.play("clack")
 			_selected_skin_id = sid

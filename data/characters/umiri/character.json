@@ -1,0 +1,288 @@
+{
+  "id": "umiri",
+  "sort_order": 9,
+  "names": {
+    "zh_CN": "八幡 海铃",
+    "en": "Umiri Yahata",
+    "ja": "八幡 海鈴",
+    "zh_TW": "八幡 海鈴"
+  },
+  "titles": {
+    "zh_CN": "花咲川学园 · 雇佣贝斯手",
+    "en": "Hanasakigawa · Pro Bassist",
+    "ja": "花咲川女子学園 · 凄腕ベーシスト",
+    "zh_TW": "花咲川學園 · 雇傭貝斯手"
+  },
+  "bios": {
+    "zh_CN": "身着花咲川女子学园制服、同时为三十支乐队担任支援乐手的天才贝斯手。平时冷静理性到近乎疏离，擅长完美履约与精准统筹，怀抱紫罗兰五弦电贝斯掌控全盘节奏。",
+    "en": "Umiri Yahata in her Hanasakigawa uniform—a sought-after session bassist supporting thirty bands. Cool-headed, trustworthy, and methodical, she anchors every tempo with her violet 5-string bass.",
+    "ja": "花咲川女子学園に通いながら30ものバンドを掛け持ちする凄腕サポートベーシスト。冷静沈着で義理堅く、紫の5弦ベースで確かなビートを刻む。",
+    "zh_TW": "身著花咲川女子學園制服、同時為三十支樂團擔任支援樂手的天才貝斯手。平日冷靜理性到近乎疏離，擅長完美履約與精準統籌，懷抱紫羅蘭五弦電貝斯掌控全盤節奏。"
+  },
+  "accent_color": "#728dff",
+  "secondary_color": "#5ce6dc",
+  "vfx_theme": "bass_pulse",
+  "skins": [
+    {
+      "id": "school",
+      "names": {
+        "zh_CN": "校园",
+        "en": "School",
+        "ja": "学園",
+        "zh_TW": "校園"
+      },
+      "titles": {
+        "zh_CN": "花咲川学园 · 雇佣贝斯手",
+        "en": "Hanasakigawa · Pro Bassist",
+        "ja": "花咲川女子学園 · 凄腕ベーシスト",
+        "zh_TW": "花咲川學園 · 雇傭貝斯手"
+      },
+      "bios": {
+        "zh_CN": "身着花咲川女子学园制服、同时为三十支乐队担任支援乐手的天才贝斯手。平时冷静理性到近乎疏离，擅长完美履约与精准统筹，怀抱紫罗兰五弦电贝斯掌控全盘节奏。",
+        "en": "Umiri Yahata in her Hanasakigawa uniform—a sought-after session bassist supporting thirty bands. Cool-headed, trustworthy, and methodical, she anchors every tempo with her violet 5-string bass.",
+        "ja": "花咲川女子学園に通いながら30ものバンドを掛け持ちする凄腕サポートベーシスト。冷静沈着で義理堅く、紫の5弦ベースで確かなビートを刻む。",
+        "zh_TW": "身著花咲川女子學園制服、同時為三十支樂團擔任支援樂手的天才貝斯手。平日冷靜理性到近乎疏離，擅長完美履約與精準統籌，懷抱紫羅蘭五弦電貝斯掌控全盤節奏。"
+      },
+      "accent_color": "#728dff",
+      "secondary_color": "#5ce6dc",
+      "vfx_theme": "bass_pulse",
+      "assets": {
+        "portrait_half": "res://assets/characters/umiri/school/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/umiri/school/avatar_neutral.png",
+          "confident": "res://assets/characters/umiri/school/avatar_confident.png",
+          "sweat": "res://assets/characters/umiri/school/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/umiri/school/half_blink_1.png",
+            "res://assets/characters/umiri/school/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/umiri/school/half_act_0.png",
+            "res://assets/characters/umiri/school/half_act_1.png",
+            "res://assets/characters/umiri/school/half_act_2.png",
+            "res://assets/characters/umiri/school/half_act_3.png",
+            "res://assets/characters/umiri/school/half_act_4.png",
+            "res://assets/characters/umiri/school/half_act_5.png",
+            "res://assets/characters/umiri/school/half_act_6.png",
+            "res://assets/characters/umiri/school/half_act_7.png",
+            "res://assets/characters/umiri/school/half_act_8.png",
+            "res://assets/characters/umiri/school/half_act_9.png",
+            "res://assets/characters/umiri/school/half_act_10.png",
+            "res://assets/characters/umiri/school/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/umiri/school/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/umiri/school/avatar_act_0.png",
+            "res://assets/characters/umiri/school/avatar_act_1.png",
+            "res://assets/characters/umiri/school/avatar_act_2.png",
+            "res://assets/characters/umiri/school/avatar_act_3.png",
+            "res://assets/characters/umiri/school/avatar_act_4.png",
+            "res://assets/characters/umiri/school/avatar_act_5.png",
+            "res://assets/characters/umiri/school/avatar_act_6.png",
+            "res://assets/characters/umiri/school/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/umiri/school/avatar_confident_2.png",
+            "sweat": "res://assets/characters/umiri/school/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "stage",
+      "names": {
+        "zh_CN": "演出",
+        "en": "Stage",
+        "ja": "ライブ",
+        "zh_TW": "演出"
+      },
+      "titles": {
+        "zh_CN": "Ave Mujica · Timoris",
+        "en": "Ave Mujica · Timoris",
+        "ja": "Ave Mujica · ティモリス",
+        "zh_TW": "Ave Mujica · Timoris"
+      },
+      "bios": {
+        "zh_CN": "Ave Mujica 贝斯手「Timoris」，代号取自月球「恐惧之海」。绯红披肩与玫瑰掩映下，沉着干练的她以零失误的五弦律动稳住整支乐队，在牌桌上亦从容读透每一巡险张。",
+        "en": "Ave Mujica's bassist \"Timoris\" (Lacus Timoris, Lake of Fear). With crimson cape, black rose, and flawless 5-string grooves, she keeps every ensemble—and every defensive read—razor sharp.",
+        "ja": "Ave Mujicaのベース担当「ティモリス」。真紅のケープと薔薇を背に、揺るぎない5弦グルーヴで舞台を支え、卓上でも危険牌を涼しげに見切る。",
+        "zh_TW": "Ave Mujica 貝斯手「Timoris」，代號取自月球「恐懼之海」。緋紅披肩與玫瑰掩映下，沉著幹練的她以零失誤的五弦律動穩住整支樂團，在牌桌上亦從容讀透每一巡險張。"
+      },
+      "accent_color": "#d94b6b",
+      "secondary_color": "#9c7dff",
+      "vfx_theme": "crimson_butterfly",
+      "assets": {
+        "portrait_half": "res://assets/characters/umiri/stage/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/umiri/stage/avatar_neutral.png",
+          "confident": "res://assets/characters/umiri/stage/avatar_confident.png",
+          "sweat": "res://assets/characters/umiri/stage/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/umiri/stage/half_blink_1.png",
+            "res://assets/characters/umiri/stage/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/umiri/stage/half_act_0.png",
+            "res://assets/characters/umiri/stage/half_act_1.png",
+            "res://assets/characters/umiri/stage/half_act_2.png",
+            "res://assets/characters/umiri/stage/half_act_3.png",
+            "res://assets/characters/umiri/stage/half_act_4.png",
+            "res://assets/characters/umiri/stage/half_act_5.png",
+            "res://assets/characters/umiri/stage/half_act_6.png",
+            "res://assets/characters/umiri/stage/half_act_7.png",
+            "res://assets/characters/umiri/stage/half_act_8.png",
+            "res://assets/characters/umiri/stage/half_act_9.png",
+            "res://assets/characters/umiri/stage/half_act_10.png",
+            "res://assets/characters/umiri/stage/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/umiri/stage/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/umiri/stage/avatar_act_0.png",
+            "res://assets/characters/umiri/stage/avatar_act_1.png",
+            "res://assets/characters/umiri/stage/avatar_act_2.png",
+            "res://assets/characters/umiri/stage/avatar_act_3.png",
+            "res://assets/characters/umiri/stage/avatar_act_4.png",
+            "res://assets/characters/umiri/stage/avatar_act_5.png",
+            "res://assets/characters/umiri/stage/avatar_act_6.png",
+            "res://assets/characters/umiri/stage/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/umiri/stage/avatar_confident_2.png",
+            "sweat": "res://assets/characters/umiri/stage/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "collab",
+      "names": {
+        "zh_CN": "联动",
+        "en": "Collab",
+        "ja": "コラボ",
+        "zh_TW": "聯動"
+      },
+      "titles": {
+        "zh_CN": "明日方舟联动 · 无忧梦呓",
+        "en": "Arknights Collab · Somniloquium",
+        "ja": "アークナイツコラボ · 無憂夢囈",
+        "zh_TW": "明日方舟聯動 · 無憂夢囈"
+      },
+      "bios": {
+        "zh_CN": "《明日方舟》× Ave Mujica 联动 SideStory「无忧梦呓」特别装束。化身五星特种「伏击客」干员 Timoris，孤狼耳饰与冷冽链刃在暗影中潜行交错，以无懈可击的信赖守护同伴。",
+        "en": "Arknights × Ave Mujica SideStory \"Somniloquium Serenum\" special attire. Clad as 5★ Ambusher Specialist Timoris with wolf ears and gleaming chain-blade, she strikes swiftly from the shadows for those she trusts.",
+        "ja": "『アークナイツ』× Ave Mujica コラボ「無憂夢囈」特別衣装。★5潜伏者特殊オペレーター・ティモリスとして、狼耳と鎖刃を操り確かな信頼で仲間を護る。",
+        "zh_TW": "《明日方舟》× Ave Mujica 聯動 SideStory「無憂夢囈」特別裝束。化身五星特種「伏擊客」幹員 Timoris，孤狼耳飾與冷冽鎖刃在暗影中潛行交錯，以無懈可擊的信賴守護同伴。"
+      },
+      "accent_color": "#5ecbff",
+      "secondary_color": "#8f7cff",
+      "vfx_theme": "cyan_grid",
+      "assets": {
+        "portrait_half": "res://assets/characters/umiri/collab/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/umiri/collab/avatar_neutral.png",
+          "confident": "res://assets/characters/umiri/collab/avatar_confident.png",
+          "sweat": "res://assets/characters/umiri/collab/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/umiri/collab/half_blink_1.png",
+            "res://assets/characters/umiri/collab/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/umiri/collab/half_act_0.png",
+            "res://assets/characters/umiri/collab/half_act_1.png",
+            "res://assets/characters/umiri/collab/half_act_2.png",
+            "res://assets/characters/umiri/collab/half_act_3.png",
+            "res://assets/characters/umiri/collab/half_act_4.png",
+            "res://assets/characters/umiri/collab/half_act_5.png",
+            "res://assets/characters/umiri/collab/half_act_6.png",
+            "res://assets/characters/umiri/collab/half_act_7.png",
+            "res://assets/characters/umiri/collab/half_act_8.png",
+            "res://assets/characters/umiri/collab/half_act_9.png",
+            "res://assets/characters/umiri/collab/half_act_10.png",
+            "res://assets/characters/umiri/collab/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/umiri/collab/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/umiri/collab/avatar_act_0.png",
+            "res://assets/characters/umiri/collab/avatar_act_1.png",
+            "res://assets/characters/umiri/collab/avatar_act_2.png",
+            "res://assets/characters/umiri/collab/avatar_act_3.png",
+            "res://assets/characters/umiri/collab/avatar_act_4.png",
+            "res://assets/characters/umiri/collab/avatar_act_5.png",
+            "res://assets/characters/umiri/collab/avatar_act_6.png",
+            "res://assets/characters/umiri/collab/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/umiri/collab/avatar_confident_2.png",
+            "sweat": "res://assets/characters/umiri/collab/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.36,
+    "defense_bias": 0.80,
+    "flush_weight": 0.32,
+    "dama_bias": 0.32,
+    "riichi_aggression": 0.64
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。行程表上的这一局，也该收尾了。",
+      "en": "Riichi. Right on schedule to close this round.",
+      "ja": "リーチ。スケジュール通り、ここで決めましょう。",
+      "zh_TW": "立直。行程表上的這一局，也該收尾了。"
+    },
+    "ron": {
+      "zh_CN": "荣和。毫无悬念，完美履约。",
+      "en": "Ron. Contract fulfilled to perfection.",
+      "ja": "ロン。完璧なパフォーマンスですね。",
+      "zh_TW": "榮和。毫無懸念，完美履約。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。低音贝斯已经把胜局锁死了。",
+      "en": "Tsumo. The bassline locked down the win.",
+      "ja": "ツモ。ベースの低音で勝利を固定しました。",
+      "zh_TW": "自摸。低音貝斯已經把勝局鎖死了。"
+    },
+    "pon": {
+      "zh_CN": "碰。节奏由我来接管。",
+      "en": "Pon. Taking over the tempo.",
+      "ja": "ポン。テンポは私が引き受けます。",
+      "zh_TW": "碰。節奏由我來接管。"
+    },
+    "chi": {
+      "zh_CN": "吃。不错的支援机会。",
+      "en": "Chi. Good support cue.",
+      "ja": "チー。悪くないサポートですね。",
+      "zh_TW": "吃。不錯的支援機會。"
+    },
+    "kan": {
+      "zh_CN": "杠。这种程度的加注，我可以负责到底。",
+      "en": "Kan. I can take responsibility for raising the stakes.",
+      "ja": "カン。このくらいの賭け、私が責任を持ちます。",
+      "zh_TW": "槓。這種程度的加注，我可以負責到底。"
+    },
+    "deal_in": {
+      "zh_CN": "啧……居然漏看了这一拍吗，真是失策。",
+      "en": "Tch... Missed a beat right there. Unprofessional.",
+      "ja": "っ……一拍読み落としましたか。不覚です。",
+      "zh_TW": "嘖……居然漏看了這一拍嗎，真是失策。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

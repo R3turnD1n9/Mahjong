@@ -1,0 +1,288 @@
+{
+  "id": "uika",
+  "sort_order": 8,
+  "names": {
+    "zh_CN": "三角 初华",
+    "en": "Uika Misumi",
+    "ja": "三角 初華",
+    "zh_TW": "三角 初華"
+  },
+  "titles": {
+    "zh_CN": "花咲川学园 · 耀眼星光",
+    "en": "Hanasakigawa · Shining Star",
+    "ja": "花咲川女子学園 · 瞬く星影",
+    "zh_TW": "花咲川學園 · 耀眼星光"
+  },
+  "bios": {
+    "zh_CN": "身着花咲川女子学园制服、同时作为偶像组合 sumimi 活跃的三角初华。在温柔随和的笑容与吉他琴声背后，始终遥望着那道指引她仰望星空的背影，于牌桌上亦如星辉般璀璨夺目。",
+    "en": "Uika Misumi in her Hanasakigawa uniform, balancing school life with idol stardom in sumimi. Beneath her warm smile and guitar chords, her gaze stays fixed on one cherished star.",
+    "ja": "花咲川女子学園に通うアイドルユニット「sumimi」の三角初華。柔らかな笑顔とギターの陰で、かつて夜空を教えてくれたたった一つの星を今も想い続けている。",
+    "zh_TW": "身著花咲川女子學園制服、同時作為偶像組合 sumimi 活躍的三角初華。在溫柔隨和的笑容與吉他琴聲背後，始終遙望著那道指引她仰望星空的背影，於牌桌上亦如星輝般璀璨奪目。"
+  },
+  "accent_color": "#f5b95b",
+  "secondary_color": "#b68cff",
+  "vfx_theme": "amber_sparks",
+  "skins": [
+    {
+      "id": "school",
+      "names": {
+        "zh_CN": "校园",
+        "en": "School",
+        "ja": "学園",
+        "zh_TW": "校園"
+      },
+      "titles": {
+        "zh_CN": "花咲川学园 · 耀眼星光",
+        "en": "Hanasakigawa · Shining Star",
+        "ja": "花咲川女子学園 · 瞬く星影",
+        "zh_TW": "花咲川學園 · 耀眼星光"
+      },
+      "bios": {
+        "zh_CN": "身着花咲川女子学园制服、同时作为偶像组合 sumimi 活跃的三角初华。在温柔随和的笑容与吉他琴声背后，始终遥望着那道指引她仰望星空的背影，于牌桌上亦如星辉般璀璨夺目。",
+        "en": "Uika Misumi in her Hanasakigawa uniform, balancing school life with idol stardom in sumimi. Beneath her warm smile and guitar chords, her gaze stays fixed on one cherished star.",
+        "ja": "花咲川女子学園に通うアイドルユニット「sumimi」の三角初華。柔らかな笑顔とギターの陰で、かつて夜空を教えてくれたたった一つの星を今も想い続けている。",
+        "zh_TW": "身著花咲川女子學園制服、同時作為偶像組合 sumimi 活躍的三角初華。在溫柔隨和的笑容與吉他琴聲背後，始終遙望著那道指引她仰望星空的背影，於牌桌上亦如星輝般璀璨奪目。"
+      },
+      "accent_color": "#f5b95b",
+      "secondary_color": "#b68cff",
+      "vfx_theme": "amber_sparks",
+      "assets": {
+        "portrait_half": "res://assets/characters/uika/school/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/uika/school/avatar_neutral.png",
+          "confident": "res://assets/characters/uika/school/avatar_confident.png",
+          "sweat": "res://assets/characters/uika/school/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/uika/school/half_blink_1.png",
+            "res://assets/characters/uika/school/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/uika/school/half_act_0.png",
+            "res://assets/characters/uika/school/half_act_1.png",
+            "res://assets/characters/uika/school/half_act_2.png",
+            "res://assets/characters/uika/school/half_act_3.png",
+            "res://assets/characters/uika/school/half_act_4.png",
+            "res://assets/characters/uika/school/half_act_5.png",
+            "res://assets/characters/uika/school/half_act_6.png",
+            "res://assets/characters/uika/school/half_act_7.png",
+            "res://assets/characters/uika/school/half_act_8.png",
+            "res://assets/characters/uika/school/half_act_9.png",
+            "res://assets/characters/uika/school/half_act_10.png",
+            "res://assets/characters/uika/school/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/uika/school/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/uika/school/avatar_act_0.png",
+            "res://assets/characters/uika/school/avatar_act_1.png",
+            "res://assets/characters/uika/school/avatar_act_2.png",
+            "res://assets/characters/uika/school/avatar_act_3.png",
+            "res://assets/characters/uika/school/avatar_act_4.png",
+            "res://assets/characters/uika/school/avatar_act_5.png",
+            "res://assets/characters/uika/school/avatar_act_6.png",
+            "res://assets/characters/uika/school/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/uika/school/avatar_confident_2.png",
+            "sweat": "res://assets/characters/uika/school/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "stage",
+      "names": {
+        "zh_CN": "演出",
+        "en": "Stage",
+        "ja": "ライブ",
+        "zh_TW": "演出"
+      },
+      "titles": {
+        "zh_CN": "Ave Mujica · Doloris",
+        "en": "Ave Mujica · Doloris",
+        "ja": "Ave Mujica · ドロリス",
+        "zh_TW": "Ave Mujica · Doloris"
+      },
+      "bios": {
+        "zh_CN": "Ave Mujica 主唱兼主音吉他手「Doloris」，代号取自月球「悲伤之湖」。漆黑蕾丝与炽烈高音交织出戏剧性的哀愁，在聚光灯下毫无保留地倾泻那份近乎执念的深情与掌控力。",
+        "en": "Lead vocalist and guitarist \"Doloris\" (Lacus Doloris, Lake of Sorrow). Clad in obsidian lace, she pours soaring vocals and dramatic devotion onto every stage—and every high-stakes hand.",
+        "ja": "Ave Mujicaのボーカル＆リードギター担当「ドロリス」。月の「悲しみの湖」を冠し、漆黒のドレスと劇的な歌声で切なる想いと支配力を解き放つ。",
+        "zh_TW": "Ave Mujica 主唱兼主音吉他手「Doloris」，代號取自月球「悲傷之湖」。漆黑蕾絲與熾烈高音交織出戲劇性的哀愁，在聚光燈下毫無保留地傾瀉那份近乎執念的深情與掌控力。"
+      },
+      "accent_color": "#e87aff",
+      "secondary_color": "#ffd275",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/uika/stage/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/uika/stage/avatar_neutral.png",
+          "confident": "res://assets/characters/uika/stage/avatar_confident.png",
+          "sweat": "res://assets/characters/uika/stage/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/uika/stage/half_blink_1.png",
+            "res://assets/characters/uika/stage/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/uika/stage/half_act_0.png",
+            "res://assets/characters/uika/stage/half_act_1.png",
+            "res://assets/characters/uika/stage/half_act_2.png",
+            "res://assets/characters/uika/stage/half_act_3.png",
+            "res://assets/characters/uika/stage/half_act_4.png",
+            "res://assets/characters/uika/stage/half_act_5.png",
+            "res://assets/characters/uika/stage/half_act_6.png",
+            "res://assets/characters/uika/stage/half_act_7.png",
+            "res://assets/characters/uika/stage/half_act_8.png",
+            "res://assets/characters/uika/stage/half_act_9.png",
+            "res://assets/characters/uika/stage/half_act_10.png",
+            "res://assets/characters/uika/stage/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/uika/stage/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/uika/stage/avatar_act_0.png",
+            "res://assets/characters/uika/stage/avatar_act_1.png",
+            "res://assets/characters/uika/stage/avatar_act_2.png",
+            "res://assets/characters/uika/stage/avatar_act_3.png",
+            "res://assets/characters/uika/stage/avatar_act_4.png",
+            "res://assets/characters/uika/stage/avatar_act_5.png",
+            "res://assets/characters/uika/stage/avatar_act_6.png",
+            "res://assets/characters/uika/stage/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/uika/stage/avatar_confident_2.png",
+            "sweat": "res://assets/characters/uika/stage/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "collab",
+      "names": {
+        "zh_CN": "联动",
+        "en": "Collab",
+        "ja": "コラボ",
+        "zh_TW": "聯動"
+      },
+      "titles": {
+        "zh_CN": "明日方舟联动 · 无忧梦呓",
+        "en": "Arknights Collab · Somniloquium",
+        "ja": "アークナイツコラボ · 無憂夢囈",
+        "zh_TW": "明日方舟聯動 · 無憂夢囈"
+      },
+      "bios": {
+        "zh_CN": "《明日方舟》× Ave Mujica 联动 SideStory「无忧梦呓」特别装束。化身五星辅助「吟游者」干员 Doloris，垂耳宽檐礼帽与黑金礼裙之下，以宛转悠扬的梦呓之歌鼓舞身畔同行之人。",
+        "en": "Arknights × Ave Mujica SideStory \"Somniloquium Serenum\" special attire. Appearing as 5★ Bard Supporter Doloris beneath a veiled wide-brim hat, her dreamy ballads uplift allies even inside endless slumber.",
+        "ja": "『アークナイツ』× Ave Mujica コラボ「無憂夢囈」特別衣装。★5吟遊者補助オペレーター・ドロリスとして、夢幻の歌声を響かせ仲間の歩みを支え続ける。",
+        "zh_TW": "《明日方舟》× Ave Mujica 聯動 SideStory「無憂夢囈」特別裝束。化身五星輔助「吟遊者」幹員 Doloris，垂耳寬檐禮帽與黑金禮裙之下，以宛轉悠揚的夢囈之歌鼓舞身畔同行之人。"
+      },
+      "accent_color": "#ffcb5c",
+      "secondary_color": "#9c6cff",
+      "vfx_theme": "azure_rune",
+      "assets": {
+        "portrait_half": "res://assets/characters/uika/collab/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/uika/collab/avatar_neutral.png",
+          "confident": "res://assets/characters/uika/collab/avatar_confident.png",
+          "sweat": "res://assets/characters/uika/collab/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/uika/collab/half_blink_1.png",
+            "res://assets/characters/uika/collab/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/uika/collab/half_act_0.png",
+            "res://assets/characters/uika/collab/half_act_1.png",
+            "res://assets/characters/uika/collab/half_act_2.png",
+            "res://assets/characters/uika/collab/half_act_3.png",
+            "res://assets/characters/uika/collab/half_act_4.png",
+            "res://assets/characters/uika/collab/half_act_5.png",
+            "res://assets/characters/uika/collab/half_act_6.png",
+            "res://assets/characters/uika/collab/half_act_7.png",
+            "res://assets/characters/uika/collab/half_act_8.png",
+            "res://assets/characters/uika/collab/half_act_9.png",
+            "res://assets/characters/uika/collab/half_act_10.png",
+            "res://assets/characters/uika/collab/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/uika/collab/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/uika/collab/avatar_act_0.png",
+            "res://assets/characters/uika/collab/avatar_act_1.png",
+            "res://assets/characters/uika/collab/avatar_act_2.png",
+            "res://assets/characters/uika/collab/avatar_act_3.png",
+            "res://assets/characters/uika/collab/avatar_act_4.png",
+            "res://assets/characters/uika/collab/avatar_act_5.png",
+            "res://assets/characters/uika/collab/avatar_act_6.png",
+            "res://assets/characters/uika/collab/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/uika/collab/avatar_confident_2.png",
+            "sweat": "res://assets/characters/uika/collab/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.42,
+    "defense_bias": 0.48,
+    "flush_weight": 0.52,
+    "dama_bias": 0.18,
+    "riichi_aggression": 0.78
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直！请一直看着这片星空般的舞台吧！",
+      "en": "Riichi! Keep your eyes on this starlit stage!",
+      "ja": "リーチ！この星空のステージ、ずっと見ていてね！",
+      "zh_TW": "立直！請一直看著這片星空般的舞台吧！"
+    },
+    "ron": {
+      "zh_CN": "荣和♪ 这份心意，终于传达到了呢！",
+      "en": "Ron♪ That feeling finally reached you!",
+      "ja": "ロン♪ この想い、やっと届いたよ！",
+      "zh_TW": "榮和♪ 這份心意，終於傳達到了呢！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！听啊，这就是属于我们的悲伤与星光！",
+      "en": "Tsumo! Hear our sorrow shine like starlight!",
+      "ja": "ツモ！聴いて、これが私たちの歌と光！",
+      "zh_TW": "自摸！聽啊，這就是屬於我們的悲傷與星光！"
+    },
+    "pon": {
+      "zh_CN": "碰！和弦从这里接入副歌！",
+      "en": "Pon! Dropping straight into the chorus!",
+      "ja": "ポン！ここからサビに繋げるよ！",
+      "zh_TW": "碰！和弦從這裡接入副歌！"
+    },
+    "chi": {
+      "zh_CN": "吃！把旋律串成一束星光吧♪",
+      "en": "Chi! Weaving notes into starlight♪",
+      "ja": "チー！メロディを星みたいに繋いで♪",
+      "zh_TW": "吃！把旋律串成一束星光吧♪"
+    },
+    "kan": {
+      "zh_CN": "杠！把整座剧场的聚光灯都点亮！",
+      "en": "Kan! Light up every spotlight in the hall!",
+      "ja": "カン！劇場のライト、全部点けちゃおう！",
+      "zh_TW": "槓！把整座劇場的聚光燈都點亮！"
+    },
+    "deal_in": {
+      "zh_CN": "唔……难道我，又唱错节拍了吗……",
+      "en": "Ah... Did I miss a beat right there...?",
+      "ja": "っ……わたし、またズレちゃったかな……。",
+      "zh_TW": "唔……難道我，又唱錯節拍了嗎……"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

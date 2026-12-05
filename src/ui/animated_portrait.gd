@@ -140,9 +140,14 @@ func trigger_action() -> void:
 		_seq_frames.clear()
 		_seq_durs.clear()
 		var af := profile.half_action_frames
-		for i in range(af.size()):
-			_seq_frames.append(af[i])
-			_seq_durs.append(0.30 if i == 2 else (0.14 if i == 1 else 0.10))
+		if af.size() >= 8:
+			for i in range(af.size()):
+				_seq_frames.append(af[i])
+				_seq_durs.append(0.095 if (i >= 3 and i <= 5) else 0.065)
+		else:
+			for i in range(af.size()):
+				_seq_frames.append(af[i])
+				_seq_durs.append(0.30 if i == 2 else (0.14 if i == 1 else 0.10))
 		_start_sequence()
 	else:
 		if expression != "neutral" or profile.avatar_action_frames.is_empty():
@@ -153,9 +158,15 @@ func trigger_action() -> void:
 		if profile.avatar_action_lead_in != null:
 			_seq_frames.append(profile.avatar_action_lead_in)
 			_seq_durs.append(0.09)
-		for i in range(profile.avatar_action_frames.size()):
-			_seq_frames.append(profile.avatar_action_frames[i])
-			_seq_durs.append(0.24 if i == 0 else 0.18)
+		var aaf := profile.avatar_action_frames
+		if aaf.size() >= 4:
+			for i in range(aaf.size()):
+				_seq_frames.append(aaf[i])
+				_seq_durs.append(0.105 if (i >= 2 and i <= 4) else 0.065)
+		else:
+			for i in range(aaf.size()):
+				_seq_frames.append(aaf[i])
+				_seq_durs.append(0.24 if i == 0 else 0.18)
 		if profile.avatar_action_lead_out != null:
 			_seq_frames.append(profile.avatar_action_lead_out)
 			_seq_durs.append(0.09)

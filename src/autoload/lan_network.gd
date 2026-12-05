@@ -35,7 +35,7 @@ var _udp_bcast: PacketPeerUDP = null
 var _bcast_timer: float = 0.0
 var _discovered_rooms: Dictionary = {} # "ip:port" -> Dictionary (with last_seen_ms)
 var _pending_join_nick: String = ""
-var _pending_join_char: String = "rin"
+var _pending_join_char: String = "roxy"
 var _peer_to_seat: Dictionary = {}     # peer_id -> seat index (Host authoritative)
 var _my_seat: int = 0
 
@@ -329,7 +329,7 @@ func host_remove_ai(seat_idx: int) -> void:
 	if seat_idx <= 0 or seat_idx >= seats.size():
 		return
 	if str(seats[seat_idx].get("type", "")) == "ai":
-		seats[seat_idx] = {"type": "empty", "peer_id": 0, "name": "", "char_id": seats[seat_idx].get("char_id", "rin"), "ready": false}
+		seats[seat_idx] = {"type": "empty", "peer_id": 0, "name": "", "char_id": seats[seat_idx].get("char_id", "roxy"), "ready": false}
 		_broadcast_room_state()
 
 func change_my_character(char_id: String) -> void:
@@ -451,7 +451,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 			"name": old_name,
 		})
 	else:
-		seats[seat] = {"type": "empty", "peer_id": 0, "name": "", "char_id": seats[seat].get("char_id", "rin"), "ready": false}
+		seats[seat] = {"type": "empty", "peer_id": 0, "name": "", "char_id": seats[seat].get("char_id", "roxy"), "ready": false}
 		_broadcast_room_state()
 
 # ==================== LOBBY RPCs ====================
@@ -537,7 +537,7 @@ func _rpc_match_starting(final_room: Dictionary) -> void:
 	GameSession.lan_seat_names.clear()
 	GameSession.lan_seat_is_human.clear()
 	for s in final_room.get("seats", []):
-		GameSession.lan_seat_char_ids.append(str(s.get("char_id", "rin")))
+		GameSession.lan_seat_char_ids.append(str(s.get("char_id", "roxy")))
 		GameSession.lan_seat_names.append(str(s.get("name", "Player")))
 		GameSession.lan_seat_is_human.append(str(s.get("type", "")) == "human")
 

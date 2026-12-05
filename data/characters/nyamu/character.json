@@ -1,0 +1,288 @@
+{
+  "id": "nyamu",
+  "sort_order": 10,
+  "names": {
+    "zh_CN": "祐天寺 若麦",
+    "en": "Nyamu Yutenji",
+    "ja": "祐天寺 にゃむ",
+    "zh_TW": "祐天寺 若麥"
+  },
+  "titles": {
+    "zh_CN": "美妆博主 · 「喵梦亲」",
+    "en": "Beauty Streamer · \"Nyamuchi\"",
+    "ja": "美容系配信者 · 「にゃむち」",
+    "zh_TW": "美妝博主 · 「喵夢親」"
+  },
+  "bios": {
+    "zh_CN": "以「喵梦亲」之名活跃在各大频道的人气美妆博主与演技派新星。精明自信、自带聚光灯体质，连摸牌与听牌都要拿捏好最上镜的角度，用绝佳流量嗅觉统治全桌视线！",
+    "en": "Rising influencer and actress \"Nyamuchi.\" Shrewd, magnetic, and camera-ready at every turn, she times every draw and Riichi for maximum spotlight and audience hype.",
+    "ja": "人気美容系動画配信者「にゃむち」こと祐天寺にゃむ。計算高くも華やかなスター性で、ツモもリーチも一番映えるアングルを逃さず視線を独り占めする。",
+    "zh_TW": "以「喵夢親」之名活躍在各大頻道的人氣美妝博主與演技派新星。精明自信、自帶聚光燈體質，連摸牌與聽牌都要拿捏好最上鏡的角度，用絕佳流量嗅覺統治全桌視線！"
+  },
+  "accent_color": "#c87cff",
+  "secondary_color": "#ff6ba8",
+  "vfx_theme": "sakura_neon",
+  "skins": [
+    {
+      "id": "uniform",
+      "names": {
+        "zh_CN": "私服",
+        "en": "Casual",
+        "ja": "私服",
+        "zh_TW": "私服"
+      },
+      "titles": {
+        "zh_CN": "美妆博主 · 「喵梦亲」",
+        "en": "Beauty Streamer · \"Nyamuchi\"",
+        "ja": "美容系配信者 · 「にゃむち」",
+        "zh_TW": "美妝博主 · 「喵夢親」"
+      },
+      "bios": {
+        "zh_CN": "以「喵梦亲」之名活跃在各大频道的人气美妆博主与演技派新星。精明自信、自带聚光灯体质，连摸牌与听牌都要拿捏好最上镜的角度，用绝佳流量嗅觉统治全桌视线！",
+        "en": "Rising influencer and actress \"Nyamuchi.\" Shrewd, magnetic, and camera-ready at every turn, she times every draw and Riichi for maximum spotlight and audience hype.",
+        "ja": "人気美容系動画配信者「にゃむち」こと祐天寺にゃむ。計算高くも華やかなスター性で、ツモもリーチも一番映えるアングルを逃さず視線を独り占めする。",
+        "zh_TW": "以「喵夢親」之名活躍在各大頻道的人氣美妝博主與演技派新星。精明自信、自帶聚光燈體質，連摸牌與聽牌都要拿捏好最上鏡的角度，用絕佳流量嗅覺統治全桌視線！"
+      },
+      "accent_color": "#c87cff",
+      "secondary_color": "#ff6ba8",
+      "vfx_theme": "sakura_neon",
+      "assets": {
+        "portrait_half": "res://assets/characters/nyamu/uniform/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/nyamu/uniform/avatar_neutral.png",
+          "confident": "res://assets/characters/nyamu/uniform/avatar_confident.png",
+          "sweat": "res://assets/characters/nyamu/uniform/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/nyamu/uniform/half_blink_1.png",
+            "res://assets/characters/nyamu/uniform/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/nyamu/uniform/half_act_0.png",
+            "res://assets/characters/nyamu/uniform/half_act_1.png",
+            "res://assets/characters/nyamu/uniform/half_act_2.png",
+            "res://assets/characters/nyamu/uniform/half_act_3.png",
+            "res://assets/characters/nyamu/uniform/half_act_4.png",
+            "res://assets/characters/nyamu/uniform/half_act_5.png",
+            "res://assets/characters/nyamu/uniform/half_act_6.png",
+            "res://assets/characters/nyamu/uniform/half_act_7.png",
+            "res://assets/characters/nyamu/uniform/half_act_8.png",
+            "res://assets/characters/nyamu/uniform/half_act_9.png",
+            "res://assets/characters/nyamu/uniform/half_act_10.png",
+            "res://assets/characters/nyamu/uniform/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/nyamu/uniform/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/nyamu/uniform/avatar_act_0.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_1.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_2.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_3.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_4.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_5.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_6.png",
+            "res://assets/characters/nyamu/uniform/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/nyamu/uniform/avatar_confident_2.png",
+            "sweat": "res://assets/characters/nyamu/uniform/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "amoris",
+      "names": {
+        "zh_CN": "演出",
+        "en": "Stage",
+        "ja": "ライブ",
+        "zh_TW": "演出"
+      },
+      "titles": {
+        "zh_CN": "Ave Mujica · Amoris",
+        "en": "Ave Mujica · Amoris",
+        "ja": "Ave Mujica · アモーリス",
+        "zh_TW": "Ave Mujica · Amoris"
+      },
+      "bios": {
+        "zh_CN": "Ave Mujica 鼓手「Amoris」，代号取自月球「爱之湾」。黑红玫瑰束腰礼服下暗藏犀利野心，她以极具爆发力的双踩鼓点轰鸣全场，就连面具下的高光时刻也绝不拱手让人。",
+        "en": "Ave Mujica's drummer \"Amoris\" (Sinus Amoris, Bay of Love). Behind her crimson rose corset beats fierce ambition—thunderous drumbeats and bold plays that steal the spotlight every time.",
+        "ja": "Ave Mujicaのドラム担当「アモーリス」。月の「愛の入江」を冠し、真紅の薔薇コルセットで放つ爆音のビートと野心的な攻めで主役の座を奪い取る。",
+        "zh_TW": "Ave Mujica 鼓手「Amoris」，代號取自月球「愛之灣」。黑紅玫瑰束腰禮服下暗藏犀利野心，她以極具爆發力的雙踩鼓點轟鳴全場，就連面具下的高光時刻也絕不拱手讓人。"
+      },
+      "accent_color": "#ff4f88",
+      "secondary_color": "#f5c96b",
+      "vfx_theme": "crimson_butterfly",
+      "assets": {
+        "portrait_half": "res://assets/characters/nyamu/amoris/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/nyamu/amoris/avatar_neutral.png",
+          "confident": "res://assets/characters/nyamu/amoris/avatar_confident.png",
+          "sweat": "res://assets/characters/nyamu/amoris/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/nyamu/amoris/half_blink_1.png",
+            "res://assets/characters/nyamu/amoris/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/nyamu/amoris/half_act_0.png",
+            "res://assets/characters/nyamu/amoris/half_act_1.png",
+            "res://assets/characters/nyamu/amoris/half_act_2.png",
+            "res://assets/characters/nyamu/amoris/half_act_3.png",
+            "res://assets/characters/nyamu/amoris/half_act_4.png",
+            "res://assets/characters/nyamu/amoris/half_act_5.png",
+            "res://assets/characters/nyamu/amoris/half_act_6.png",
+            "res://assets/characters/nyamu/amoris/half_act_7.png",
+            "res://assets/characters/nyamu/amoris/half_act_8.png",
+            "res://assets/characters/nyamu/amoris/half_act_9.png",
+            "res://assets/characters/nyamu/amoris/half_act_10.png",
+            "res://assets/characters/nyamu/amoris/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/nyamu/amoris/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/nyamu/amoris/avatar_act_0.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_1.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_2.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_3.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_4.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_5.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_6.png",
+            "res://assets/characters/nyamu/amoris/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/nyamu/amoris/avatar_confident_2.png",
+            "sweat": "res://assets/characters/nyamu/amoris/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "nekomata",
+      "names": {
+        "zh_CN": "联动",
+        "en": "Collab",
+        "ja": "コラボ",
+        "zh_TW": "聯動"
+      },
+      "titles": {
+        "zh_CN": "明日方舟联动 · 无忧梦呓",
+        "en": "Arknights Collab · Somniloquium",
+        "ja": "アークナイツコラボ · 無憂夢囈",
+        "zh_TW": "明日方舟聯動 · 無憂夢囈"
+      },
+      "bios": {
+        "zh_CN": "《明日方舟》× Ave Mujica 联动 SideStory「无忧梦呓」特别装束。化身五星重装「撼地者」干员 Amoris，绒紫猫耳与蓬松长尾在古堡烛火间摇曳，用震撼全场的鼓槌重击轰开胜利！",
+        "en": "Arknights × Ave Mujica SideStory \"Somniloquium Serenum\" special attire. Appearing as 5★ Earthshaker Defender Amoris with nekomata ears and fluffy tail, she shatters the board with thunderous charisma.",
+        "ja": "『アークナイツ』× Ave Mujica コラボ「無憂夢囈」特別衣装。★5撼地者重装オペレーター・アモーリスとして猫耳と尻尾を揺らし、ド派手な一撃で勝利をさらう。",
+        "zh_TW": "《明日方舟》× Ave Mujica 聯動 SideStory「無憂夢囈」特別裝束。化身五星重裝「撼地者」幹員 Amoris，絨紫貓耳與蓬鬆長尾在古堡燭火間搖曳，用震撼全場的鼓槌重擊轟開勝利！"
+      },
+      "accent_color": "#b96eff",
+      "secondary_color": "#ff549c",
+      "vfx_theme": "chaos_neko",
+      "assets": {
+        "portrait_half": "res://assets/characters/nyamu/nekomata/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/nyamu/nekomata/avatar_neutral.png",
+          "confident": "res://assets/characters/nyamu/nekomata/avatar_confident.png",
+          "sweat": "res://assets/characters/nyamu/nekomata/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/nyamu/nekomata/half_blink_1.png",
+            "res://assets/characters/nyamu/nekomata/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/nyamu/nekomata/half_act_0.png",
+            "res://assets/characters/nyamu/nekomata/half_act_1.png",
+            "res://assets/characters/nyamu/nekomata/half_act_2.png",
+            "res://assets/characters/nyamu/nekomata/half_act_3.png",
+            "res://assets/characters/nyamu/nekomata/half_act_4.png",
+            "res://assets/characters/nyamu/nekomata/half_act_5.png",
+            "res://assets/characters/nyamu/nekomata/half_act_6.png",
+            "res://assets/characters/nyamu/nekomata/half_act_7.png",
+            "res://assets/characters/nyamu/nekomata/half_act_8.png",
+            "res://assets/characters/nyamu/nekomata/half_act_9.png",
+            "res://assets/characters/nyamu/nekomata/half_act_10.png",
+            "res://assets/characters/nyamu/nekomata/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/nyamu/nekomata/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/nyamu/nekomata/avatar_act_0.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_1.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_2.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_3.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_4.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_5.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_6.png",
+            "res://assets/characters/nyamu/nekomata/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/nyamu/nekomata/avatar_confident_2.png",
+            "sweat": "res://assets/characters/nyamu/nekomata/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.62,
+    "defense_bias": 0.34,
+    "flush_weight": 0.42,
+    "dama_bias": 0.12,
+    "riichi_aggression": 0.86
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直！镜头对准喵梦亲了没有呀♡",
+      "en": "Riichi! Make sure every camera's on Nyamuchi♡",
+      "ja": "リーチ！カメラ、ちゃんと私を映してる〜♡",
+      "zh_TW": "立直！鏡頭對準喵夢親了沒有呀♡"
+    },
+    "ron": {
+      "zh_CN": "荣和！今天的最佳高光归本小姐啦♪",
+      "en": "Ron! Tonight's top highlight goes to yours truly♪",
+      "ja": "ロン！今日イチの見せ場、いただきましたっ♪",
+      "zh_TW": "榮和！今天的最佳高光歸本小姐啦♪"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！爱与爆裂的鼓点直接收割全场！",
+      "en": "Tsumo! Love and thunderous beats take the whole table!",
+      "ja": "ツモ！愛と爆音のドラムで完全制覇だよっ！",
+      "zh_TW": "自摸！愛與爆裂的鼓點直接收割全場！"
+    },
+    "pon": {
+      "zh_CN": "碰♪ 这张牌的流量我收下了！",
+      "en": "Pon♪ Claiming those views right now!",
+      "ja": "ポン♪ その牌、おいしくいただいちゃうよ！",
+      "zh_TW": "碰♪ 這張牌的流量我收下了！"
+    },
+    "chi": {
+      "zh_CN": "吃！鼓点加速，节奏全归我掌控！",
+      "en": "Chi! Double-time beat—my pace now!",
+      "ja": "チー！ビート加速、リズムは私のもの！",
+      "zh_TW": "吃！鼓點加速，節奏全歸我掌控！"
+    },
+    "kan": {
+      "zh_CN": "杠！这波大特写绝对超吸粉的吧！",
+      "en": "Kan! Talk about a viral close-up shot!",
+      "ja": "カン！これ絶対バズる大アップでしょ！",
+      "zh_TW": "槓！這波大特寫絕對超吸粉的吧！"
+    },
+    "deal_in": {
+      "zh_CN": "诶诶！？这段 NG 画面可不准剪进正片里啊！",
+      "en": "Whaat?! Cut that blooper out of the final edit!",
+      "ja": "ええっ！？今のNGシーン、絶対カットだからねっ！",
+      "zh_TW": "欸欸！？這段 NG 畫面可不准剪進正片裡啊！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

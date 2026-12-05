@@ -1,0 +1,288 @@
+{
+  "id": "mutsumi",
+  "sort_order": 7,
+  "names": {
+    "zh_CN": "若叶 睦",
+    "en": "Mutsumi Wakaba",
+    "ja": "若葉 睦",
+    "zh_TW": "若葉 睦"
+  },
+  "titles": {
+    "zh_CN": "月之森学园 · 沉默吉他手",
+    "en": "Tsukinomori · Quiet Guitarist",
+    "ja": "月ノ森女子学園 · 無口なギタリスト",
+    "zh_TW": "月之森學園 · 沉默吉他手"
+  },
+  "bios": {
+    "zh_CN": "身着月之森女子学园水手服的若叶睦。平日寡言少语、将温柔与不安深藏心底，却总怀抱标志性的绯红七弦电吉他，以沉静笃定的节奏默默陪伴在重要之人身旁。",
+    "en": "Mutsumi Wakaba in her Tsukinomori sailor uniform. Quiet and reserved, hiding tenderness and unease behind few words, she cradles her crimson 7-string guitar and stands beside those she cherishes.",
+    "ja": "月ノ森女子学園のセーラー服を纏う若葉睦。口数は少なく感情を表に出さないが、真紅の7弦ギターを抱え、大切な人の傍らで静かに確かな音を刻み続ける。",
+    "zh_TW": "身著月之森女子學園水手服的若葉睦。平日寡言少語、將溫柔與不安深藏心底，卻總懷抱標誌性的緋紅七弦電吉他，以沉靜篤定的節奏默默陪伴在重要之人身旁。"
+  },
+  "accent_color": "#7be0a5",
+  "secondary_color": "#f582ae",
+  "vfx_theme": "bass_pulse",
+  "skins": [
+    {
+      "id": "school",
+      "names": {
+        "zh_CN": "校园",
+        "en": "School",
+        "ja": "学園",
+        "zh_TW": "校園"
+      },
+      "titles": {
+        "zh_CN": "月之森学园 · 沉默吉他手",
+        "en": "Tsukinomori · Quiet Guitarist",
+        "ja": "月ノ森女子学園 · 無口なギタリスト",
+        "zh_TW": "月之森學園 · 沉默吉他手"
+      },
+      "bios": {
+        "zh_CN": "身着月之森女子学园水手服的若叶睦。平日寡言少语、将温柔与不安深藏心底，却总怀抱标志性的绯红七弦电吉他，以沉静笃定的节奏默默陪伴在重要之人身旁。",
+        "en": "Mutsumi Wakaba in her Tsukinomori sailor uniform. Quiet and reserved, hiding tenderness and unease behind few words, she cradles her crimson 7-string guitar and stands beside those she cherishes.",
+        "ja": "月ノ森女子学園のセーラー服を纏う若葉睦。口数は少なく感情を表に出さないが、真紅の7弦ギターを抱え、大切な人の傍らで静かに確かな音を刻み続ける。",
+        "zh_TW": "身著月之森女子學園水手服的若葉睦。平日寡言少語、將溫柔與不安深藏心底，卻總懷抱標誌性的緋紅七弦電吉他，以沉靜篤定的節奏默默陪伴在重要之人身旁。"
+      },
+      "accent_color": "#7be0a5",
+      "secondary_color": "#f582ae",
+      "vfx_theme": "bass_pulse",
+      "assets": {
+        "portrait_half": "res://assets/characters/mutsumi/school/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/mutsumi/school/avatar_neutral.png",
+          "confident": "res://assets/characters/mutsumi/school/avatar_confident.png",
+          "sweat": "res://assets/characters/mutsumi/school/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/mutsumi/school/half_blink_1.png",
+            "res://assets/characters/mutsumi/school/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/mutsumi/school/half_act_0.png",
+            "res://assets/characters/mutsumi/school/half_act_1.png",
+            "res://assets/characters/mutsumi/school/half_act_2.png",
+            "res://assets/characters/mutsumi/school/half_act_3.png",
+            "res://assets/characters/mutsumi/school/half_act_4.png",
+            "res://assets/characters/mutsumi/school/half_act_5.png",
+            "res://assets/characters/mutsumi/school/half_act_6.png",
+            "res://assets/characters/mutsumi/school/half_act_7.png",
+            "res://assets/characters/mutsumi/school/half_act_8.png",
+            "res://assets/characters/mutsumi/school/half_act_9.png",
+            "res://assets/characters/mutsumi/school/half_act_10.png",
+            "res://assets/characters/mutsumi/school/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/mutsumi/school/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/mutsumi/school/avatar_act_0.png",
+            "res://assets/characters/mutsumi/school/avatar_act_1.png",
+            "res://assets/characters/mutsumi/school/avatar_act_2.png",
+            "res://assets/characters/mutsumi/school/avatar_act_3.png",
+            "res://assets/characters/mutsumi/school/avatar_act_4.png",
+            "res://assets/characters/mutsumi/school/avatar_act_5.png",
+            "res://assets/characters/mutsumi/school/avatar_act_6.png",
+            "res://assets/characters/mutsumi/school/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/mutsumi/school/avatar_confident_2.png",
+            "sweat": "res://assets/characters/mutsumi/school/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "stage",
+      "names": {
+        "zh_CN": "演出",
+        "en": "Stage",
+        "ja": "ライブ",
+        "zh_TW": "演出"
+      },
+      "titles": {
+        "zh_CN": "Ave Mujica · Mortis",
+        "en": "Ave Mujica · Mortis",
+        "ja": "Ave Mujica · モーティス",
+        "zh_TW": "Ave Mujica · Mortis"
+      },
+      "bios": {
+        "zh_CN": "Ave Mujica 节奏吉他手「Mortis」，代号取自月球「死湖 (Lacus Mortis)」。红黑金绣披肩与雏菊假面之下，沉重而精准的七弦低音构筑起假面舞会的基石，在牌桌上亦不动声色地锁死胜局。",
+        "en": "Ave Mujica's rhythm guitarist \"Mortis\" (Lacus Mortis). Beneath her crimson-gold cape and daisy mask, heavy, razor-precise 7-string riffs anchor the masquerade as she quietly locks down the table.",
+        "ja": "Ave Mujicaのリズムギター担当「モーティス」。紅黒に金刺繍のマントと雛菊の仮面の奥で、重厚かつ精密な7弦の調べが舞踏会の礎を築き、卓上でも静かに勝敗を掌握する。",
+        "zh_TW": "Ave Mujica 節奏吉他手「Mortis」，代號取自月球「死湖 (Lacus Mortis)」。紅黑金繡披肩與雛菊假面之下，沉重而精準的七弦低音構築起假面舞會的基石，在牌桌上亦不動聲色地鎖死勝局。"
+      },
+      "accent_color": "#e84d64",
+      "secondary_color": "#f2c572",
+      "vfx_theme": "crimson_butterfly",
+      "assets": {
+        "portrait_half": "res://assets/characters/mutsumi/stage/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/mutsumi/stage/avatar_neutral.png",
+          "confident": "res://assets/characters/mutsumi/stage/avatar_confident.png",
+          "sweat": "res://assets/characters/mutsumi/stage/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/mutsumi/stage/half_blink_1.png",
+            "res://assets/characters/mutsumi/stage/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/mutsumi/stage/half_act_0.png",
+            "res://assets/characters/mutsumi/stage/half_act_1.png",
+            "res://assets/characters/mutsumi/stage/half_act_2.png",
+            "res://assets/characters/mutsumi/stage/half_act_3.png",
+            "res://assets/characters/mutsumi/stage/half_act_4.png",
+            "res://assets/characters/mutsumi/stage/half_act_5.png",
+            "res://assets/characters/mutsumi/stage/half_act_6.png",
+            "res://assets/characters/mutsumi/stage/half_act_7.png",
+            "res://assets/characters/mutsumi/stage/half_act_8.png",
+            "res://assets/characters/mutsumi/stage/half_act_9.png",
+            "res://assets/characters/mutsumi/stage/half_act_10.png",
+            "res://assets/characters/mutsumi/stage/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/mutsumi/stage/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/mutsumi/stage/avatar_act_0.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_1.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_2.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_3.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_4.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_5.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_6.png",
+            "res://assets/characters/mutsumi/stage/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/mutsumi/stage/avatar_confident_2.png",
+            "sweat": "res://assets/characters/mutsumi/stage/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "collab",
+      "names": {
+        "zh_CN": "联动",
+        "en": "Collab",
+        "ja": "コラボ",
+        "zh_TW": "聯動"
+      },
+      "titles": {
+        "zh_CN": "明日方舟联动 · 无忧梦呓",
+        "en": "Arknights Collab · Somniloquium",
+        "ja": "アークナイツコラボ · 無憂夢囈",
+        "zh_TW": "明日方舟聯動 · 無憂夢囈"
+      },
+      "bios": {
+        "zh_CN": "《明日方舟》× Ave Mujica 联动 SideStory「无忧梦呓」特别装束。踏入双月城堡的梦境化装舞会，化身为五星特种「傀儡师」人偶干员 Mortis——即便身陷重重幻影与凋亡之影，也会以替身与弦音守护重要之人。",
+        "en": "Arknights × Ave Mujica SideStory \"Somniloquium Serenum\" special attire. Stepping into the Twin-Moon Castle masquerade as 5★ Dollkeeper Specialist Mortis, she guards her cherished ones with doll-substitutes and quiet chords.",
+        "ja": "『アークナイツ』× Ave Mujica コラボ「無憂夢囈」特別衣装。双月の城の仮装舞踏会へ招かれた★5傀儡師特殊オペレーター・モーティスとして、身代わりと弦音で大切な人を守り抜く。",
+        "zh_TW": "《明日方舟》× Ave Mujica 聯動 SideStory「無憂夢囈」特別裝束。踏入雙月城堡的夢境化裝舞會，化身為五星特種「傀儡師」人偶幹員 Mortis——即便身陷重重幻影與凋亡之影，也會以替身與弦音守護重要之人。"
+      },
+      "accent_color": "#b47bff",
+      "secondary_color": "#6de8c7",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/mutsumi/collab/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/mutsumi/collab/avatar_neutral.png",
+          "confident": "res://assets/characters/mutsumi/collab/avatar_confident.png",
+          "sweat": "res://assets/characters/mutsumi/collab/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/mutsumi/collab/half_blink_1.png",
+            "res://assets/characters/mutsumi/collab/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/mutsumi/collab/half_act_0.png",
+            "res://assets/characters/mutsumi/collab/half_act_1.png",
+            "res://assets/characters/mutsumi/collab/half_act_2.png",
+            "res://assets/characters/mutsumi/collab/half_act_3.png",
+            "res://assets/characters/mutsumi/collab/half_act_4.png",
+            "res://assets/characters/mutsumi/collab/half_act_5.png",
+            "res://assets/characters/mutsumi/collab/half_act_6.png",
+            "res://assets/characters/mutsumi/collab/half_act_7.png",
+            "res://assets/characters/mutsumi/collab/half_act_8.png",
+            "res://assets/characters/mutsumi/collab/half_act_9.png",
+            "res://assets/characters/mutsumi/collab/half_act_10.png",
+            "res://assets/characters/mutsumi/collab/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/mutsumi/collab/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/mutsumi/collab/avatar_act_0.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_1.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_2.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_3.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_4.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_5.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_6.png",
+            "res://assets/characters/mutsumi/collab/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/mutsumi/collab/avatar_confident_2.png",
+            "sweat": "res://assets/characters/mutsumi/collab/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.22,
+    "defense_bias": 0.82,
+    "flush_weight": 0.45,
+    "dama_bias": 0.38,
+    "riichi_aggression": 0.58
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。……剩下的，交给我就好。",
+      "en": "Riichi. ...Leave the rest to me.",
+      "ja": "リーチ。……あとは、私に任せて。",
+      "zh_TW": "立直。……剩下的，交給我就好。"
+    },
+    "ron": {
+      "zh_CN": "荣和。……被我等到了呢。",
+      "en": "Ron. ...I was waiting for that.",
+      "ja": "ロン。……待っていた牌。",
+      "zh_TW": "榮和。……被我等到了呢。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。……就像拨响最后一根弦。",
+      "en": "Tsumo. ...Like the final chord ringing true.",
+      "ja": "ツモ。……最後の弦が、響いたね。",
+      "zh_TW": "自摸。……就像撥響最後一根弦。"
+    },
+    "pon": {
+      "zh_CN": "碰。……借走这张牌。",
+      "en": "Pon. ...I'll take this one.",
+      "ja": "ポン。……それ、もらうね。",
+      "zh_TW": "碰。……借走這張牌。"
+    },
+    "chi": {
+      "zh_CN": "吃。……节奏还不能断。",
+      "en": "Chi. ...Keep the rhythm steady.",
+      "ja": "チー。……リズムを繋ぐよ。",
+      "zh_TW": "吃。……節奏還不能斷。"
+    },
+    "kan": {
+      "zh_CN": "杠。……让幕布再深一点吧。",
+      "en": "Kan. ...Deepen the stage shadows.",
+      "ja": "カン。……幕を、もう少しだけ。",
+      "zh_TW": "槓。……讓幕布再深一點吧。"
+    },
+    "deal_in": {
+      "zh_CN": "……唔。刚才的手牌，我又没能保护好吗……",
+      "en": "...Ugh. Did I fail to protect that hand again...?",
+      "ja": "……っ。また、守れなかったのかな……。",
+      "zh_TW": "……唔。剛才的手牌，我又沒能保護好嗎……"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

@@ -444,14 +444,14 @@ func _build_ui() -> void:
 
 	var char_scroll := ScrollContainer.new()
 	char_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	char_scroll.custom_minimum_size = Vector2(0, 32)
+	char_scroll.custom_minimum_size = Vector2(0, 38)
 	char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	char_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	char_row.add_child(char_scroll)
 
 	var char_strip := HBoxContainer.new()
 	char_strip.add_theme_constant_override("separation", 4)
-	char_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	char_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	char_scroll.add_child(char_strip)
 
 	for prof in CharacterRegistry.get_all_characters():
@@ -474,6 +474,8 @@ func _build_ui() -> void:
 			return
 		var ids := p.get_skin_ids()
 		var cur_sid := Settings.get_character_skin(p.id)
+		if cur_sid == "":
+			cur_sid = p.get_default_skin_id()
 		var cur_idx := ids.find(cur_sid)
 		var next_sid := ids[0 if cur_idx < 0 else ((cur_idx + 1) % ids.size())]
 		SfxManager.play("clack")
@@ -629,7 +631,7 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 	for i in range(seats.size()):
 		var sd: Dictionary = seats[i]
 		var stype := str(sd.get("type", "empty"))
-		var prof := CharacterRegistry.resolve_character(str(sd.get("char_id", "rin")))
+		var prof := CharacterRegistry.resolve_character(str(sd.get("char_id", "roxy")))
 		if prof == null:
 			prof = CharacterRegistry.get_default_character()
 		var accent := prof.accent_color if stype != "empty" else Color("#354766")

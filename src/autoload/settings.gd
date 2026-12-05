@@ -41,7 +41,7 @@ var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_s
 var ai_difficulty: String = "normal"   # "easy", "normal", "hard", "master"
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true
-var player_character_id: String = "rin"
+var player_character_id: String = "roxy"
 var player_character_skins: Dictionary = {}
 var player_nickname: String = ""
 
@@ -83,9 +83,9 @@ func load_settings() -> void:
 	ai_difficulty = str(cfg.get_value("rules", "ai_difficulty", "normal"))
 	aka_dora_enabled = bool(cfg.get_value("rules", "aka_dora_enabled", true))
 	kuitan_allowed = bool(cfg.get_value("rules", "kuitan_allowed", true))
-	player_character_id = str(cfg.get_value("profile", "character_id", "rin"))
-	if player_character_id in ["tsumugi", "momo", ""]:
-		player_character_id = "rin"
+	player_character_id = str(cfg.get_value("profile", "character_id", "roxy"))
+	if player_character_id in ["tsumugi", "momo", "rin", "yoi", ""]:
+		player_character_id = "roxy"
 	var raw_skins = cfg.get_value("profile", "character_skins", {})
 	player_character_skins = raw_skins.duplicate() if typeof(raw_skins) == TYPE_DICTIONARY else {}
 	player_nickname = str(cfg.get_value("profile", "nickname", ""))

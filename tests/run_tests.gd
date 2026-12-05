@@ -156,19 +156,38 @@ func _test_i18n_and_characters() -> void:
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.has("game_title") and parsed.has("yaku_riichi"), "Locale %s valid" % code)
 
-	# Verify all 6 character manifests exist and parse cleanly
-	for cid in ["rin", "yoi", "roxy", "mio", "neco_arc", "sakiko"]:
+	# Verify all 10 character manifests exist and parse cleanly
+	var skin_specs := {
+		"roxy": ["mage", "casual"],
+		"sylphy": ["casual", "fitz"],
+		"eris": ["default", "sword_king"],
+		"sakiko": ["uniform", "oblivionis", "demon"],
+		"mutsumi": ["school", "stage", "collab"],
+		"uika": ["school", "stage", "collab"],
+		"umiri": ["school", "stage", "collab"],
+		"nyamu": ["uniform", "amoris", "nekomata"],
+	}
+	_assert_true(not FileAccess.file_exists("res://data/characters/rin/character.json"), "Removed rin manifest")
+	_assert_true(not FileAccess.file_exists("res://data/characters/yoi/character.json"), "Removed yoi manifest")
+	for cid in ["roxy", "sylphy", "eris", "mio", "neco_arc", "sakiko", "mutsumi", "uika", "umiri", "nyamu"]:
 		var txt := FileAccess.get_file_as_string("res://data/characters/%s/character.json" % cid)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.get("id", "") == cid, "Character manifest %s valid" % cid)
 		for lang in ["zh_CN", "en", "ja", "zh_TW"]:
 			_assert_true(parsed.get("names", {}).has(lang), "Character %s has name in %s" % [cid, lang])
+			_assert_true(parsed.get("titles", {}).has(lang), "Character %s has title in %s" % [cid, lang])
+			_assert_true(parsed.get("bios", {}).has(lang), "Character %s has bio in %s" % [cid, lang])
 		var voices: Dictionary = parsed.get("voices", {})
 		_assert_true(voices.size() == 7, "Character %s has 7 voices" % cid)
-		if cid == "sakiko":
+		var lines_d: Dictionary = parsed.get("lines", {})
+		_assert_true(lines_d.size() == 7, "Character %s has 7 lines" % cid)
+		if skin_specs.has(cid):
+			var expected_ids: Array = skin_specs[cid]
 			var skins: Array = parsed.get("skins", [])
-			_assert_true(skins.size() == 2, "Sakiko manifest defines 2 skins")
-			_assert_true(str(skins[0].get("id", "")) == "oblivionis" and str(skins[1].get("id", "")) == "uniform", "Sakiko skins ids are oblivionis & uniform")
+			_assert_true(skins.size() == expected_ids.size(), "%s manifest defines %d skins" % [cid, expected_ids.size()])
+			for si in range(expected_ids.size()):
+				_assert_true(str(skins[si].get("id", "")) == str(expected_ids[si]), "%s skin[%d] id=%s" % [cid, si, str(expected_ids[si])])
+				_assert_true(skins[si].get("titles", {}).has("zh_CN") and skins[si].get("bios", {}).has("zh_CN"), "%s skin[%d] defines per-skin title & bio" % [cid, si])
 
 func _test_full_ai_matches() -> void:
 	var profiles := [
