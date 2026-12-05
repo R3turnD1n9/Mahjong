@@ -125,9 +125,12 @@ func resolve_skin(skin_id: String = "") -> CharacterProfile:
 	copy.titles = sk_titles if (typeof(sk_titles) == TYPE_DICTIONARY and not sk_titles.is_empty()) else titles
 	var sk_bios = chosen.get("bios", {})
 	copy.bios = sk_bios if (typeof(sk_bios) == TYPE_DICTIONARY and not sk_bios.is_empty()) else bios
-	copy.lines = lines
-	copy.voices = voices
-	copy.ai_profile = ai_profile
+	var sk_lines = chosen.get("lines", {})
+	copy.lines = sk_lines if (typeof(sk_lines) == TYPE_DICTIONARY and not sk_lines.is_empty()) else lines
+	var sk_voices = chosen.get("voices", {})
+	copy.voices = sk_voices if (typeof(sk_voices) == TYPE_DICTIONARY and not sk_voices.is_empty()) else voices
+	var sk_ai = chosen.get("ai_profile", {})
+	copy.ai_profile = sk_ai.duplicate() if (typeof(sk_ai) == TYPE_DICTIONARY and not sk_ai.is_empty()) else ai_profile
 	copy.sort_order = sort_order
 	copy.skins = skins
 	copy.active_skin_id = str(chosen.get("id", ""))

@@ -84,10 +84,13 @@ func load_settings() -> void:
 	aka_dora_enabled = bool(cfg.get_value("rules", "aka_dora_enabled", true))
 	kuitan_allowed = bool(cfg.get_value("rules", "kuitan_allowed", true))
 	player_character_id = str(cfg.get_value("profile", "character_id", "roxy"))
-	if player_character_id in ["tsumugi", "momo", "rin", "yoi", ""]:
-		player_character_id = "roxy"
 	var raw_skins = cfg.get_value("profile", "character_skins", {})
 	player_character_skins = raw_skins.duplicate() if typeof(raw_skins) == TYPE_DICTIONARY else {}
+	if player_character_id == "neco_arc":
+		player_character_id = "arcueid"
+		player_character_skins["arcueid"] = "neco_arc"
+	elif player_character_id in ["tsumugi", "momo", "rin", "yoi", "mio", ""]:
+		player_character_id = "roxy"
 	player_nickname = str(cfg.get_value("profile", "nickname", ""))
 
 func save_settings() -> void:

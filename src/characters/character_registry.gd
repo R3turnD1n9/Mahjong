@@ -12,13 +12,13 @@ const BUILTIN_SORT_ORDER := {
 	"roxy": 1,
 	"sylphy": 2,
 	"eris": 3,
-	"mio": 4,
-	"neco_arc": 5,
-	"sakiko": 6,
-	"mutsumi": 7,
-	"uika": 8,
-	"umiri": 9,
-	"nyamu": 10,
+	"arcueid": 4,
+	"sakiko": 5,
+	"mutsumi": 6,
+	"uika": 7,
+	"umiri": 8,
+	"nyamu": 9,
+	"kitkallos": 10,
 }
 
 var _characters: Dictionary = {}       # id -> CharacterProfile
@@ -86,6 +86,10 @@ func resolve_character(spec: String, fallback_skin: String = "") -> CharacterPro
 	var parts := split_spec(spec)
 	var base_id: String = parts[0]
 	var skin_id: String = parts[1] if parts[1] != "" else fallback_skin
+	if base_id == "neco_arc":
+		base_id = "arcueid"
+		if skin_id == "":
+			skin_id = "neco_arc"
 	var prof := get_character(base_id)
 	if prof == null:
 		prof = get_default_character()
@@ -212,11 +216,28 @@ func _load_character_manifest(manifest_path: String, folder_path: String) -> Cha
 			var sk_bundle: Dictionary = _load_visual_bundle(sk_assets if typeof(sk_assets) == TYPE_DICTIONARY else {}, folder_path)
 			var sk_titles = sk_raw.get("titles", {})
 			var sk_bios = sk_raw.get("bios", {})
+			var sk_lines = sk_raw.get("lines", {})
+			var sk_ai_raw = sk_raw.get("ai_profile", {})
+			var sk_ai: Dictionary = {}
+			if typeof(sk_ai_raw) == TYPE_DICTIONARY:
+				for k in sk_ai_raw.keys():
+					sk_ai[k] = float(sk_ai_raw[k])
+			var sk_voices_raw = sk_raw.get("voices", {})
+			var sk_voices: Dictionary = {}
+			if typeof(sk_voices_raw) == TYPE_DICTIONARY:
+				for ev_key in sk_voices_raw.keys():
+					var v_path := _resolve_asset_path(str(sk_voices_raw[ev_key]), folder_path)
+					var stream := _load_audio(v_path)
+					if stream != null:
+						sk_voices[str(ev_key)] = stream
 			var sk_entry := {
 				"id": str(sk_raw.get("id", "default")),
 				"names": sk_raw.get("names", {}),
 				"titles": sk_titles if typeof(sk_titles) == TYPE_DICTIONARY else {},
 				"bios": sk_bios if typeof(sk_bios) == TYPE_DICTIONARY else {},
+				"lines": sk_lines if typeof(sk_lines) == TYPE_DICTIONARY else {},
+				"ai_profile": sk_ai,
+				"voices": sk_voices,
 				"accent_color": Color(str(sk_raw.get("accent_color", data.get("accent_color", "#ffb84d")))),
 				"secondary_color": Color(str(sk_raw.get("secondary_color", data.get("secondary_color", "#38e8ff")))),
 				"vfx_theme": str(sk_raw.get("vfx_theme", p.vfx_theme)),

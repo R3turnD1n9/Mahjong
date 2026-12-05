@@ -1,0 +1,128 @@
+{
+  "id": "kitkallos",
+  "sort_order": 11,
+  "names": {
+    "zh_CN": "水仙女人鱼",
+    "en": "Kitkallos",
+    "ja": "キトカロス",
+    "zh_TW": "水仙女人魚"
+  },
+  "titles": {
+    "zh_CN": "珠泪哀歌族 · 壹世坏咏叹",
+    "en": "Tearlaments · Perlereino Siren",
+    "ja": "ティアラメンツ · 哀唱の水仙女",
+    "zh_TW": "珠淚哀歌族 · 壹世壞詠嘆"
+  },
+  "bios": {
+    "zh_CN": "栖息于水之世坏「壹世坏（珍珠世界）」的5星暗属性·水族融合人鱼，官方中文名「泪冠哀歌·琪多卡洛斯」。化眼泪为珍珠的她曾挺身反抗雷诺哈特的暴政，而在牌桌上同样拥有登场检索、换人调度与送墓盲堆五张的禁卡级连锁引擎，将整片牌河卷入无休止的融合狂潮。",
+    "en": "A Level 5 DARK Aqua Fusion siren dwelling in Primeval Planet Perlereino. Whose tears crystallize into luminous pearls, Tearlaments Kitkallos defied Reinoheart's tyranny and ruled duels with search, swap, and 5-card mill chains—bringing relentless Tearlaments cascades to the mahjong table.",
+    "ja": "水の世壊『ペルレノア』に棲む星5・闇属性・水族の融合人魚。流した涙を真珠へと変え、レイノハートの支配に抗い続けた悲劇の歌姫は、特殊召喚時のサーチ・入替・効果墓地送り5枚落下の連撃で牌山ごと融合連鎖へと引きずり込む。",
+    "zh_TW": "棲息於水之世壞「壹世壞（珍珠世界）」的5星暗屬性・水族融合人魚，官方譯名「淚冠哀歌·琪多卡洛斯」。化眼淚為珍珠的她曾挺身反抗雷諾哈特的暴政，而在牌桌上同樣擁有登場檢索、換人調度與送墓盲堆五張的禁卡級連鎖引擎，將整片牌河捲入無休止的融合狂潮。"
+  },
+  "accent_color": "#4de8ff",
+  "secondary_color": "#c2b5ff",
+  "vfx_theme": "azure_rune",
+  "assets": {
+    "portrait_half": "res://assets/characters/kitkallos/half.png",
+    "avatars": {
+      "neutral": "res://assets/characters/kitkallos/avatar_neutral.png",
+      "confident": "res://assets/characters/kitkallos/avatar_confident.png",
+      "sweat": "res://assets/characters/kitkallos/avatar_sweat.png"
+    },
+    "animations": {
+      "half_blink": [
+        "res://assets/characters/kitkallos/half_blink_1.png",
+        "res://assets/characters/kitkallos/half_blink_2.png"
+      ],
+      "half_action": [
+        "res://assets/characters/kitkallos/half_act_0.png",
+        "res://assets/characters/kitkallos/half_act_1.png",
+        "res://assets/characters/kitkallos/half_act_2.png",
+        "res://assets/characters/kitkallos/half_act_3.png",
+        "res://assets/characters/kitkallos/half_act_4.png",
+        "res://assets/characters/kitkallos/half_act_5.png",
+        "res://assets/characters/kitkallos/half_act_6.png",
+        "res://assets/characters/kitkallos/half_act_7.png",
+        "res://assets/characters/kitkallos/half_act_8.png",
+        "res://assets/characters/kitkallos/half_act_9.png",
+        "res://assets/characters/kitkallos/half_act_10.png",
+        "res://assets/characters/kitkallos/half_act_11.png"
+      ],
+      "avatar_blink": "res://assets/characters/kitkallos/avatar_blink.png",
+      "avatar_action": [
+        "res://assets/characters/kitkallos/avatar_act_0.png",
+        "res://assets/characters/kitkallos/avatar_act_1.png",
+        "res://assets/characters/kitkallos/avatar_act_2.png",
+        "res://assets/characters/kitkallos/avatar_act_3.png",
+        "res://assets/characters/kitkallos/avatar_act_4.png",
+        "res://assets/characters/kitkallos/avatar_act_5.png",
+        "res://assets/characters/kitkallos/avatar_act_6.png",
+        "res://assets/characters/kitkallos/avatar_act_7.png"
+      ],
+      "avatar_expr_alts": {
+        "confident": "res://assets/characters/kitkallos/avatar_confident_2.png",
+        "sweat": "res://assets/characters/kitkallos/avatar_sweat_2.png"
+      }
+    }
+  },
+  "ai_profile": {
+    "call_tendency": 0.65,
+    "defense_bias": 0.42,
+    "flush_weight": 0.82,
+    "dama_bias": 0.15,
+    "riichi_aggression": 0.78
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直——自深海珍珠的咏叹之中，连锁在此开启！",
+      "en": "Riichi—from Perlereino's grieving tide, the chain begins!",
+      "ja": "リーチ……ペルレノアの哀唱に乗せて、連鎖を開きます。",
+      "zh_TW": "立直——自深海珍珠的詠嘆之中，連鎖在此開啟！"
+    },
+    "ron": {
+      "zh_CN": "荣和！琪多卡洛斯的效果连锁通过——将你的退路一并融入墓地吧！",
+      "en": "Ron! Kitkallos resolves—fuse your fate into the abyss!",
+      "ja": "ロン！キトカロスの効果が通ります――その一打、融合素材にいただきますわ。",
+      "zh_TW": "榮和！琪多卡洛斯的效果連鎖通過——將你的退路一併融入墓地吧！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸♪ 从牌山顶端盲堆五张……嗯哼，正好凑齐了最完美的终场！",
+      "en": "Tsumo♪ Mill five from the wall—and the finest board takes shape!",
+      "ja": "ツモっ♪ デッキトップから五枚……ふふっ、完璧な盤面が揃いました。",
+      "zh_TW": "自摸♪ 從牌山頂端盲堆五張……嗯哼，正好湊齊了最完美的終場！"
+    },
+    "pon": {
+      "zh_CN": "碰！从手牌与墓地精准检索所需的碎片。",
+      "en": "Pon! Searching the exact piece from the tide.",
+      "ja": "ポン！手札と墓地から必要な欠片をサーチします。",
+      "zh_TW": "碰！從手牌與墓地精準檢索所需的碎片。"
+    },
+    "chi": {
+      "zh_CN": "吃。送墓、起跳、连锁——水仙女人鱼从不浪费任何一枚泪珠。",
+      "en": "Chi. Send, summon, chain—not a single tear is wasted.",
+      "ja": "チー。墓地へ送り、蘇生し、繋ぐ……涙ひとつ無駄にはしません。",
+      "zh_TW": "吃。送墓、起跳、連鎖——水仙女人魚從不浪費任何一枚淚珠。"
+    },
+    "kan": {
+      "zh_CN": "杠！再从牌山堆落五枚深海波涛——连锁继续！",
+      "en": "Kan! Send five more waves from the wall—Chain Link keeps rising!",
+      "ja": "カン！さらに山札から五枚落とし――チェーンはまだ終わらない！",
+      "zh_TW": "槓！再從牌山堆落五枚深海波濤——連鎖繼續！"
+    },
+    "deal_in": {
+      "zh_CN": "呀……！？连水仙女人鱼也要在这里化作泡沫了吗……莫非又要进小黑屋……",
+      "en": "N-no way... dissolving into sea foam already?! Wait—not the Forbidden list again...!",
+      "ja": "あっ……！？ここで水の泡に還ってしまうの……まさか、また禁止カードに……！？",
+      "zh_TW": "呀……！？連水仙女人魚也要在這裡化作泡沫了嗎……莫非又要進小黑屋……"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}

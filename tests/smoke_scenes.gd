@@ -19,11 +19,29 @@ func _ready() -> void:
 
 	# 2. Verify CharacterRegistry discovery & extensibility API
 	var chars := CharacterRegistry.get_all_characters()
-	if chars.size() != 10 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null:
-		printerr("[FAIL] Expected 10 built-in characters without rin/yoi, got %d" % chars.size())
+	if chars.size() != 10 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null or CharacterRegistry.get_character("mio") != null or CharacterRegistry.get_character("neco_arc") != null:
+		printerr("[FAIL] Expected 10 built-in characters without rin/yoi/mio/standalone neco_arc, got %d" % chars.size())
 		errs += 1
 	else:
 		print("  [OK] CharacterRegistry loaded %d characters: %s" % [chars.size(), str(CharacterRegistry.get_character_ids())])
+
+	# Verify Arcueid & Neco-Arc skin resolution + per-skin custom voice/lines + 12/8-frame anims
+	var arc_def := CharacterRegistry.resolve_character("arcueid:default")
+	var arc_neco := CharacterRegistry.resolve_character("arcueid:neco_arc")
+	var arc_alias := CharacterRegistry.resolve_character("neco_arc")
+	if arc_def == null or arc_neco == null or arc_alias == null or arc_alias.active_skin_id != "neco_arc" or arc_def.portrait_half == arc_neco.portrait_half or arc_def.get_line("tsumo") == arc_neco.get_line("tsumo") or arc_def.get_voice("riichi") == arc_neco.get_voice("riichi") or arc_neco.half_action_frames.size() != 12 or arc_neco.avatar_action_frames.size() != 8 or arc_def.half_action_frames.size() != 12:
+		printerr("[FAIL] Arcueid / Neco-Arc 2-skin resolution / per-skin voice check failed")
+		errs += 1
+	else:
+		print("  [OK] Arcueid & Neco-Arc skin + per-skin voices/lines & 12/8-frame animations verified")
+
+	# Verify Tearlaments Kitkallos resolution & 12/8-frame animations
+	var kit := CharacterRegistry.resolve_character("kitkallos")
+	if kit == null or kit.portrait_half == null or kit.half_blink_frames.size() != 2 or kit.half_action_frames.size() != 12 or kit.avatar_action_frames.size() != 8 or kit.voices.size() != 7:
+		printerr("[FAIL] Kitkallos character resolution / animation check failed")
+		errs += 1
+	else:
+		print("  [OK] Kitkallos resolved cleanly with 12/8-frame animations & 7 voices")
 
 	# Verify Mushoku Tensei & Ave Mujica multi-skin & per-skin bio/title resolution
 	I18n.set_locale("zh_CN")
