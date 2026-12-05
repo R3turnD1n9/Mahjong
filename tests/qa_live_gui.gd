@@ -111,7 +111,7 @@ func _run_qa_flow() -> void:
 		total_voices += prof.voices.size()
 		total_anim_frames += prof.half_blink_frames.size() + prof.half_action_frames.size() + prof.avatar_action_frames.size()
 	_assert_true(total_voices == 70, "All 70 character voice clips loaded (%d/70)" % total_voices)
-	_assert_true(total_anim_frames == 194, "All 194 character animation frames loaded (%d/194)" % total_anim_frames)
+	_assert_true(total_anim_frames == 220, "All 220 character animation frames loaded (%d/220)" % total_anim_frames)
 
 	# 2. Load redesigned Title Screen
 	var title_scene := (load("res://src/scenes/title_screen.tscn") as PackedScene).instantiate()

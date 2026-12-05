@@ -161,6 +161,7 @@ func _test_i18n_and_characters() -> void:
 		"roxy": ["mage", "casual"],
 		"sylphy": ["casual", "fitz"],
 		"eris": ["default", "sword_king"],
+		"arcueid": ["default", "neco_arc"],
 		"sakiko": ["uniform", "oblivionis", "demon"],
 		"mutsumi": ["school", "stage", "collab"],
 		"uika": ["school", "stage", "collab"],
@@ -169,7 +170,9 @@ func _test_i18n_and_characters() -> void:
 	}
 	_assert_true(not FileAccess.file_exists("res://data/characters/rin/character.json"), "Removed rin manifest")
 	_assert_true(not FileAccess.file_exists("res://data/characters/yoi/character.json"), "Removed yoi manifest")
-	for cid in ["roxy", "sylphy", "eris", "mio", "neco_arc", "sakiko", "mutsumi", "uika", "umiri", "nyamu"]:
+	_assert_true(not FileAccess.file_exists("res://data/characters/mio/character.json"), "Removed mio manifest")
+	_assert_true(not FileAccess.file_exists("res://data/characters/neco_arc/character.json"), "Removed standalone neco_arc manifest")
+	for cid in ["roxy", "sylphy", "eris", "arcueid", "sakiko", "mutsumi", "uika", "umiri", "nyamu", "kitkallos"]:
 		var txt := FileAccess.get_file_as_string("res://data/characters/%s/character.json" % cid)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.get("id", "") == cid, "Character manifest %s valid" % cid)

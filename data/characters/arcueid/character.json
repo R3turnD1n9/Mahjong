@@ -1,0 +1,281 @@
+{
+  "id": "arcueid",
+  "sort_order": 4,
+  "names": {
+    "zh_CN": "爱尔奎特",
+    "en": "Arcueid",
+    "ja": "アルクェイド",
+    "zh_TW": "愛爾奎特"
+  },
+  "titles": {
+    "zh_CN": "真祖公主 · 爱尔奎特·布伦史塔德",
+    "en": "True Ancestor Princess · Arcueid Brunestud",
+    "ja": "真祖の姫君 · アルクェイド・ブリュンスタッド",
+    "zh_TW": "真祖公主 · 愛爾奎特·布倫史塔德"
+  },
+  "bios": {
+    "zh_CN": "降临三咲町的白衣金发真祖公主「爱尔奎特·布伦史塔德」。拥有红宝石般的血瞳与破格的空想具现之力，在月下牌桌上一边笑着让你「负起杀死我的责任」，一边以压倒性的气势粉碎一切布局。",
+    "en": "Arcueid Brunestud, the golden-haired Princess of the True Ancestors from Tsukihime. With crimson eyes and world-shaping Marble Phantasm, she flashes a playful smile while overwhelming every rival at the table.",
+    "ja": "三咲町に現れた金髪紅瞳の真祖の姫君、アルクェイド・ブリュンスタッド。「私を殺した責任、とってもらうからね」と無邪気に笑いながら、空想具現化のごとき豪運で牌山を支配する。",
+    "zh_TW": "降臨三咲町的白衣金髮真祖公主「愛爾奎特·布倫史塔德」。擁有紅寶石般的血瞳與破格的空想具現之力，在月下牌桌上一邊笑著讓你「負起殺死我的責任」，一邊以壓倒性的氣勢粉碎一切布局。"
+  },
+  "accent_color": "#ff4769",
+  "secondary_color": "#ffd966",
+  "vfx_theme": "crimson_butterfly",
+  "skins": [
+    {
+      "id": "default",
+      "names": {
+        "zh_CN": "真祖公主",
+        "en": "True Ancestor",
+        "ja": "真祖の姫君",
+        "zh_TW": "真祖公主"
+      },
+      "titles": {
+        "zh_CN": "真祖公主 · 爱尔奎特·布伦史塔德",
+        "en": "True Ancestor Princess · Arcueid Brunestud",
+        "ja": "真祖の姫君 · アルクェイド・ブリュンスタッド",
+        "zh_TW": "真祖公主 · 愛爾奎特·布倫史塔德"
+      },
+      "bios": {
+        "zh_CN": "降临三咲町的白衣金发真祖公主「爱尔奎特·布伦史塔德」。拥有红宝石般的血瞳与破格的空想具现之力，在月下牌桌上一边笑着让你「负起杀死我的责任」，一边以压倒性的气势粉碎一切布局。",
+        "en": "Arcueid Brunestud, the golden-haired Princess of the True Ancestors from Tsukihime. With crimson eyes and world-shaping Marble Phantasm, she flashes a playful smile while overwhelming every rival at the table.",
+        "ja": "三咲町に現れた金髪紅瞳の真祖の姫君、アルクェイド・ブリュンスタッド。「私を殺した責任、とってもらうからね」と無邪気に笑いながら、空想具現化のごとき豪運で牌山を支配する。",
+        "zh_TW": "降臨三咲町的白衣金髮真祖公主「愛爾奎特·布倫史塔德」。擁有紅寶石般的血瞳與破格的空想具現之力，在月下牌桌上一邊笑著讓你「負起殺死我的責任」，一邊以壓倒性的氣勢粉碎一切布局。"
+      },
+      "accent_color": "#ff4769",
+      "secondary_color": "#ffd966",
+      "vfx_theme": "crimson_butterfly",
+      "assets": {
+        "portrait_half": "res://assets/characters/arcueid/default/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/arcueid/default/avatar_neutral.png",
+          "confident": "res://assets/characters/arcueid/default/avatar_confident.png",
+          "sweat": "res://assets/characters/arcueid/default/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/arcueid/default/half_blink_1.png",
+            "res://assets/characters/arcueid/default/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/arcueid/default/half_act_0.png",
+            "res://assets/characters/arcueid/default/half_act_1.png",
+            "res://assets/characters/arcueid/default/half_act_2.png",
+            "res://assets/characters/arcueid/default/half_act_3.png",
+            "res://assets/characters/arcueid/default/half_act_4.png",
+            "res://assets/characters/arcueid/default/half_act_5.png",
+            "res://assets/characters/arcueid/default/half_act_6.png",
+            "res://assets/characters/arcueid/default/half_act_7.png",
+            "res://assets/characters/arcueid/default/half_act_8.png",
+            "res://assets/characters/arcueid/default/half_act_9.png",
+            "res://assets/characters/arcueid/default/half_act_10.png",
+            "res://assets/characters/arcueid/default/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/arcueid/default/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/arcueid/default/avatar_act_0.png",
+            "res://assets/characters/arcueid/default/avatar_act_1.png",
+            "res://assets/characters/arcueid/default/avatar_act_2.png",
+            "res://assets/characters/arcueid/default/avatar_act_3.png",
+            "res://assets/characters/arcueid/default/avatar_act_4.png",
+            "res://assets/characters/arcueid/default/avatar_act_5.png",
+            "res://assets/characters/arcueid/default/avatar_act_6.png",
+            "res://assets/characters/arcueid/default/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/arcueid/default/avatar_confident_2.png",
+            "sweat": "res://assets/characters/arcueid/default/avatar_sweat_2.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "neco_arc",
+      "names": {
+        "zh_CN": "混沌猫姬",
+        "en": "Neco-Arc",
+        "ja": "ネコアルク",
+        "zh_TW": "混沌貓姬"
+      },
+      "titles": {
+        "zh_CN": "混沌恶猫神 · 暴走鸣牌",
+        "en": "Chaotic Cat Spirit · Pure Mayhem",
+        "ja": "混沌のネコアルク · 爆速鳴き祭り",
+        "zh_TW": "混沌惡貓神 · 暴走鳴牌"
+      },
+      "bios": {
+        "zh_CN": "爱尔奎特不知为何变成的魔性 Q 版吐槽猫姬！嘴里喊着「Burenyuu~」，挥舞着圆滚滚的肉垫猫爪，热衷疯狂吃碰杠把牌桌掀得鸡飞狗跳。",
+        "en": "Arcueid's mischievous fourth-wall-breaking chibi cat form! Armed with fluffy cat paws and chaos energy, she spams open calls, Kans, and smug 'Burenyuu~' mayhem.",
+        "ja": "アルクェイドが謎の猫精霊化したカオス形態！『ぶれにゅー』の掛け声と肉球パンチで卓をかき回し、常識無視でひたすら鳴いてカンする混沌派。",
+        "zh_TW": "愛爾奎特不知為何變成的魔性 Q 版吐槽貓姬！嘴裡喊著「Burenyuu~」，揮舞著圓滾滾的肉墊貓爪，熱衷瘋狂吃碰槓把牌桌掀得雞飛狗跳。"
+      },
+      "accent_color": "#ffd93d",
+      "secondary_color": "#ff3b7f",
+      "vfx_theme": "chaos_neko",
+      "ai_profile": {
+        "call_tendency": 0.92,
+        "defense_bias": 0.15,
+        "flush_weight": 0.6,
+        "dama_bias": 0.05,
+        "riichi_aggression": 0.9
+      },
+      "lines": {
+        "riichi": {
+          "zh_CN": "Burenyuu~！你也快变成猫耳吧喵！",
+          "en": "Burenyuu~! Become a cat-ear too!",
+          "ja": "ぶれにゅーっ！おまえもネコミミになれ！",
+          "zh_TW": "Burenyuu~！你也快變成貓耳吧喵！"
+        },
+        "ron": {
+          "zh_CN": "荣和喵哈哈！上当了吧喵！",
+          "en": "Ron nyahaha! Walked right into it!",
+          "ja": "ロンにゃはは！引っかかったにゃー！",
+          "zh_TW": "榮和喵哈哈！上當了吧喵！"
+        },
+        "tsumo": {
+          "zh_CN": "自摸！Burenyuu 大胜利喵♪",
+          "en": "Tsumo! Burenyuu Supreme Victory!",
+          "ja": "ツモ！ぶれにゅー大勝利にゃっ♪",
+          "zh_TW": "自摸！Burenyuu 大勝利喵♪"
+        },
+        "pon": {
+          "zh_CN": "碰喵！那张牌归本喵啦！",
+          "en": "Pon nya! Mine now!",
+          "ja": "ポンにゃー！それワタシのにゃ！",
+          "zh_TW": "碰喵！那張牌歸本喵啦！"
+        },
+        "chi": {
+          "zh_CN": "吃喵！混沌加速开始！",
+          "en": "Chi nya! Chaos overdrive!",
+          "ja": "チーにゃ！混沌加速だー！",
+          "zh_TW": "吃喵！混沌加速開始！"
+        },
+        "kan": {
+          "zh_CN": "杠喵！猫猫光线发射准备！",
+          "en": "Kan! Charging Neco Beam!",
+          "ja": "カンっ！ネコビーム発射準備にゃ！",
+          "zh_TW": "槓喵！貓貓光線發射準備！"
+        },
+        "deal_in": {
+          "zh_CN": "喵呀啊啊！？不准欺负小猫咪啊喵！",
+          "en": "Nyagyaaa?! Cat abuse is illegal nya!!",
+          "ja": "にゃぎゃああっ！？ネコ虐待はダメにゃー！",
+          "zh_TW": "喵呀啊啊！？不准欺負小貓咪啊喵！"
+        }
+      },
+      "voices": {
+        "riichi": "res://assets/audio/voices/neco_arc/riichi.ogg",
+        "pon": "res://assets/audio/voices/neco_arc/pon.ogg",
+        "chi": "res://assets/audio/voices/neco_arc/chi.ogg",
+        "kan": "res://assets/audio/voices/neco_arc/kan.ogg",
+        "ron": "res://assets/audio/voices/neco_arc/ron.ogg",
+        "tsumo": "res://assets/audio/voices/neco_arc/tsumo.ogg",
+        "deal_in": "res://assets/audio/voices/neco_arc/deal_in.ogg"
+      },
+      "assets": {
+        "portrait_half": "res://assets/characters/arcueid/neco_arc/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/arcueid/neco_arc/avatar_neutral.png",
+          "confident": "res://assets/characters/arcueid/neco_arc/avatar_confident.png",
+          "sweat": "res://assets/characters/arcueid/neco_arc/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/arcueid/neco_arc/half_blink_1.png",
+            "res://assets/characters/arcueid/neco_arc/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/arcueid/neco_arc/half_act_0.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_1.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_2.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_3.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_4.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_5.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_6.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_7.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_8.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_9.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_10.png",
+            "res://assets/characters/arcueid/neco_arc/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/arcueid/neco_arc/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/arcueid/neco_arc/avatar_act_0.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_1.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_2.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_3.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_4.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_5.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_6.png",
+            "res://assets/characters/arcueid/neco_arc/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/arcueid/neco_arc/avatar_confident_2.png",
+            "sweat": "res://assets/characters/arcueid/neco_arc/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.48,
+    "defense_bias": 0.35,
+    "flush_weight": 0.55,
+    "dama_bias": 0.12,
+    "riichi_aggression": 0.88
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直啦！这局如果不小心点，可是要为你所做的一切负起责任哦♪",
+      "en": "Riichi! Watch out—you're going to take responsibility for this hand♪",
+      "ja": "リーチだよっ！ちゃんと責任、とってもらうんだからね♪",
+      "zh_TW": "立直啦！這局如果不小心點，可是要為你所做的一切負起責任哦♪"
+    },
+    "ron": {
+      "zh_CN": "荣和！空想具现化——你打出的那张牌刚好变成我的和牌啦！",
+      "en": "Ron! Marble Phantasm—your discard became my exact winning tile!",
+      "ja": "ロンっ！空想具現化――キミの切った牌、そのまま貰っちゃうね！",
+      "zh_TW": "榮和！空想具現化——你打出的那張牌剛好變成我的和牌啦！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！真祖的直觉可是从不落空的呢——还不错吧？",
+      "en": "Tsumo! A True Ancestor's instincts never miss—pretty impressive, right?",
+      "ja": "ツモっ！真祖の勘は外れないんだから――どう、すごい？",
+      "zh_TW": "自摸！真祖的直覺可是從不落空的呢——還不錯吧？"
+    },
+    "pon": {
+      "zh_CN": "碰！多余的步骤我可懒得绕远路！",
+      "en": "Pon! Why bother taking the slow route?",
+      "ja": "ポン！遠回りなんて退屈なだけだよ！",
+      "zh_TW": "碰！多餘的步驟我可懶得繞遠路！"
+    },
+    "chi": {
+      "zh_CN": "吃。哦呼，刚好可以接起来呢。",
+      "en": "Chi. Oh, that connects right cleanly!",
+      "ja": "チー。へえ、ちょうど繋がるんだね！",
+      "zh_TW": "吃。哦呼，剛好可以接起來呢。"
+    },
+    "kan": {
+      "zh_CN": "杠！让朱月的光辉把牌山也一起染红吧！",
+      "en": "Kan! Let the Crimson Moon shine over the whole wall!",
+      "ja": "カンっ！朱い月の光で牌山ごと染めちゃおうか！",
+      "zh_TW": "槓！讓朱月的光輝把牌山也一起染紅吧！"
+    },
+    "deal_in": {
+      "zh_CN": "咦……！？笨蛋，刚刚那个放铳不算数啦……我可是会生气的哦！？",
+      "en": "Eh...?! Hey, wait—that deal-in doesn't count!! Don't make me mad!",
+      "ja": "えっ……！？ちょっと、今の振り込みはナシ！怒っちゃうんだからね！？",
+      "zh_TW": "咦……！？笨蛋，剛剛那個放銃不算數啦……我可是會生氣的哦！？"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/default/riichi.ogg",
+    "pon": "res://assets/audio/voices/default/pon.ogg",
+    "chi": "res://assets/audio/voices/default/chi.ogg",
+    "kan": "res://assets/audio/voices/default/kan.ogg",
+    "ron": "res://assets/audio/voices/default/ron.ogg",
+    "tsumo": "res://assets/audio/voices/default/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/default/deal_in.ogg"
+  }
+}
