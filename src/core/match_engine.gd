@@ -167,6 +167,8 @@ func start_round() -> void:
 		"honba": honba,
 		"riichi_sticks": riichi_sticks,
 		"wall_remaining": wall.size(),
+		"wall": wall.duplicate(),
+		"dead_wall": dead_wall.duplicate(),
 		"dora_indicators": get_dora_indicators(),
 		"scores": scores.duplicate(),
 		"hands": init_hands,
@@ -745,16 +747,21 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 			else:
 				pon_normals.append(hid)
 	if same_tiles.size() >= 2:
-		var pon_combos: Array = []
+		var raw_pon_combos: Array = []
 		if not pon_reds.is_empty() and pon_normals.size() >= 2:
-			pon_combos.append([pon_normals[0], pon_normals[1]])
-			pon_combos.append([pon_reds[0], pon_normals[0]])
+			raw_pon_combos.append([pon_normals[0], pon_normals[1]])
+			raw_pon_combos.append([pon_reds[0], pon_normals[0]])
 		else:
-			pon_combos.append([same_tiles[0], same_tiles[1]])
-		opts["can_pon"] = true
-		opts["pon_combos"] = pon_combos
-		opts["pon_tiles"] = pon_combos[0]
-		opts["has_any"] = true
+			raw_pon_combos.append([same_tiles[0], same_tiles[1]])
+		var pon_combos: Array = []
+		for pc in raw_pon_combos:
+			if _has_legal_discard_after_call(h, "pon", tile_id, pc):
+				pon_combos.append(pc)
+		if not pon_combos.is_empty():
+			opts["can_pon"] = true
+			opts["pon_combos"] = pon_combos
+			opts["pon_tiles"] = pon_combos[0]
+			opts["has_any"] = true
 	if same_tiles.size() == 3 and total_kans < 4:
 		opts["can_daiminkan"] = true
 		opts["daiminkan_tiles"] = same_tiles.duplicate()
@@ -779,7 +786,9 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 				continue
 			for ra in reps_a:
 				for rb in reps_b:
-					opts["chi_combos"].append([ra, rb])
+					var combo: Array = [ra, rb]
+					if _has_legal_discard_after_call(h, "chi", tile_id, combo):
+						opts["chi_combos"].append(combo)
 		if not opts["chi_combos"].is_empty():
 			opts["has_any"] = true
 
@@ -842,15 +851,19 @@ func _resolve_claims() -> void:
 			_execute_open_meld(s, src_seat, tid, "daiminkan", submitted_claims[s].get("tiles", []))
 			return
 		if ctype == "pon":
-			_execute_open_meld(s, src_seat, tid, "pon", submitted_claims[s].get("tiles", []))
-			return
+			var ptiles: Array = submitted_claims[s].get("tiles", [])
+			if _has_legal_discard_after_call(hands[s], "pon", tid, ptiles):
+				_execute_open_meld(s, src_seat, tid, "pon", ptiles)
+				return
 
 	# Priority 3: Chi (4P only)
 	if not rules.is_sanma():
 		var shimo := (src_seat + 1) % player_count
 		if submitted_claims.has(shimo) and str(submitted_claims[shimo].get("type", "skip")) == "chi":
-			_execute_open_meld(shimo, src_seat, tid, "chi", submitted_claims[shimo].get("tiles", []))
-			return
+			var ctiles: Array = submitted_claims[shimo].get("tiles", [])
+			if _has_legal_discard_after_call(hands[shimo], "chi", tid, ctiles):
+				_execute_open_meld(shimo, src_seat, tid, "chi", ctiles)
+				return
 
 	# Nobody claimed
 	_resolve_no_claims(src_seat)
@@ -863,14 +876,48 @@ func _resolve_no_claims(source_seat: int) -> void:
 	var next_seat := (source_seat + 1) % player_count
 	_draw_for_turn(next_seat, false)
 
+static func _compute_kuikae_forbidden_types(mtype: String, called_tid: int, hand_tiles: Array) -> Array[int]:
+	var forbidden: Array[int] = []
+	var ct := called_tid >> 2
+	forbidden.append(ct)
+	if mtype == "chi" and hand_tiles.size() == 2:
+		var types: Array[int] = [ct, int(hand_tiles[0]) >> 2, int(hand_tiles[1]) >> 2]
+		types.sort()
+		if ct == types[0] and (types[2] % 9) < 8:
+			forbidden.append(types[2] + 1)
+		elif ct == types[2] and (types[0] % 9) > 0:
+			forbidden.append(types[0] - 1)
+	return forbidden
+
+static func _has_legal_discard_after_call(h: Array[int], mtype: String, called_tid: int, hand_tiles: Array) -> bool:
+	var forbidden := _compute_kuikae_forbidden_types(mtype, called_tid, hand_tiles)
+	var sim_h: Array[int] = h.duplicate()
+	for tid in hand_tiles:
+		sim_h.erase(int(tid))
+	for tid in sim_h:
+		if not ((tid >> 2) in forbidden):
+			return true
+	return false
+
 func _execute_open_meld(seat: int, from_seat: int, called_tid: int, mtype: String, hand_tiles: Array) -> void:
 	first_turn_intact = false
 	for s in range(player_count):
 		ippatsu_active[s] = false
 
 	var h: Array[int] = hands[seat]
+	var use_tiles: Array = hand_tiles
+	if mtype == "daiminkan" and use_tiles.size() != 3:
+		var auto_tiles: Array[int] = []
+		var ct_kan := called_tid >> 2
+		for hid in h:
+			if (hid >> 2) == ct_kan:
+				auto_tiles.append(hid)
+				if auto_tiles.size() == 3:
+					break
+		use_tiles = auto_tiles
+
 	var meld_tiles: Array[int] = [called_tid]
-	for tid in hand_tiles:
+	for tid in use_tiles:
 		h.erase(int(tid))
 		meld_tiles.append(int(tid))
 	MahjongTile.sort_ids(meld_tiles)
@@ -897,18 +944,7 @@ func _execute_open_meld(seat: int, from_seat: int, called_tid: int, mtype: Strin
 		return
 
 	# Set Kuikae restriction (cannot immediately discard same tile type, or opposite suji on Chi)
-	forbidden_discard_types.clear()
-	var ct := called_tid >> 2
-	forbidden_discard_types.append(ct)
-	if mtype == "chi":
-		var types: Array[int] = []
-		for tid in meld_tiles:
-			types.append(tid >> 2)
-		types.sort()
-		if ct == types[0] and (types[2] % 9) < 8:
-			forbidden_discard_types.append(types[2] + 1)
-		elif ct == types[2] and (types[0] % 9) > 0:
-			forbidden_discard_types.append(types[0] - 1)
+	forbidden_discard_types = _compute_kuikae_forbidden_types(mtype, called_tid, use_tiles)
 
 	turn_seat = seat
 	drawn_tile_id = -1
@@ -1118,3 +1154,127 @@ func get_final_standings() -> Array[Dictionary]:
 		return a["seat"] < b["seat"]
 	)
 	return arr
+
+func export_snapshot() -> Dictionary:
+	var hands_cp: Array = []
+	var melds_cp: Array = []
+	var discards_cp: Array = []
+	var kitas_cp: Array = []
+	for s in range(player_count):
+		hands_cp.append((hands[s] as Array).duplicate())
+		melds_cp.append((melds[s] as Array).duplicate(true))
+		discards_cp.append((discards[s] as Array).duplicate(true))
+		kitas_cp.append((kitas[s] as Array).duplicate())
+	return {
+		"player_count": player_count,
+		"rng_seed": rng.seed,
+		"rng_state": rng.state,
+		"scores": scores.duplicate(),
+		"round_wind": round_wind,
+		"round_index": round_index,
+		"dealer_seat": dealer_seat,
+		"honba": honba,
+		"riichi_sticks": riichi_sticks,
+		"phase": int(phase),
+		"wall": wall.duplicate(),
+		"dead_wall": dead_wall.duplicate(),
+		"dora_count": dora_count,
+		"total_kans": total_kans,
+		"kan_owners": kan_owners.duplicate(true),
+		"hands": hands_cp,
+		"melds": melds_cp,
+		"discards": discards_cp,
+		"kitas": kitas_cp,
+		"is_riichi": is_riichi.duplicate(),
+		"is_double_riichi": is_double_riichi.duplicate(),
+		"ippatsu_active": ippatsu_active.duplicate(),
+		"temp_furiten": temp_furiten.duplicate(),
+		"riichi_furiten": riichi_furiten.duplicate(),
+		"riichi_discard_index": riichi_discard_index.duplicate(),
+		"turn_seat": turn_seat,
+		"drawn_tile_id": drawn_tile_id,
+		"last_discard_tile_id": last_discard_tile_id,
+		"last_discard_seat": last_discard_seat,
+		"rinshan_pending": rinshan_pending,
+		"first_turn_intact": first_turn_intact,
+		"turns_taken": turns_taken.duplicate(),
+		"forbidden_discard_types": forbidden_discard_types.duplicate(),
+		"pending_claim_seats": pending_claim_seats.duplicate(),
+		"submitted_claims": submitted_claims.duplicate(true),
+		"chankan_mode": chankan_mode,
+		"chankan_is_kita": chankan_is_kita,
+		"chankan_tile_id": chankan_tile_id,
+		"chankan_seat": chankan_seat,
+		"last_round_result": last_round_result.duplicate(true),
+		"replay_log_len": replay_log.size(),
+	}
+
+func restore_snapshot(snap: Dictionary) -> void:
+	if snap.is_empty():
+		return
+	player_count = int(snap["player_count"])
+	rng.seed = int(snap["rng_seed"])
+	rng.state = int(snap["rng_state"])
+
+	scores.clear()
+	for v in snap["scores"]:
+		scores.append(int(v))
+	round_wind = int(snap["round_wind"])
+	round_index = int(snap["round_index"])
+	dealer_seat = int(snap["dealer_seat"])
+	honba = int(snap["honba"])
+	riichi_sticks = int(snap["riichi_sticks"])
+	phase = int(snap["phase"]) as Phase
+
+	wall.clear()
+	for v in snap["wall"]:
+		wall.append(int(v))
+	dead_wall.clear()
+	for v in snap["dead_wall"]:
+		dead_wall.append(int(v))
+	dora_count = int(snap["dora_count"])
+	total_kans = int(snap["total_kans"])
+	kan_owners = (snap["kan_owners"] as Dictionary).duplicate(true)
+
+	hands.clear()
+	melds.clear()
+	discards.clear()
+	kitas.clear()
+	for s in range(player_count):
+		var sh: Array[int] = []
+		for v in snap["hands"][s]:
+			sh.append(int(v))
+		hands.append(sh)
+		melds.append((snap["melds"][s] as Array).duplicate(true))
+		discards.append((snap["discards"][s] as Array).duplicate(true))
+		var sk: Array[int] = []
+		for v in snap["kitas"][s]:
+			sk.append(int(v))
+		kitas.append(sk)
+
+	is_riichi.clear(); for v in snap["is_riichi"]: is_riichi.append(bool(v))
+	is_double_riichi.clear(); for v in snap["is_double_riichi"]: is_double_riichi.append(bool(v))
+	ippatsu_active.clear(); for v in snap["ippatsu_active"]: ippatsu_active.append(bool(v))
+	temp_furiten.clear(); for v in snap["temp_furiten"]: temp_furiten.append(bool(v))
+	riichi_furiten.clear(); for v in snap["riichi_furiten"]: riichi_furiten.append(bool(v))
+	riichi_discard_index.clear(); for v in snap["riichi_discard_index"]: riichi_discard_index.append(int(v))
+
+	turn_seat = int(snap["turn_seat"])
+	drawn_tile_id = int(snap["drawn_tile_id"])
+	last_discard_tile_id = int(snap["last_discard_tile_id"])
+	last_discard_seat = int(snap["last_discard_seat"])
+	rinshan_pending = bool(snap["rinshan_pending"])
+	first_turn_intact = bool(snap["first_turn_intact"])
+	turns_taken.clear(); for v in snap["turns_taken"]: turns_taken.append(int(v))
+	forbidden_discard_types.clear(); for v in snap["forbidden_discard_types"]: forbidden_discard_types.append(int(v))
+
+	pending_claim_seats.clear(); for v in snap["pending_claim_seats"]: pending_claim_seats.append(int(v))
+	submitted_claims = (snap["submitted_claims"] as Dictionary).duplicate(true)
+	chankan_mode = bool(snap["chankan_mode"])
+	chankan_is_kita = bool(snap["chankan_is_kita"])
+	chankan_tile_id = int(snap["chankan_tile_id"])
+	chankan_seat = int(snap["chankan_seat"])
+	last_round_result = (snap["last_round_result"] as Dictionary).duplicate(true)
+	var target_len := int(snap.get("replay_log_len", replay_log.size()))
+	if target_len >= 0 and target_len <= replay_log.size():
+		replay_log.resize(target_len)

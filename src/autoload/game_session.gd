@@ -9,7 +9,8 @@ var match_mode: String = "4p_east"     # "4p_east", "4p_south", "3p_east", "3p_s
 var aka_dora_enabled: bool = true
 var kuitan_allowed: bool = true
 
-# LAN multiplayer session metadata
+# LAN multiplayer & Training session metadata
+var is_training_mode: bool = false
 var is_lan_match: bool = false
 var is_lan_host: bool = false
 var local_seat: int = 0
@@ -18,6 +19,7 @@ var lan_seat_names: Array[String] = []
 var lan_seat_is_human: Array[bool] = []
 
 func sync_from_settings_for_solo() -> void:
+	is_training_mode = false
 	is_lan_match = false
 	is_lan_host = false
 	local_seat = 0
@@ -34,6 +36,10 @@ func sync_from_settings_for_solo() -> void:
 	lan_seat_char_ids.clear()
 	lan_seat_names.clear()
 	lan_seat_is_human.clear()
+
+func sync_from_settings_for_training() -> void:
+	sync_from_settings_for_solo()
+	is_training_mode = true
 
 func build_rules_config() -> RulesConfig:
 	var cfg := RulesConfig.from_mode(match_mode)

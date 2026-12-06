@@ -23,6 +23,7 @@ func _init() -> void:
 	_test_dora_stability_and_furiten_timing()
 	_test_replay_call_and_kan_analysis()
 	_test_replay_blunder_and_global_metrics()
+	_test_daiminkan_and_kuikae_and_snapshot()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -683,3 +684,137 @@ func _test_replay_blunder_and_global_metrics() -> void:
 	_assert_eq(int(gs["blunders"]), 1, "Global blunders == 1")
 	_assert_true(absf(float(gs["match_rate"]) - 0.5) < 0.001, "Global match_rate == 0.5")
 	_assert_true(absf(float(gs["blunder_rate"]) - 0.5) < 0.001, "Global blunder_rate == 0.5")
+
+func _test_daiminkan_and_kuikae_and_snapshot() -> void:
+	# 1. Daiminkan 4-tile meld integrity (NN AI "tiles" + engine open-meld defense)
+	var eng_k4 := MatchEngine.new()
+	eng_k4.start_match(RulesConfig.from_mode("4p_east"), 5150)
+	eng_k4.hands[1] = MahjongTile.parse_hand_notation("123m45p777p89s123z")
+	var used_7p: Array[int] = []
+	for tid in eng_k4.hands[1]:
+		if (tid >> 2) == 15:
+			used_7p.append(tid)
+	var fourth_7p := -1
+	for off in range(4):
+		var cand := 15 * 4 + off
+		if not (cand in used_7p):
+			fourth_7p = cand
+			break
+	eng_k4.hands[0][0] = fourth_7p
+	eng_k4.drawn_tile_id = fourth_7p
+	eng_k4.turn_seat = 0
+	eng_k4.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng_k4.do_discard(0, fourth_7p, false), "Daiminkan setup discard succeeded")
+	_assert_eq(eng_k4.phase, MatchEngine.Phase.WAIT_CLAIMS, "Engine entered WAIT_CLAIMS after 7p discard")
+	var opts_k4 := eng_k4.get_claim_options(1)
+	_assert_true(bool(opts_k4["can_daiminkan"]) and (opts_k4["daiminkan_tiles"] as Array).size() == 3, "Claim options report 3-tile daiminkan_tiles")
+
+	# Verify NN claim output always attaches tiles when returning pon/chi/daiminkan
+	var nn_claim4 := NnAi4P.choose_claim_action(eng_k4, 1, opts_k4, {}, "master")
+	if str(nn_claim4.get("type", "")) in ["pon", "chi", "daiminkan"]:
+		var exp_n := 3 if str(nn_claim4["type"]) == "daiminkan" else 2
+		_assert_eq((nn_claim4.get("tiles", []) as Array).size(), exp_n, "NnAi4P claim includes exact hand tile count")
+
+	for cs in eng_k4.pending_claim_seats.duplicate():
+		if cs != 1:
+			eng_k4.submit_claim(cs, {"type": "skip"})
+	_assert_true(eng_k4.submit_claim(1, {"type": "daiminkan", "tiles": opts_k4["daiminkan_tiles"]}), "Submit daiminkan claim succeeded")
+	_assert_eq(eng_k4.melds[1].size(), 1, "Daiminkan creates 1 meld")
+	_assert_eq((eng_k4.melds[1][0]["tiles"] as Array).size(), 4, "Daiminkan meld contains all 4 tiles")
+	var rem_7p := 0
+	for tid in eng_k4.hands[1]:
+		if (tid >> 2) == 15:
+			rem_7p += 1
+	_assert_eq(rem_7p, 0, "0 copies of called 7p remain in hand after Daiminkan")
+
+	# Defensive engine fallback if a Daiminkan caller omits "tiles" (3P check too)
+	var eng_def := MatchEngine.new()
+	eng_def.start_match(RulesConfig.from_mode("3p_east"), 5151)
+	eng_def.hands[1] = MahjongTile.parse_hand_notation("123m45p777p89s123z")
+	var opts_def := eng_def._compute_claim_options(1, 0, fourth_7p, false)
+	var nn_claim3 := NnAi3P.choose_claim_action(eng_def, 1, opts_def, {}, "master")
+	if str(nn_claim3.get("type", "")) in ["pon", "daiminkan"]:
+		var exp_n3 := 3 if str(nn_claim3["type"]) == "daiminkan" else 2
+		_assert_eq((nn_claim3.get("tiles", []) as Array).size(), exp_n3, "NnAi3P claim includes exact hand tile count")
+	eng_def.discards[0] = [{"tile_id": fourth_7p, "is_riichi_tile": false, "is_tsumogiri": false, "called": false}]
+	eng_def._execute_open_meld(1, 0, fourth_7p, "daiminkan", [])
+	_assert_eq((eng_def.melds[1][0]["tiles"] as Array).size(), 4, "Engine defensive Daiminkan fallback still builds 4-tile kan")
+	var rem_def := 0
+	for tid in eng_def.hands[1]:
+		if (tid >> 2) == 15:
+			rem_def += 1
+	_assert_eq(rem_def, 0, "Engine defensive Daiminkan fallback removes all 3 matching tiles from hand")
+
+	# 2. Kuikae lockout: disallow Chi/Pon if ALL remaining post-call hand tiles are Kuikae-forbidden
+	var eng_ku := MatchEngine.new()
+	eng_ku.start_match(RulesConfig.from_mode("4p_east"), 5252)
+	eng_ku.hands[1] = MahjongTile.parse_hand_notation("23m14m") # 3 melds exposed -> 4 tiles left: 1m,2m,3m,4m
+	var tid_1m_other := 1 # seat 1 holds 1m id 0; seat 0 discards id 1
+	var opts_ku_chi := eng_ku._compute_claim_options(1, 0, tid_1m_other, false)
+	_assert_eq((opts_ku_chi["chi_combos"] as Array).size(), 0, "Kuikae forbids Chi when remaining hand [1m,4m] are both swap-forbidden")
+	eng_ku.hands[0][0] = tid_1m_other
+	eng_ku.drawn_tile_id = tid_1m_other
+	eng_ku.turn_seat = 0
+	eng_ku.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	eng_ku.do_discard(0, tid_1m_other, false)
+	_assert_true(not (1 in eng_ku.pending_claim_seats), "Seat 1 not prompted for dead-end Kuikae Chi")
+
+	# Contrast: if at least 1 non-forbidden tile (5m) remains, Chi IS allowed & legal discards only include 5m
+	var h_legal_chi: Array[int] = MahjongTile.parse_hand_notation("23m15m")
+	eng_ku.hands[1] = h_legal_chi
+	var opts_ku_ok := eng_ku._compute_claim_options(1, 0, tid_1m_other, false)
+	_assert_eq((opts_ku_ok["chi_combos"] as Array).size(), 1, "Chi allowed when 5m remains legal after Kuikae")
+	_assert_true(not MatchEngine._has_legal_discard_after_call([0, 1, 2, 3], "pon", 0, [0, 1]), "Pon static guard rejects all-same remaining tiles")
+	_assert_true(MatchEngine._has_legal_discard_after_call([0, 1, 2, 16], "pon", 0, [0, 1]), "Pon static guard allows call when non-forbidden tile remains")
+
+	# 3. MatchEngine snapshot export/restore (Training Mode Undo + RNG determinism)
+	var eng_s := MatchEngine.new()
+	eng_s.start_match(RulesConfig.from_mode("4p_south"), 8899)
+	var snap0 := eng_s.export_snapshot()
+	var wall0 := eng_s.wall.duplicate()
+	var hand0: Array = (eng_s.hands[0] as Array).duplicate()
+	var drawn0 := eng_s.drawn_tile_id
+	var scores0 := eng_s.scores.duplicate()
+	var rlog0 := eng_s.replay_log.size()
+
+	var cut0 := int(eng_s.hands[0][0])
+	_assert_true(eng_s.do_discard(0, cut0, false), "Snapshot test discard succeeded")
+	if eng_s.phase == MatchEngine.Phase.WAIT_CLAIMS:
+		for cs in eng_s.pending_claim_seats.duplicate():
+			eng_s.submit_claim(cs, {"type": "skip"})
+	var hand1_after: Array = (eng_s.hands[1] as Array).duplicate()
+	_assert_true(eng_s.wall.size() != wall0.size() and eng_s.replay_log.size() > rlog0, "Engine state mutated after discard + draw")
+
+	eng_s.restore_snapshot(snap0)
+	_assert_eq(eng_s.wall, wall0, "Snapshot restores exact wall")
+	_assert_eq(eng_s.hands[0], hand0, "Snapshot restores exact seat 0 hand")
+	_assert_eq(eng_s.drawn_tile_id, drawn0, "Snapshot restores drawn_tile_id")
+	_assert_eq(eng_s.scores, scores0, "Snapshot restores scores")
+	_assert_eq(eng_s.replay_log.size(), rlog0, "Snapshot trims replay_log back")
+	_assert_eq(eng_s.turn_seat, 0, "Snapshot restores turn_seat")
+	_assert_eq(eng_s.phase, MatchEngine.Phase.WAIT_SELF_ACTION, "Snapshot restores WAIT_SELF_ACTION phase")
+
+	_assert_true(eng_s.do_discard(0, cut0, false), "Re-playing same discard after snapshot succeeds")
+	if eng_s.phase == MatchEngine.Phase.WAIT_CLAIMS:
+		for cs in eng_s.pending_claim_seats.duplicate():
+			eng_s.submit_claim(cs, {"type": "skip"})
+	_assert_eq(eng_s.hands[1], hand1_after, "Restored RNG seed/state reproduces identical subsequent draw")
+
+	# 4. External ReplayImporter (Tenhou JSON + Majsoul actions)
+	var tenhou_json := JSON.stringify({
+		"name": ["P1", "P2", "P3", "P4"],
+		"rule": {"aka": 1},
+		"log": [[
+			[0, 0, 0],
+			[25000, 25000, 25000, 25000],
+			[41], [],
+			[11, 12, 13, 21, 22, 23, 31, 32, 33, 41, 41, 42, 42], [14], [60],
+			[11, 12, 13, 21, 22, 23, 31, 32, 33, 43, 43, 44, 44], [24], [60],
+			[15, 16, 17, 25, 26, 27, 35, 36, 37, 45, 45, 46, 46], [], [],
+			[18, 19, 28, 29, 38, 39, 47, 47, 51, 52, 53, 11, 21], [], [],
+			["流局"]
+		]]
+	})
+	var imp_cls = preload("res://src/core/replay_importer.gd")
+	var imp_t: Dictionary = imp_cls.parse_text(tenhou_json)
+	_assert_true(bool(imp_t.get("ok", false)) and (imp_t.get("events", []) as Array).size() >= 4, "Tenhou JSON replay imported cleanly")

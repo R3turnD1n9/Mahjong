@@ -15,6 +15,14 @@ var _local_seat: int = 0
 var _is_lan_match: bool = false
 var _is_lan_host: bool = false
 var _is_lan_client: bool = false
+var _is_training_mode: bool = false
+var _training_ai_enabled: bool = false
+var _training_reveal_hands: bool = false
+var _training_show_wall: bool = false
+var _undo_stack: Array[Dictionary] = []
+var _live_analysis_sig: String = ""
+var _live_analysis_cache: Dictionary = {}
+var _training_bookmarks_placed: bool = false
 var _client_snap_received: bool = false
 var _client_action_sent: bool = false
 var _client_self_actions: Dictionary = {}
@@ -64,6 +72,26 @@ var _action_bar: GridContainer
 var _chi_picker_panel: PanelContainer
 var _chi_picker_box: HBoxContainer
 
+# Training mode overlays
+var _train_badge: PanelContainer
+var _train_badge_lbl: Label
+var _train_bar: HBoxContainer
+var _train_ai_btn: Button
+var _train_undo_btn: Button
+var _train_hands_btn: Button
+var _train_wall_btn: Button
+var _train_bookmark_layer: Control
+var _train_claim_bar: VBoxContainer
+var _train_ai_panel: PanelContainer
+var _train_ai_title_lbl: Label
+var _train_ai_body: VBoxContainer
+var _train_wall_panel: PanelContainer
+var _train_wall_title_lbl: Label
+var _train_wall_next_lbl: Label
+var _train_wall_grid: GridContainer
+var _train_wall_dead_row: HBoxContainer
+var _train_wall_dead_row2: HBoxContainer
+
 # Overlays
 var _vfx: VfxOverlay
 var _result_overlay: Control
@@ -79,6 +107,11 @@ func _ready() -> void:
 	_is_lan_match = GameSession.is_lan_match
 	_is_lan_host = _is_lan_match and GameSession.is_lan_host
 	_is_lan_client = _is_lan_match and not GameSession.is_lan_host
+	_is_training_mode = (not _is_lan_match) and GameSession.is_training_mode
+	if _is_training_mode:
+		_training_ai_enabled = Settings.training_ai_enabled
+		_training_reveal_hands = Settings.training_reveal_hands
+		_training_show_wall = Settings.training_show_wall
 	_local_seat = GameSession.local_seat if _is_lan_match else 0
 
 	seat_chars = GameSession.build_seat_characters()
@@ -147,6 +180,8 @@ func _on_tile_back_color_changed(_color_id: String) -> void:
 	_refresh_dora_tray()
 	_refresh_player_hand()
 	_update_wait_helper(_hovered_tile_id)
+	if _is_training_mode and _training_show_wall:
+		_refresh_training_wall_panel()
 
 func _load_ui_tex(path: String) -> Texture2D:
 	if ResourceLoader.exists(path):
@@ -176,6 +211,9 @@ func _start_new_match() -> void:
 	_match_stats_recorded = false
 	_match_replay_id = int(Time.get_unix_time_from_system())
 	_manual_hand_order.clear()
+	_undo_stack.clear()
+	_live_analysis_sig = ""
+	_live_analysis_cache = {}
 	_result_overlay.visible = false
 	var cfg := GameSession.build_rules_config()
 	engine.start_match(cfg)
@@ -232,6 +270,9 @@ func _build_scene_tree() -> void:
 	_chi_picker_box = HBoxContainer.new()
 	_chi_picker_box.add_theme_constant_override("separation", 8)
 	_chi_picker_panel.add_child(_chi_picker_box)
+
+	if _is_training_mode:
+		_build_training_ui()
 
 	# VFX & Cut-in overlay
 	_vfx = VfxOverlay.new()
@@ -728,12 +769,17 @@ func _refresh_all() -> void:
 	_refresh_seat_huds()
 	_refresh_player_hand()
 	_refresh_action_buttons()
+	if _is_training_mode:
+		_refresh_training_controls()
+		_refresh_training_wall_panel()
 	if _is_lan_host:
 		_broadcast_lan_snapshots()
 
 func _refresh_top_bar() -> void:
 	if _btn_settings != null:
 		_btn_settings.tooltip_text = I18n.t("menu_settings")
+	if _is_training_mode:
+		_refresh_training_controls()
 
 func _refresh_dora_tray() -> void:
 	_dora_lbl.text = I18n.t("dora_label")
@@ -773,6 +819,7 @@ func _sync_table_3d() -> void:
 	var scores_v: Array[int] = [0, 0, 0, 0]
 	var riichi_v: Array[bool] = [false, false, false, false]
 	var counts_v: Array[int] = [0, 0, 0, 0]
+	var opp_hands_v: Array = [[], [], [], []]
 	var discards_v: Array = [[], [], [], []]
 	var melds_v: Array = [[], [], [], []]
 
@@ -782,6 +829,18 @@ func _sync_table_3d() -> void:
 		scores_v[vs] = engine.scores[s]
 		riichi_v[vs] = engine.is_riichi[s]
 		counts_v[vs] = engine.hands[s].size()
+		if _is_training_mode and _training_reveal_hands and s != _local_seat:
+			var oh: Array[int] = []
+			for htid in engine.hands[s]:
+				oh.append(int(htid))
+			var dt_opp := engine.drawn_tile_id if (engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == s) else -1
+			if dt_opp >= 0 and (dt_opp in oh):
+				oh.erase(dt_opp)
+				MahjongTile.sort_ids(oh)
+				oh.append(dt_opp)
+			else:
+				MahjongTile.sort_ids(oh)
+			opp_hands_v[vs] = oh
 		discards_v[vs] = engine.discards[s]
 		var formatted_melds: Array = []
 		for m in engine.melds[s]:
@@ -796,6 +855,11 @@ func _sync_table_3d() -> void:
 		melds_v[vs] = formatted_melds
 
 	var turn_vs := _logical_to_visual_seat(engine.turn_seat) if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION else -1
+	var drawn_vs := -1
+	var drawn_tid_3d := -1
+	if _is_training_mode and _training_reveal_hands and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat != _local_seat:
+		drawn_vs = _logical_to_visual_seat(engine.turn_seat)
+		drawn_tid_3d = engine.drawn_tile_id
 	var last_vs := _logical_to_visual_seat(engine.last_discard_seat) if engine.last_discard_seat >= 0 else -1
 	_table_3d.sync_from_state({
 		"player_count": pcount,
@@ -807,6 +871,9 @@ func _sync_table_3d() -> void:
 		"turn_visual_seat": turn_vs,
 		"is_riichi": riichi_v,
 		"opp_hand_counts": counts_v,
+		"opp_hands": opp_hands_v,
+		"drawn_visual_seat": drawn_vs,
+		"drawn_tile_id": drawn_tid_3d,
 		"discards": discards_v,
 		"melds": melds_v,
 		"last_discard_visual_seat": last_vs,
@@ -864,6 +931,9 @@ func _refresh_seat_huds() -> void:
 func _refresh_player_hand() -> void:
 	for c in _player_hand_layer.get_children():
 		c.queue_free()
+	if _is_training_mode:
+		_clear_training_analysis_overlays()
+	_training_bookmarks_placed = false
 	if _local_seat < 0 or _local_seat >= engine.hands.size():
 		return
 
@@ -879,6 +949,26 @@ func _refresh_player_hand() -> void:
 			acts = engine.get_self_actions(_local_seat)
 			legal_discards = engine.get_legal_discards(_local_seat)
 	var riichi_list: Array = acts.get("riichi_discards", [])
+
+	var analysis := {}
+	if _is_training_mode and _training_ai_enabled:
+		analysis = _compute_live_training_analysis()
+		_render_training_ai_panel(analysis)
+
+	var claim_hl_counts := {}
+	if _is_training_mode and _training_ai_enabled and bool(analysis.get("valid", false)) and str(analysis.get("kind", "")) == "claim":
+		var focus_c: Dictionary = analysis.get("best", {})
+		var act_name := str(focus_c.get("action", ""))
+		if act_name == "chi":
+			for ct in focus_c.get("chi_tiles", []):
+				var ctt := int(ct) >> 2
+				claim_hl_counts[ctt] = int(claim_hl_counts.get(ctt, 0)) + 1
+		elif act_name == "pon":
+			var ptt := int(analysis.get("called_tile_id", -1)) >> 2
+			claim_hl_counts[ptt] = 2
+		elif act_name == "daiminkan":
+			var ktt := int(analysis.get("called_tile_id", -1)) >> 2
+			claim_hl_counts[ktt] = 3
 
 	var dora_types: Array[int] = []
 	for ind in engine.get_dora_indicators():
@@ -906,22 +996,29 @@ func _refresh_player_hand() -> void:
 		display_order.append(drawn_id)
 
 	var x := 0.0
+	var tile_slots: Array[Dictionary] = []
 	for idx in range(display_order.size()):
 		var tid := display_order[idx]
 		if has_drawn and idx == display_order.size() - 1:
 			x += 8.0
 
+		var base_y := 8.0
+		var ctt := tid >> 2
+		if int(claim_hl_counts.get(ctt, 0)) > 0:
+			claim_hl_counts[ctt] = int(claim_hl_counts[ctt]) - 1
+			base_y = 2.0
+
 		var btn := TextureButton.new()
 		btn.texture_normal = TileAtlas.get_hand_tex(tid, engine.rules.aka_dora_enabled)
 		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		btn.modulate = Color(1.06, 1.055, 1.045)
-		btn.position = Vector2(x, 8.0)
+		btn.position = Vector2(x, base_y)
 		btn.size = Vector2(44, 62)
 		btn.focus_mode = Control.FOCUS_NONE
 
 		var mat := ShaderMaterial.new()
 		mat.shader = TILE_SHADER
-		var is_dora := ((tid >> 2) in dora_types) or (engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid))
+		var is_dora := (ctt in dora_types) or (engine.rules.aka_dora_enabled and MahjongTile.is_red_five(tid))
 		mat.set_shader_parameter("is_dora", is_dora)
 
 		var clickable := false
@@ -935,16 +1032,23 @@ func _refresh_player_hand() -> void:
 				mat.set_shader_parameter("is_dimmed", not clickable)
 		btn.material = mat
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if clickable else Control.CURSOR_ARROW
+		tile_slots.append({"idx": idx, "tid": tid, "type": ctt, "x": x, "base_y": base_y, "btn": btn, "bookmark": null})
 
 		var cap_tid := tid
 		var cap_btn := btn
 		var cap_mat := mat
 		var cap_click := clickable
+		var cap_by := base_y
+		var cap_slot_idx := idx
 
 		btn.mouse_entered.connect(func():
 			_hovered_tile_id = cap_tid
 			cap_mat.set_shader_parameter("is_hovered", true)
 			cap_btn.z_index = 5
+			if cap_slot_idx < tile_slots.size():
+				var bm = tile_slots[cap_slot_idx]["bookmark"]
+				if bm != null and is_instance_valid(bm):
+					bm.z_index = 25
 			if _table_3d != null:
 				_table_3d.highlight_tile_type(cap_tid >> 2)
 			_highlight_dora_tray(cap_tid >> 2)
@@ -962,8 +1066,12 @@ func _refresh_player_hand() -> void:
 				_highlight_dora_tray(-1)
 			cap_mat.set_shader_parameter("is_hovered", false)
 			cap_btn.z_index = 0
+			if cap_slot_idx < tile_slots.size():
+				var bm = tile_slots[cap_slot_idx]["bookmark"]
+				if bm != null and is_instance_valid(bm):
+					bm.z_index = 0
 			var tw := create_tween()
-			tw.tween_property(cap_btn, "position:y", 8.0, 0.07)
+			tw.tween_property(cap_btn, "position:y", cap_by, 0.07)
 			_update_wait_helper(-1)
 		)
 		btn.pressed.connect(func():
@@ -978,6 +1086,14 @@ func _refresh_player_hand() -> void:
 		_player_hand_layer.add_child(btn)
 		x += 43.0
 
+	if _is_training_mode and _training_ai_enabled and bool(analysis.get("valid", false)):
+		var akind := str(analysis.get("kind", ""))
+		if akind == "self" or akind == "tsumo":
+			_training_bookmarks_placed = _render_training_bookmarks(analysis, tile_slots)
+		elif akind == "claim" or akind == "ron":
+			_render_training_claim_bookmarks(analysis)
+
+	_wait_helper_panel.position = Vector2(104, 378 if _training_bookmarks_placed else 424)
 	_update_wait_helper(-1)
 
 func _update_wait_helper(hover_discard_tid: int) -> void:
@@ -1228,15 +1344,16 @@ func _show_round_result() -> void:
 
 	var rtype: String = str(res.get("type", "draw"))
 
-	if not _is_lan_client and not _round_stats_recorded and _match_replay_id > 0:
+	if (not _is_lan_client) and (not _round_stats_recorded) and _match_replay_id > 0:
 		StatsManager.save_match_replay(_match_replay_id, _build_replay_meta(false, 0), engine.replay_log)
 
 	if rtype == "tsumo" or rtype == "ron":
 		if not _round_stats_recorded:
 			_round_stats_recorded = true
-			for win_entry in res.get("winners", []):
-				if int(win_entry["seat"]) == 0:
-					StatsManager.record_player_win(win_entry["eval"])
+			if not _is_training_mode:
+				for win_entry in res.get("winners", []):
+					if int(win_entry["seat"]) == 0:
+						StatsManager.record_player_win(win_entry["eval"])
 		var w: Dictionary = res["winners"][0]
 		var wseat: int = w["seat"]
 		var eval: Dictionary = w["eval"]
@@ -1457,8 +1574,19 @@ func _show_round_result() -> void:
 		cv.add_child(sl)
 		score_row.add_child(card)
 
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 14)
+	vb.add_child(btn_row)
+
+	if _is_training_mode and not _undo_stack.is_empty():
+		var undo_res_btn := NeonStyle.make_button(I18n.t("train_undo_btn"), NeonStyle.NEON_CYAN, Vector2(140, 34), 12)
+		undo_res_btn.pressed.connect(func():
+			_undo_training_step()
+		)
+		btn_row.add_child(undo_res_btn)
+
 	var next_btn := NeonStyle.make_button(I18n.t("menu_next_round"), NeonStyle.NEON_AMBER, Vector2(180, 34), 12)
-	next_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	next_btn.pressed.connect(func():
 		SfxManager.play("clack")
 		if _is_lan_client:
@@ -1467,7 +1595,7 @@ func _show_round_result() -> void:
 			return
 		_advance_round_as_authority()
 	)
-	vb.add_child(next_btn)
+	btn_row.add_child(next_btn)
 
 	_result_overlay.visible = true
 
@@ -1483,6 +1611,7 @@ func _build_replay_meta(match_finished: bool, my_rank: int = 0) -> Dictionary:
 		"chars": r_chars,
 		"ai_difficulty": difficulty,
 		"is_lan": _is_lan_match,
+		"is_training": _is_training_mode,
 		"local_seat": _local_seat,
 		"final_scores": sc_arr,
 		"player_rank": my_rank,
@@ -1505,7 +1634,10 @@ func _show_match_end() -> void:
 				break
 		if not _is_lan_client:
 			var r_meta := _build_replay_meta(true, my_rank)
-			if _match_replay_id > 0:
+			if _is_training_mode:
+				if _match_replay_id > 0:
+					StatsManager.save_match_replay(_match_replay_id, r_meta, engine.replay_log)
+			elif _match_replay_id > 0:
 				StatsManager.record_match_finish(my_rank, [])
 				StatsManager.save_match_replay(_match_replay_id, r_meta, engine.replay_log)
 			else:
@@ -1613,6 +1745,8 @@ func _submit_local_claim(claim: Dictionary) -> void:
 	_apply_authoritative_claim(_local_seat, claim)
 
 func _apply_authoritative_self_action(seat: int, act: Dictionary) -> void:
+	if _is_training_mode and seat == _local_seat and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == _local_seat:
+		_push_undo_snapshot()
 	var kind := str(act.get("action", "discard"))
 	match kind:
 		"tsumo":
@@ -1643,6 +1777,8 @@ func _apply_authoritative_self_action(seat: int, act: Dictionary) -> void:
 			_execute_discard_with_fx(seat, int(act.get("tile_id", -1)), bool(act.get("riichi", false)))
 
 func _apply_authoritative_claim(seat: int, claim: Dictionary) -> void:
+	if _is_training_mode and seat == _local_seat and engine.phase == MatchEngine.Phase.WAIT_CLAIMS and (_local_seat in engine.pending_claim_seats) and not engine.submitted_claims.has(_local_seat):
+		_push_undo_snapshot()
 	var ctype := str(claim.get("type", "skip"))
 	if not engine.submit_claim(seat, claim):
 		return
@@ -1660,6 +1796,9 @@ func _advance_round_as_authority() -> void:
 	_result_overlay.visible = false
 	_round_stats_recorded = false
 	_manual_hand_order.clear()
+	_undo_stack.clear()
+	_live_analysis_sig = ""
+	_live_analysis_cache = {}
 	var cont := engine.advance_next_round()
 	if cont:
 		_update_dynamic_bgm()
@@ -1862,3 +2001,689 @@ func _on_net_peer_disconnected_takeover(seat: int, player_name: String) -> void:
 	_show_bubble(seat, I18n.t("lan_disconnect_ai", {"name": player_name}))
 	_refresh_all()
 	_schedule_next_step(0.35)
+
+# ==================== TRAINING MODE (AI / UNDO / OPEN HANDS / WALL) ====================
+
+func _build_training_ui() -> void:
+	# Top-right Training Toolbar (between Top seat HUD & Settings Gear)
+	_train_bar = HBoxContainer.new()
+	_train_bar.position = Vector2(526, 8)
+	_train_bar.size = Vector2(376, 34)
+	_train_bar.alignment = BoxContainer.ALIGNMENT_END
+	_train_bar.add_theme_constant_override("separation", 5)
+	_shake_root.add_child(_train_bar)
+
+	_train_ai_btn = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(78, 30), 12)
+	_train_ai_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_training_ai_enabled = not _training_ai_enabled
+		Settings.training_ai_enabled = _training_ai_enabled
+		Settings.save_settings()
+		_live_analysis_sig = ""
+		_refresh_training_controls()
+		_refresh_player_hand()
+	)
+	_train_bar.add_child(_train_ai_btn)
+
+	_train_undo_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(60, 30), 12)
+	_train_undo_btn.pressed.connect(func():
+		_undo_training_step()
+	)
+	_train_bar.add_child(_train_undo_btn)
+
+	_train_hands_btn = NeonStyle.make_button("", NeonStyle.NEON_AMBER, Vector2(78, 30), 12)
+	_train_hands_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_training_reveal_hands = not _training_reveal_hands
+		Settings.training_reveal_hands = _training_reveal_hands
+		Settings.save_settings()
+		_refresh_training_controls()
+		_sync_table_3d()
+	)
+	_train_bar.add_child(_train_hands_btn)
+
+	_train_wall_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(78, 30), 12)
+	_train_wall_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_training_show_wall = not _training_show_wall
+		Settings.training_show_wall = _training_show_wall
+		Settings.save_settings()
+		_refresh_training_controls()
+		_refresh_training_wall_panel()
+	)
+	_train_bar.add_child(_train_wall_btn)
+
+	# Training Mode indicator badge in bottom-right corner
+	_train_badge = PanelContainer.new()
+	_train_badge.position = Vector2(874, 504)
+	_train_badge.custom_minimum_size = Vector2(76, 26)
+	_train_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bsb := NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0a1d17", 0.92), 1, 3)
+	bsb.content_margin_left = 7
+	bsb.content_margin_right = 7
+	_train_badge.add_theme_stylebox_override("panel", bsb)
+	_shake_root.add_child(_train_badge)
+
+	_train_badge_lbl = Label.new()
+	_train_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_train_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(_train_badge_lbl, 12, NeonStyle.NEON_GREEN)
+	_train_badge.add_child(_train_badge_lbl)
+
+	# On-hand bookmark overlay & Claim bar
+	_train_bookmark_layer = Control.new()
+	_train_bookmark_layer.position = Vector2(112, 418)
+	_train_bookmark_layer.size = Vector2(624, 122)
+	_train_bookmark_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_bookmark_layer.z_index = 14
+	_shake_root.add_child(_train_bookmark_layer)
+
+	_train_claim_bar = VBoxContainer.new()
+	_train_claim_bar.position = Vector2(740, 336)
+	_train_claim_bar.size = Vector2(210, 126)
+	_train_claim_bar.alignment = BoxContainer.ALIGNMENT_END
+	_train_claim_bar.add_theme_constant_override("separation", 4)
+	_train_claim_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_train_claim_bar.z_index = 14
+	_shake_root.add_child(_train_claim_bar)
+
+	# Floating Live Master AI Analysis Card (top-left-center gap between Dora & Top HUD)
+	_train_ai_panel = PanelContainer.new()
+	_train_ai_panel.position = Vector2(170, 8)
+	_train_ai_panel.size = Vector2(256, 152)
+	_train_ai_panel.visible = false
+	_train_ai_panel.z_index = 18
+	_train_ai_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0d1324", 0.90), 2, 6))
+	_shake_root.add_child(_train_ai_panel)
+
+	var ai_vb := VBoxContainer.new()
+	ai_vb.add_theme_constant_override("separation", 4)
+	_train_ai_panel.add_child(ai_vb)
+
+	var ai_hdr := HBoxContainer.new()
+	ai_hdr.add_theme_constant_override("separation", 4)
+	ai_hdr.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	ai_vb.add_child(ai_hdr)
+	_make_panel_draggable(_train_ai_panel, ai_hdr)
+
+	var ai_pip := ColorRect.new()
+	ai_pip.custom_minimum_size = Vector2(4, 10)
+	ai_pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ai_pip.color = NeonStyle.NEON_MAGENTA
+	ai_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ai_hdr.add_child(ai_pip)
+
+	_train_ai_title_lbl = Label.new()
+	_train_ai_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_train_ai_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_train_ai_title_lbl, 12, NeonStyle.NEON_MAGENTA)
+	ai_hdr.add_child(_train_ai_title_lbl)
+
+	_train_ai_body = VBoxContainer.new()
+	_train_ai_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_train_ai_body.add_theme_constant_override("separation", 3)
+	ai_vb.add_child(_train_ai_body)
+
+	# Floating Wall Inspector Panel (top-right gap below toolbar, clearing Top & Right HUDs)
+	_train_wall_panel = PanelContainer.new()
+	_train_wall_panel.position = Vector2(534, 46)
+	_train_wall_panel.size = Vector2(322, 174)
+	_train_wall_panel.visible = false
+	_train_wall_panel.z_index = 18
+	_train_wall_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0a1622", 0.90), 2, 6))
+	_shake_root.add_child(_train_wall_panel)
+
+	var wall_vb := VBoxContainer.new()
+	wall_vb.add_theme_constant_override("separation", 4)
+	_train_wall_panel.add_child(wall_vb)
+
+	var wall_hdr := HBoxContainer.new()
+	wall_hdr.add_theme_constant_override("separation", 6)
+	wall_hdr.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	wall_vb.add_child(wall_hdr)
+	_make_panel_draggable(_train_wall_panel, wall_hdr)
+
+	var w_pip := ColorRect.new()
+	w_pip.custom_minimum_size = Vector2(4, 10)
+	w_pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	w_pip.color = NeonStyle.NEON_GREEN
+	w_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wall_hdr.add_child(w_pip)
+
+	_train_wall_title_lbl = Label.new()
+	_train_wall_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_train_wall_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_train_wall_title_lbl, 12, NeonStyle.NEON_GREEN)
+	wall_hdr.add_child(_train_wall_title_lbl)
+
+	var next_pill := PanelContainer.new()
+	next_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nsb := NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#24190a", 0.92), 1, 2)
+	nsb.content_margin_left = 5
+	nsb.content_margin_right = 5
+	next_pill.add_theme_stylebox_override("panel", nsb)
+	wall_hdr.add_child(next_pill)
+
+	_train_wall_next_lbl = Label.new()
+	_train_wall_next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_train_wall_next_lbl, 12, NeonStyle.NEON_AMBER)
+	next_pill.add_child(_train_wall_next_lbl)
+
+	_train_wall_grid = GridContainer.new()
+	_train_wall_grid.columns = 18
+	_train_wall_grid.add_theme_constant_override("h_separation", 1)
+	_train_wall_grid.add_theme_constant_override("v_separation", 1)
+	wall_vb.add_child(_train_wall_grid)
+
+	var w_div := ColorRect.new()
+	w_div.custom_minimum_size = Vector2(0, 1)
+	w_div.color = Color("#243d52")
+	wall_vb.add_child(w_div)
+
+	_train_wall_dead_row = HBoxContainer.new()
+	_train_wall_dead_row.add_theme_constant_override("separation", 3)
+	wall_vb.add_child(_train_wall_dead_row)
+
+	_train_wall_dead_row2 = HBoxContainer.new()
+	_train_wall_dead_row2.add_theme_constant_override("separation", 3)
+	wall_vb.add_child(_train_wall_dead_row2)
+
+	_refresh_training_controls()
+
+func _make_panel_draggable(panel: Control, handle: Control) -> void:
+	var drag_state := {"dragging": false, "offset": Vector2.ZERO}
+	handle.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				drag_state["dragging"] = true
+				drag_state["offset"] = panel.get_global_mouse_position() - panel.position
+			else:
+				drag_state["dragging"] = false
+		elif ev is InputEventMouseMotion and bool(drag_state["dragging"]):
+			var target_pos: Vector2 = panel.get_global_mouse_position() - (drag_state["offset"] as Vector2)
+			target_pos.x = clampf(target_pos.x, 0.0, maxf(0.0, 960.0 - panel.size.x))
+			target_pos.y = clampf(target_pos.y, 0.0, maxf(0.0, 540.0 - panel.size.y))
+			panel.position = target_pos
+	)
+
+func _refresh_training_controls() -> void:
+	if not _is_training_mode:
+		return
+	if _train_badge_lbl != null:
+		_train_badge_lbl.text = I18n.t("train_mode_tag")
+	if _train_ai_btn != null:
+		_train_ai_btn.text = I18n.t("train_ai_btn")
+		NeonStyle.apply_button_style(_train_ai_btn, NeonStyle.NEON_MAGENTA if _training_ai_enabled else Color("#3a4966"), 12)
+	if _train_undo_btn != null:
+		_train_undo_btn.text = I18n.t("train_undo_btn")
+		var can_undo := (not _undo_stack.is_empty()) and (engine.phase != MatchEngine.Phase.MATCH_OVER)
+		_train_undo_btn.disabled = not can_undo
+		_train_undo_btn.tooltip_text = I18n.t("train_undo_count_tip", {"n": _undo_stack.size()}) if can_undo else I18n.t("train_undo_empty")
+		NeonStyle.apply_button_style(_train_undo_btn, NeonStyle.NEON_CYAN if can_undo else Color("#3a4966"), 12)
+	if _train_hands_btn != null:
+		_train_hands_btn.text = I18n.t("train_hands_btn")
+		NeonStyle.apply_button_style(_train_hands_btn, NeonStyle.NEON_AMBER if _training_reveal_hands else Color("#3a4966"), 12)
+	if _train_wall_btn != null:
+		_train_wall_btn.text = I18n.t("train_wall_btn")
+		NeonStyle.apply_button_style(_train_wall_btn, NeonStyle.NEON_GREEN if _training_show_wall else Color("#3a4966"), 12)
+	if _train_ai_panel != null:
+		_train_ai_panel.visible = _training_ai_enabled
+		if _train_ai_title_lbl != null:
+			_train_ai_title_lbl.text = I18n.t("train_ai_panel_title")
+
+func _clear_training_analysis_overlays() -> void:
+	if _train_bookmark_layer != null:
+		for c in _train_bookmark_layer.get_children():
+			_train_bookmark_layer.remove_child(c)
+			c.queue_free()
+	if _train_claim_bar != null:
+		for c in _train_claim_bar.get_children():
+			_train_claim_bar.remove_child(c)
+			c.queue_free()
+	if _train_ai_panel != null:
+		_train_ai_panel.visible = _training_ai_enabled
+
+func _push_undo_snapshot() -> void:
+	if not _is_training_mode:
+		return
+	_undo_stack.append({
+		"engine": engine.export_snapshot(),
+		"manual_hand_order": _manual_hand_order.duplicate(),
+	})
+	if _undo_stack.size() > 80:
+		_undo_stack.pop_front()
+
+func _undo_training_step() -> void:
+	if not _is_training_mode or _undo_stack.is_empty() or engine.phase == MatchEngine.Phase.MATCH_OVER:
+		return
+	SfxManager.play("hover")
+	_busy_waiting = false
+	_ai_timer = 0.0
+	_result_overlay.visible = false
+	_chi_picker_panel.visible = false
+	_wait_helper_panel.visible = false
+	for s in range(4):
+		_seat_bubble_timers[s] = 0.0
+		if s < _seat_bubbles.size():
+			_seat_bubbles[s].visible = false
+	if _vfx != null:
+		_vfx.clear_active_fx()
+
+	var snap: Dictionary = _undo_stack.pop_back()
+	engine.restore_snapshot(snap["engine"])
+	_manual_hand_order.clear()
+	for v in snap.get("manual_hand_order", []):
+		_manual_hand_order.append(int(v))
+	_riichi_arm_mode = false
+	_hovered_tile_id = -1
+	_round_stats_recorded = false
+	_live_analysis_sig = ""
+	_live_analysis_cache.clear()
+	if _table_3d != null:
+		_table_3d.highlight_tile_type(-1)
+	_highlight_dora_tray(-1)
+	_update_dynamic_bgm()
+	_refresh_all()
+
+func _compute_live_training_analysis() -> Dictionary:
+	var aka := engine.rules.aka_dora_enabled
+	if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == _local_seat:
+		var acts := engine.get_self_actions(_local_seat)
+		var sig := "self:%d:%d:%d:%d:%d:%s:%s:%s" % [
+			engine.round_wind, engine.round_index, engine.honba,
+			engine.get_wall_remaining(), engine.drawn_tile_id,
+			str(engine.hands[_local_seat]), str(engine.melds[_local_seat].size()),
+			str(engine.forbidden_discard_types),
+		]
+		if sig == _live_analysis_sig and not _live_analysis_cache.is_empty():
+			return _live_analysis_cache
+		_live_analysis_sig = sig
+
+		if bool(acts.get("can_tsumo", false)):
+			var t_tid := engine.drawn_tile_id
+			var best_t := {"key": "tsumo", "action": "tsumo", "tile_type": t_tid >> 2, "tile_id": t_tid, "prob": 1.0, "rank_idx": 0}
+			_live_analysis_cache = {"valid": true, "kind": "tsumo", "seat": _local_seat, "aka": aka, "best": best_t, "candidates": [best_t]}
+			return _live_analysis_cache
+
+		if engine.is_riichi[_local_seat] and (acts.get("ankan_types", []) as Array).is_empty() and (acts.get("kita_tiles", []) as Array).is_empty():
+			_live_analysis_cache = {"valid": false, "status": "riichi_locked"}
+			return _live_analysis_cache
+
+		var raw := NnAi3P.analyze_self_action(engine, _local_seat, acts, "master") if engine.rules.is_sanma() else NnAi4P.analyze_self_action(engine, _local_seat, acts, "master")
+		if bool(raw.get("valid", false)):
+			raw["aka"] = aka
+			_live_analysis_cache = raw
+			return _live_analysis_cache
+		_live_analysis_cache = {"valid": false, "status": "waiting"}
+		return _live_analysis_cache
+
+	if engine.phase == MatchEngine.Phase.WAIT_CLAIMS and (_local_seat in engine.pending_claim_seats) and not engine.submitted_claims.has(_local_seat):
+		var opts := engine.get_claim_options(_local_seat)
+		var sig := "claim:%d:%d:%d:%d:%d:%s" % [
+			engine.round_wind, engine.round_index, engine.honba,
+			engine.get_wall_remaining(), engine.last_discard_tile_id,
+			str(engine.hands[_local_seat]),
+		]
+		if sig == _live_analysis_sig and not _live_analysis_cache.is_empty():
+			return _live_analysis_cache
+		_live_analysis_sig = sig
+
+		if bool(opts.get("can_ron", false)):
+			var r_tid := engine.chankan_tile_id if engine.chankan_mode else engine.last_discard_tile_id
+			var best_r := {"key": "ron", "action": "ron", "tile_type": r_tid >> 2, "tile_id": r_tid, "prob": 1.0, "rank_idx": 0}
+			_live_analysis_cache = {"valid": true, "kind": "ron", "seat": _local_seat, "aka": aka, "called_tile_id": r_tid, "best": best_r, "candidates": [best_r]}
+			return _live_analysis_cache
+
+		var raw_c := NnAi3P.analyze_claim_action(engine, _local_seat, opts, "master") if engine.rules.is_sanma() else NnAi4P.analyze_claim_action(engine, _local_seat, opts, "master")
+		if bool(raw_c.get("valid", false)):
+			raw_c["aka"] = aka
+			_live_analysis_cache = raw_c
+			return _live_analysis_cache
+		_live_analysis_cache = {"valid": false, "status": "waiting"}
+		return _live_analysis_cache
+
+	_live_analysis_sig = ""
+	_live_analysis_cache = {"valid": false, "status": "waiting"}
+	return _live_analysis_cache
+
+func _render_training_ai_panel(analysis: Dictionary) -> void:
+	if _train_ai_panel == null or _train_ai_body == null:
+		return
+	_train_ai_panel.visible = _training_ai_enabled
+	if not _training_ai_enabled:
+		return
+	for c in _train_ai_body.get_children():
+		_train_ai_body.remove_child(c)
+		c.queue_free()
+
+	if not bool(analysis.get("valid", false)):
+		var msg := Label.new()
+		msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if I18n.current_locale == "en" else TextServer.AUTOWRAP_ARBITRARY
+		msg.text = I18n.t("train_ai_riichi_locked") if str(analysis.get("status", "")) == "riichi_locked" else I18n.t("train_ai_waiting")
+		NeonStyle.apply_label(msg, 12, NeonStyle.TEXT_DIM)
+		_train_ai_body.add_child(msg)
+		return
+
+	var aka := bool(analysis.get("aka", engine.rules.aka_dora_enabled))
+	var akind := str(analysis.get("kind", "self"))
+
+	if akind == "tsumo" or akind == "ron":
+		var win_card := PanelContainer.new()
+		var wcol := NeonStyle.NEON_GREEN if akind == "tsumo" else NeonStyle.NEON_CRIMSON
+		win_card.add_theme_stylebox_override("panel", NeonStyle.panel(wcol, Color("#152036", 0.94), 1, 5))
+		var whb := HBoxContainer.new()
+		whb.add_theme_constant_override("separation", 6)
+		win_card.add_child(whb)
+		var wtid := int(analysis["best"].get("tile_id", -1))
+		if wtid >= 0:
+			var wic := TextureRect.new()
+			wic.texture = TileAtlas.get_hand_tex(wtid, aka)
+			wic.custom_minimum_size = Vector2(16, 22)
+			wic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			wic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			wic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			whb.add_child(wic)
+		var wl := Label.new()
+		wl.text = I18n.t("train_ai_tsumo_ready" if akind == "tsumo" else "train_ai_ron_ready")
+		NeonStyle.apply_label(wl, 12, wcol)
+		whb.add_child(wl)
+		_train_ai_body.add_child(win_card)
+		return
+
+	var best_c: Dictionary = analysis["best"]
+	var best_sh := int(best_c.get("shanten", -1))
+	var best_uk := int(best_c.get("ukeire", -1))
+	if best_sh >= 0 and best_sh < 20 and best_uk >= 0:
+		var sh_l := Label.new()
+		sh_l.text = I18n.t("replay_ai_shanten_tenpai", {"u": best_uk}) if best_sh == 0 else I18n.t("replay_ai_shanten_fmt", {"s": best_sh, "u": best_uk})
+		NeonStyle.apply_label(sh_l, 12, NeonStyle.NEON_AMBER)
+		_train_ai_body.add_child(sh_l)
+
+	var cands: Array = analysis.get("candidates", [])
+	for idx in range(mini(4, cands.size())):
+		var cd: Dictionary = cands[idx]
+		var is_top := (idx == 0)
+		var prob := float(cd.get("prob", 0.0))
+		var bar_col := NeonStyle.NEON_CYAN if is_top else Color("#6e84ab")
+
+		var row_vb := VBoxContainer.new()
+		row_vb.add_theme_constant_override("separation", 1)
+		_train_ai_body.add_child(row_vb)
+
+		var rtop := HBoxContainer.new()
+		rtop.add_theme_constant_override("separation", 4)
+		row_vb.add_child(rtop)
+
+		var ctid := int(cd.get("tile_id", -1))
+		if ctid >= 0 and str(cd.get("action", "")) != "skip":
+			var ic := TextureRect.new()
+			ic.texture = TileAtlas.get_hand_tex(ctid, aka)
+			ic.custom_minimum_size = Vector2(13, 18)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			rtop.add_child(ic)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.clip_text = true
+		lbl.text = "#%d %s%s" % [idx + 1, NeonStyle.format_ai_cand_label(cd, aka), " ★" if is_top else ""]
+		NeonStyle.apply_label(lbl, 12, NeonStyle.NEON_CYAN if is_top else NeonStyle.TEXT_MAIN)
+		rtop.add_child(lbl)
+
+		var plbl := Label.new()
+		plbl.text = "%.1f%%" % (prob * 100.0)
+		NeonStyle.apply_label(plbl, 12, bar_col)
+		rtop.add_child(plbl)
+
+		var bar_bg := ColorRect.new()
+		bar_bg.custom_minimum_size = Vector2(0, 3)
+		bar_bg.color = Color("#1a243b")
+		row_vb.add_child(bar_bg)
+
+		var bar_fill := ColorRect.new()
+		bar_fill.color = bar_col
+		bar_fill.anchor_left = 0.0
+		bar_fill.anchor_top = 0.0
+		bar_fill.anchor_bottom = 1.0
+		bar_fill.anchor_right = clampf(prob, 0.015, 1.0)
+		bar_bg.add_child(bar_fill)
+
+func _render_training_bookmarks(analysis: Dictionary, tile_slots: Array[Dictionary]) -> bool:
+	if _train_bookmark_layer == null:
+		return false
+	var cands: Array = analysis.get("candidates", [])
+	if cands.is_empty() or tile_slots.is_empty():
+		return false
+
+	var seen_types := {}
+	var picks: Array[Dictionary] = []
+	for cd in cands:
+		var t := int(cd.get("tile_type", -1))
+		if t < 0 or seen_types.has(t):
+			continue
+		seen_types[t] = true
+		var prob := float(cd.get("prob", 0.0))
+		if picks.is_empty() or (picks.size() < 4 and prob >= 0.06):
+			picks.append(cd)
+		if picks.size() >= 4:
+			break
+
+	var used_slots := {}
+	var any_placed := false
+	for i in range(picks.size()):
+		var cd: Dictionary = picks[i]
+		var t := int(cd.get("tile_type", -1))
+		var pref_tid := int(cd.get("tile_id", -1))
+		var slot_idx := -1
+		for si in range(tile_slots.size()):
+			if not used_slots.has(si) and int(tile_slots[si]["tid"]) == pref_tid:
+				slot_idx = si
+				break
+		if slot_idx == -1:
+			for si in range(tile_slots.size()):
+				if not used_slots.has(si) and int(tile_slots[si]["type"]) == t:
+					slot_idx = si
+					break
+		if slot_idx == -1:
+			continue
+		used_slots[slot_idx] = true
+		any_placed = true
+
+		var slot := tile_slots[slot_idx]
+		var is_top := (i == 0)
+		var act_name := str(cd.get("action", "discard"))
+		var prob := float(cd.get("prob", 0.0))
+
+		var top_col := NeonStyle.NEON_GREEN if act_name == "tsumo" else (NeonStyle.NEON_AMBER if act_name == "riichi" else (NeonStyle.NEON_MAGENTA if act_name in ["ankan", "shouminkan"] else (NeonStyle.NEON_CYAN if is_top else Color("#4ea8de"))))
+		var body_col := Color("#231c0b", 0.96) if (is_top and act_name == "riichi") else (Color("#0d2536", 0.96) if is_top else Color("#111b2e", 0.94))
+		var border_col := Color("#ffe694") if is_top else top_col
+		var bw := 42 if is_top else 38
+		var bh := 29 if is_top else 25
+
+		var bm := Control.new()
+		bm.position = Vector2(float(slot["x"]) + (44.0 - float(bw)) * 0.5, 48.0 + float(slot["base_y"]) - float(bh) + 2.0)
+		bm.size = Vector2(bw, bh)
+		bm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var rib := TextureRect.new()
+		rib.texture = NeonStyle.get_bookmark_tex(top_col, body_col, border_col, Vector2i(bw, bh))
+		rib.set_anchors_preset(Control.PRESET_FULL_RECT)
+		rib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		rib.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bm.add_child(rib)
+
+		var tag_prefix := ""
+		if act_name == "tsumo":
+			tag_prefix = "W" if I18n.current_locale == "en" else "和"
+		elif act_name == "riichi":
+			tag_prefix = "R" if I18n.current_locale == "en" else "立"
+		elif act_name in ["ankan", "shouminkan"]:
+			tag_prefix = "K" if I18n.current_locale == "en" else "杠"
+		elif act_name == "kita":
+			tag_prefix = "N" if I18n.current_locale == "en" else "北"
+		var pct_str := NeonStyle.format_bookmark_pct(prob)
+		var lbl := Label.new()
+		lbl.text = "%s%s" % [tag_prefix, pct_str]
+		lbl.position = Vector2(0, 2)
+		lbl.size = Vector2(bw, bh - 7)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		NeonStyle.apply_label(lbl, 12, Color("#fff3b0") if is_top else Color.WHITE)
+		bm.add_child(lbl)
+
+		slot["bookmark"] = bm
+		_train_bookmark_layer.add_child(bm)
+
+	return any_placed
+
+func _render_training_claim_bookmarks(analysis: Dictionary) -> void:
+	if _train_claim_bar == null:
+		return
+	var aka := bool(analysis.get("aka", engine.rules.aka_dora_enabled))
+	var cands: Array = analysis.get("candidates", [])
+	for idx in range(mini(4, cands.size())):
+		var cd: Dictionary = cands[idx]
+		var is_top := (idx == 0)
+		var prob := float(cd.get("prob", 0.0))
+		var bcol := NeonStyle.NEON_CRIMSON if str(cd.get("action", "")) == "ron" else (NeonStyle.NEON_CYAN if is_top else Color("#334a70"))
+
+		var card := PanelContainer.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_theme_stylebox_override("panel", NeonStyle.panel(bcol, Color("#0c1426", 0.94), 2 if is_top else 1, 4))
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 5)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.add_child(hb)
+
+		var bm_ic := TextureRect.new()
+		bm_ic.texture = NeonStyle.get_bookmark_tex(bcol, Color("#12233d"), Color.WHITE if is_top else bcol, Vector2i(12, 16))
+		bm_ic.custom_minimum_size = Vector2(12, 16)
+		bm_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		bm_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		bm_ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(bm_ic)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.text = "%s%s" % [NeonStyle.format_ai_cand_label(cd, aka), " ★" if is_top else ""]
+		NeonStyle.apply_label(lbl, 12, NeonStyle.NEON_CYAN if is_top else NeonStyle.TEXT_MAIN)
+		hb.add_child(lbl)
+
+		var pl := Label.new()
+		pl.text = NeonStyle.format_bookmark_pct(prob)
+		NeonStyle.apply_label(pl, 12, Color("#fff3b0") if is_top else bcol)
+		hb.add_child(pl)
+
+		_train_claim_bar.add_child(card)
+
+func _make_wall_tile_widget(tid: int, sz: Vector2, border_col: Color = Color(0, 0, 0, 0), tip: String = "", tint: Color = Color.WHITE) -> Control:
+	var aka := engine.rules.aka_dora_enabled
+	var tr := TextureRect.new()
+	tr.texture = TileAtlas.get_hand_tex(tid, aka) if tid >= 0 else TileAtlas.get_hand_tex_by_code("back")
+	tr.custom_minimum_size = sz
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.modulate = tint
+	if tip != "":
+		tr.tooltip_text = tip
+		tr.mouse_filter = Control.MOUSE_FILTER_PASS
+	else:
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	if border_col.a <= 0.01:
+		return tr
+
+	var holder := Control.new()
+	holder.custom_minimum_size = sz
+	holder.tooltip_text = tip
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS if tip != "" else Control.MOUSE_FILTER_IGNORE
+	tr.position = Vector2.ZERO
+	tr.size = sz
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tr)
+
+	var top_bar := ColorRect.new()
+	top_bar.color = border_col
+	top_bar.position = Vector2(0, 0)
+	top_bar.size = Vector2(sz.x, 2)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(top_bar)
+
+	var bot_bar := ColorRect.new()
+	bot_bar.color = border_col
+	bot_bar.position = Vector2(0, sz.y - 2)
+	bot_bar.size = Vector2(sz.x, 2)
+	bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(bot_bar)
+
+	return holder
+
+func _refresh_training_wall_panel() -> void:
+	if not _is_training_mode or _train_wall_panel == null:
+		return
+	_train_wall_panel.visible = _training_show_wall
+	if not _training_show_wall:
+		return
+
+	_train_wall_title_lbl.text = I18n.t("train_wall_title", {"n": engine.wall.size()})
+	_train_wall_next_lbl.text = I18n.t("train_wall_next")
+
+	for c in _train_wall_grid.get_children():
+		_train_wall_grid.remove_child(c)
+		c.queue_free()
+	for c in _train_wall_dead_row.get_children():
+		_train_wall_dead_row.remove_child(c)
+		c.queue_free()
+	for c in _train_wall_dead_row2.get_children():
+		_train_wall_dead_row2.remove_child(c)
+		c.queue_free()
+
+	var aka := engine.rules.aka_dora_enabled
+	var tsz := Vector2(16, 22)
+	# Live wall is drawn from wall.pop_back(), so index wall.size()-1 is the immediate next tile
+	var draw_idx := 0
+	for wi in range(engine.wall.size() - 1, -1, -1):
+		var tid: int = int(engine.wall[wi])
+		var is_next := (draw_idx == 0)
+		var bcol := NeonStyle.NEON_AMBER if is_next else Color(0, 0, 0, 0)
+		var tip := "#%d %s" % [draw_idx + 1, MahjongTile.code_of(tid, aka)]
+		if is_next:
+			tip = "%s · %s" % [I18n.t("train_wall_next"), tip]
+		_train_wall_grid.add_child(_make_wall_tile_widget(tid, tsz, bcol, tip))
+		draw_idx += 1
+
+	# Dead wall summary: Rinshan (0..3), Unflipped Dora indicators (4+dora_count..8), Ura-Dora (9..13)
+	var dsz := Vector2(14, 19)
+	var r_lbl := Label.new()
+	r_lbl.text = I18n.t("train_wall_rinshan") + ":"
+	NeonStyle.apply_label(r_lbl, 12, NeonStyle.NEON_CYAN)
+	_train_wall_dead_row.add_child(r_lbl)
+	for i in range(4):
+		var rtid: int = int(engine.dead_wall[i]) if i < engine.dead_wall.size() else -1
+		if rtid >= 0:
+			_train_wall_dead_row.add_child(_make_wall_tile_widget(rtid, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(rtid, aka)))
+
+	if engine.dora_count < 5:
+		var k_lbl := Label.new()
+		k_lbl.text = " " + I18n.t("train_wall_kan_dora") + ":"
+		NeonStyle.apply_label(k_lbl, 12, NeonStyle.NEON_AMBER)
+		_train_wall_dead_row.add_child(k_lbl)
+		for i in range(engine.dora_count, 5):
+			var d_idx := 4 + i
+			var dtid: int = int(engine.dead_wall[d_idx]) if d_idx < engine.dead_wall.size() else -1
+			if dtid >= 0:
+				_train_wall_dead_row.add_child(_make_wall_tile_widget(dtid, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(dtid, aka), Color(0.78, 0.85, 0.96, 0.92)))
+
+	var u_lbl := Label.new()
+	u_lbl.text = I18n.t("train_wall_ura") + ":"
+	NeonStyle.apply_label(u_lbl, 12, NeonStyle.NEON_MAGENTA)
+	_train_wall_dead_row2.add_child(u_lbl)
+	for i in range(5):
+		var u_idx := 9 + i
+		var utid: int = int(engine.dead_wall[u_idx]) if u_idx < engine.dead_wall.size() else -1
+		if utid >= 0:
+			_train_wall_dead_row2.add_child(_make_wall_tile_widget(utid, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(utid, aka), Color(0.95, 0.82, 0.96, 0.95)))

@@ -74,6 +74,7 @@ static var _power_tex_cache: Dictionary = {}
 static var _close_x_tex_cache: Dictionary = {}
 static var _play_tex_cache: Dictionary = {}
 static var _pause_tex_cache: Dictionary = {}
+static var _bookmark_tex_cache: Dictionary = {}
 
 static func get_play_icon(col: Color = Color("#f4f6fb")) -> ImageTexture:
 	var key := col.to_html(true)
@@ -189,24 +190,34 @@ static func get_speaker_icon(muted: bool, accent: Color) -> ImageTexture:
 	_speaker_tex_cache[key] = tex
 	return tex
 
-static func _get_slider_grabber(accent: Color) -> ImageTexture:
-	var key := accent.to_html(false)
+static func _get_slider_grabber(accent: Color, w: int = 14, h: int = 18) -> ImageTexture:
+	var key := "%s_%dx%d" % [accent.to_html(false), w, h]
 	if _grabber_tex_cache.has(key):
 		return _grabber_tex_cache[key]
-	var w := 10
-	var h := 16
+	var bevel := 3
 	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	im.fill(Color(0, 0, 0, 0))
+	var inside := func(px: int, py: int) -> bool:
+		if px < 0 or px >= w or py < 0 or py >= h:
+			return false
+		var dx := mini(px, w - 1 - px)
+		var dy := mini(py, h - 1 - py)
+		return (dx + dy) >= bevel
 	for y in range(h):
 		for x in range(w):
-			if (x == 0 or x == w - 1) and (y == 0 or y == h - 1):
+			if not inside.call(x, y):
 				continue
-			if x == 0 or x == w - 1 or y == 0 or y == h - 1:
+			var is_edge: bool = (not inside.call(x - 1, y)) or (not inside.call(x + 1, y)) or (not inside.call(x, y - 1)) or (not inside.call(x, y + 1))
+			if is_edge:
+				im.set_pixel(x, y, Color("#080d18"))
+			elif y <= 2 or (x <= 2 and y < h - 3):
+				im.set_pixel(x, y, accent.lightened(0.42))
+			elif y >= h - 3 or (x >= w - 3 and y > 2):
+				im.set_pixel(x, y, accent.darkened(0.38))
+			elif w >= 28 and (x in [w / 2 - 4, w / 2, w / 2 + 4]) and y >= 5 and y <= h - 6:
 				im.set_pixel(x, y, Color("#0a101d"))
-			elif y <= 2:
-				im.set_pixel(x, y, accent.lightened(0.35))
-			elif y >= h - 3:
-				im.set_pixel(x, y, accent.darkened(0.30))
+			elif y == 3:
+				im.set_pixel(x, y, accent.lightened(0.18))
 			else:
 				im.set_pixel(x, y, accent)
 	var tex := ImageTexture.create_from_image(im)
@@ -743,3 +754,60 @@ static func make_assist_display_grid(btn_height: int = 24, on_changed: Callable 
 
 	sync_fn.call()
 	return {"grid": grid, "buttons": buttons, "sync": sync_fn}
+
+static func get_bookmark_tex(top_col: Color, body_col: Color, border_col: Color, sz: Vector2i) -> ImageTexture:
+	var key := "%s:%s:%s:%dx%d" % [top_col.to_html(false), body_col.to_html(false), border_col.to_html(false), sz.x, sz.y]
+	if _bookmark_tex_cache.has(key):
+		return _bookmark_tex_cache[key]
+	var w := sz.x
+	var h := sz.y
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	im.fill(Color(0, 0, 0, 0))
+	var notch_h := maxi(5, h / 5)
+	var mid_x := float(w - 1) * 0.5
+	for y in range(h):
+		var notch_half_w := 0.0
+		if y >= h - notch_h:
+			var t := float(y - (h - notch_h)) / float(maxi(1, notch_h - 1))
+			notch_half_w = t * (float(w) * 0.34)
+		for x in range(w):
+			if (x == 0 or x == w - 1) and y == 0:
+				continue
+			if notch_half_w > 0.0 and absf(float(x) - mid_x) < notch_half_w:
+				continue
+			var is_edge := (x == 0 or x == w - 1 or y == 0)
+			if not is_edge and y >= h - notch_h - 1:
+				var next_t := float(y + 1 - (h - notch_h)) / float(maxi(1, notch_h - 1))
+				var next_hw := next_t * (float(w) * 0.34) if (y + 1 >= h - notch_h) else 0.0
+				if y == h - 1 or absf(float(x) - mid_x) < next_hw + 0.9 or (x == 1 or x == w - 2) and y == h - 1:
+					is_edge = true
+			if is_edge:
+				im.set_pixel(x, y, border_col)
+			elif y <= 3:
+				im.set_pixel(x, y, top_col)
+			else:
+				im.set_pixel(x, y, body_col)
+	var tex := ImageTexture.create_from_image(im)
+	_bookmark_tex_cache[key] = tex
+	return tex
+
+static func format_bookmark_pct(prob: float) -> String:
+	if prob <= 0.0:
+		return "0%"
+	if prob < 0.01:
+		return "<1%"
+	return "%d%%" % clampi(int(roundf(prob * 100.0)), 1, 100)
+
+static func format_ai_cand_label(cand: Dictionary, aka: bool) -> String:
+	var act := str(cand.get("action", "discard"))
+	var tid := int(cand.get("tile_id", -1))
+	if act == "tsumo":
+		return I18n.t("act_tsumo")
+	if act == "ron":
+		return I18n.t("act_ron")
+	var act_txt := I18n.t("replay_ai_act_" + act)
+	if act == "skip" or act == "kita":
+		return act_txt
+	if tid >= 0:
+		return "%s %s" % [act_txt, MahjongTile.code_of(tid, aka)]
+	return act_txt

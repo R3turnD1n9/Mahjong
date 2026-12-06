@@ -28,6 +28,9 @@ var auto_sort_enabled: bool = true
 var auto_win_enabled: bool = false
 var no_call_enabled: bool = false
 var auto_tsumogiri_enabled: bool = false
+var training_ai_enabled: bool = false
+var training_reveal_hands: bool = false
+var training_show_wall: bool = false
 var tile_back_color: String = "green"   # "green", "blue", "yellow", "pink", "purple"
 var table_style: String = "pixel"       # "pixel" (default) | "hd"
 var color_contrast: float = 1.0         # 0.0 (pure grayscale) .. 1.0 (default full color)
@@ -73,6 +76,9 @@ func load_settings() -> void:
 	auto_win_enabled = bool(cfg.get_value("gameplay", "auto_win_enabled", false))
 	no_call_enabled = bool(cfg.get_value("gameplay", "no_call_enabled", false))
 	auto_tsumogiri_enabled = bool(cfg.get_value("gameplay", "auto_tsumogiri_enabled", false))
+	training_ai_enabled = bool(cfg.get_value("training", "ai_enabled", false))
+	training_reveal_hands = bool(cfg.get_value("training", "reveal_hands", false))
+	training_show_wall = bool(cfg.get_value("training", "show_wall", false))
 	var raw_tc := str(cfg.get_value("visual", "tile_back_color", "green"))
 	tile_back_color = raw_tc if raw_tc in TILE_BACK_COLORS else "green"
 	var raw_ts := str(cfg.get_value("visual", "table_style", "pixel"))
@@ -111,6 +117,9 @@ func save_settings() -> void:
 	cfg.set_value("gameplay", "auto_win_enabled", auto_win_enabled)
 	cfg.set_value("gameplay", "no_call_enabled", no_call_enabled)
 	cfg.set_value("gameplay", "auto_tsumogiri_enabled", auto_tsumogiri_enabled)
+	cfg.set_value("training", "ai_enabled", training_ai_enabled)
+	cfg.set_value("training", "reveal_hands", training_reveal_hands)
+	cfg.set_value("training", "show_wall", training_show_wall)
 	cfg.set_value("visual", "tile_back_color", tile_back_color)
 	cfg.set_value("visual", "table_style", table_style)
 	cfg.set_value("visual", "color_contrast", color_contrast)

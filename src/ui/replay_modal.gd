@@ -21,8 +21,6 @@ var _play_accum: float = 0.0
 
 var _ai_enabled: bool = true
 var _reveal_all_hands: bool = false
-var _overview_open: bool = false
-var _overview_dirty: bool = true
 var _analyzer: ReplayAnalyzer = ReplayAnalyzer.new()
 var _round_analyzers: Array[ReplayAnalyzer] = []
 var _scan_cooldown: float = 0.0
@@ -47,13 +45,13 @@ var _play_icon_tr: TextureRect
 var _play_lbl: Label
 var _speed_btn: Button
 var _reveal_hands_btn: Button
-var _overview_toggle_btn: Button
+var _wall_toggle_btn: Button
+var _show_wall: bool = false
 var _ai_toggle_btn: Button
 var _arena: PanelContainer
 var _arena_stack: Control
 var _live_3d_container: Control
 var _stage_pivot: Control
-var _overview_layer: PanelContainer
 var _replay_table_3d: Table3DView
 var _replay_dora_lbl: Label
 var _replay_dora_box: HBoxContainer
@@ -73,8 +71,12 @@ var _replay_result_panel: PanelContainer
 var _replay_result_peek_btn: Button
 var _replay_result_collapsed: bool = false
 var _replay_hand_mat_entries: Array[Dictionary] = []
-var _bookmark_tex_cache: Dictionary = {}
-var _last_analysis: Dictionary = {}
+var _replay_wall_panel: PanelContainer
+var _replay_wall_title_lbl: Label
+var _replay_wall_next_lbl: Label
+var _replay_wall_grid: GridContainer
+var _replay_wall_dead_row: HBoxContainer
+var _replay_wall_dead_row2: HBoxContainer
 var _ai_panel: PanelContainer
 var _ai_global_rate_lbl: Label
 var _ai_global_blunder_lbl: Label
@@ -84,10 +86,7 @@ var _ai_prev_err_btn: Button
 var _ai_next_err_btn: Button
 var _ai_body_box: VBoxContainer
 
-var _hl_tile_nodes: Array[Dictionary] = [] # {"node": TextureRect, "type": int, "base_mod": Color}
-var _wait_bar: PanelContainer = null
 var _last_st: Dictionary = {}
-var _hovered_tile_type: int = -1
 
 func _ready() -> void:
 	color = Color(0.03, 0.05, 0.10, 0.86)
@@ -219,7 +218,6 @@ func _clear_root() -> void:
 	_arena_stack = null
 	_live_3d_container = null
 	_stage_pivot = null
-	_overview_layer = null
 	_replay_table_3d = null
 	_replay_dora_lbl = null
 	_replay_dora_box = null
@@ -237,6 +235,12 @@ func _clear_root() -> void:
 	_replay_wait_box = null
 	_replay_result_panel = null
 	_replay_result_peek_btn = null
+	_replay_wall_panel = null
+	_replay_wall_title_lbl = null
+	_replay_wall_next_lbl = null
+	_replay_wall_grid = null
+	_replay_wall_dead_row = null
+	_replay_wall_dead_row2 = null
 	_replay_hand_mat_entries.clear()
 	for c in _root_vb.get_children():
 		_root_vb.remove_child(c)
@@ -258,6 +262,13 @@ func _show_list_view() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	NeonStyle.apply_label(title, 24, NeonStyle.NEON_CYAN)
 	hdr.add_child(title)
+
+	var import_btn := NeonStyle.make_button(I18n.t("replay_import_btn") if I18n.t("replay_import_btn") != "replay_import_btn" else ("导入牌谱" if I18n.current_locale.begins_with("zh") else "Import"), NeonStyle.NEON_GREEN, Vector2(96, 28), 12)
+	import_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		_open_import_dialog()
+	)
+	hdr.add_child(import_btn)
 
 	if not _replays_meta.is_empty():
 		var clear_txt := I18n.t("replay_delete_all_confirm") if _confirm_clear_all else I18n.t("replay_delete_all")
@@ -332,6 +343,18 @@ func _show_list_view() -> void:
 		top_l.text = "%s  ·  %s  (%d局 / %d步)" % [dt, I18n.t(mode_k), int(entry.get("round_count", 1)), int(entry.get("event_count", 0))] if I18n.current_locale.begins_with("zh") else ("%s  ·  %s  (%d rounds / %d steps)" % [dt, I18n.t(mode_k), int(entry.get("round_count", 1)), int(entry.get("event_count", 0))])
 		NeonStyle.apply_label(top_l, 12, NeonStyle.NEON_AMBER)
 		top_hb.add_child(top_l)
+
+		if bool(entry.get("is_training", false)):
+			var t_sb := NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0a1d17", 0.92), 1, 1)
+			t_sb.content_margin_left = 5
+			t_sb.content_margin_right = 5
+			var t_pill := PanelContainer.new()
+			t_pill.add_theme_stylebox_override("panel", t_sb)
+			var t_l := Label.new()
+			t_l.text = I18n.t("train_mode_tag")
+			NeonStyle.apply_label(t_l, 12, NeonStyle.NEON_GREEN)
+			t_pill.add_child(t_l)
+			top_hb.add_child(t_pill)
 
 		var ai_diff := str(entry.get("ai_difficulty", ""))
 		if ai_diff in ["easy", "normal", "hard", "master"]:
@@ -447,7 +470,6 @@ func _open_replay_file(path: String) -> void:
 	_cur_round_idx = 0
 	_cur_step_idx = 0
 	_reveal_all_hands = false
-	_overview_open = false
 	_replay_result_collapsed = false
 	_playing = false
 	_rebuild_round_analyzers()
@@ -486,6 +508,85 @@ func _toggle_speed() -> void:
 	SfxManager.play("hover")
 	_play_speed = 2.0 if _play_speed < 1.5 else 1.0
 	_apply_speed_btn_style()
+
+func _open_import_dialog() -> void:
+	var ov := ColorRect.new()
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.color = Color(0.02, 0.04, 0.09, 0.86)
+	add_child(ov)
+
+	var pnl := PanelContainer.new()
+	pnl.position = Vector2(150, 70)
+	pnl.size = Vector2(660, 400)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0b1322", 0.98), 2, 10))
+	ov.add_child(pnl)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pnl.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "导入外部牌谱 (天凤 / 雀魂 / 原生 JSON)" if I18n.current_locale.begins_with("zh") else "Import Replay (Tenhou / Majsoul / Native JSON)"
+	NeonStyle.apply_label(hdr, 12, NeonStyle.NEON_GREEN)
+	vb.add_child(hdr)
+
+	var te := TextEdit.new()
+	te.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	te.placeholder_text = "粘贴天凤 log JSON、雀魂导出 JSON 或本游戏牌谱 JSON..." if I18n.current_locale.begins_with("zh") else "Paste Tenhou log JSON, Majsoul JSON, or native replay JSON..."
+	vb.add_child(te)
+
+	var err_l := Label.new()
+	err_l.text = ""
+	NeonStyle.apply_label(err_l, 12, NeonStyle.NEON_CRIMSON)
+	vb.add_child(err_l)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vb.add_child(row)
+
+	var file_btn := NeonStyle.make_button("选择文件..." if I18n.current_locale.begins_with("zh") else "From File...", NeonStyle.NEON_CYAN, Vector2(110, 28), 12)
+	file_btn.pressed.connect(func():
+		var fd := FileDialog.new()
+		fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		fd.access = FileDialog.ACCESS_FILESYSTEM
+		fd.filters = PackedStringArray(["*.json,*.txt ; Replay JSON/Text"])
+		fd.file_selected.connect(func(path: String):
+			var f := FileAccess.open(path, FileAccess.READ)
+			if f != null:
+				te.text = f.get_as_text()
+				f.close()
+			fd.queue_free()
+		)
+		fd.canceled.connect(func(): fd.queue_free())
+		ov.add_child(fd)
+		fd.popup_centered(Vector2i(620, 420))
+	)
+	row.add_child(file_btn)
+
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+
+	var ok_btn := NeonStyle.make_button("确认导入" if I18n.current_locale.begins_with("zh") else "Import", NeonStyle.NEON_GREEN, Vector2(100, 28), 12)
+	ok_btn.pressed.connect(func():
+		var imp_cls = preload("res://src/core/replay_importer.gd")
+		var res: Dictionary = imp_cls.parse_text(te.text)
+		if not bool(res.get("ok", false)):
+			err_l.text = str(res.get("error", "Import failed"))
+			return
+		var meta: Dictionary = res["meta"]
+		var evs: Array = res["events"]
+		var rid := int(Time.get_unix_time_from_system())
+		StatsManager.save_match_replay(rid, meta, evs)
+		_replays_meta = StatsManager.list_replays()
+		ov.queue_free()
+		_show_list_view()
+	)
+	row.add_child(ok_btn)
+
+	var cancel_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CRIMSON, Vector2(88, 28), 12)
+	cancel_btn.pressed.connect(func(): ov.queue_free())
+	row.add_child(cancel_btn)
 
 func _show_viewer() -> void:
 	_destroy_step_picker()
@@ -570,17 +671,20 @@ func _show_viewer() -> void:
 	)
 	top.add_child(_reveal_hands_btn)
 
-	_overview_toggle_btn = NeonStyle.make_button(
-		"%s: %s" % [I18n.t("replay_overview_toggle"), "ON" if _overview_open else "OFF"],
-		NeonStyle.NEON_CYAN if _overview_open else Color("#3a4966"),
+	_wall_toggle_btn = NeonStyle.make_button(
+		"%s: %s" % [I18n.t("train_wall_btn"), "ON" if _show_wall else "OFF"],
+		NeonStyle.NEON_GREEN if _show_wall else Color("#3a4966"),
 		Vector2(94, 26),
 		12
 	)
-	_overview_toggle_btn.pressed.connect(func():
+	_wall_toggle_btn.pressed.connect(func():
 		SfxManager.play("hover")
-		_toggle_overview_layer()
+		_show_wall = not _show_wall
+		_wall_toggle_btn.text = "%s: %s" % [I18n.t("train_wall_btn"), "ON" if _show_wall else "OFF"]
+		NeonStyle.apply_button_style(_wall_toggle_btn, NeonStyle.NEON_GREEN if _show_wall else Color("#3a4966"), 12)
+		_refresh_replay_wall_panel(_reconstruct_state(_cur_round_idx, _cur_step_idx))
 	)
-	top.add_child(_overview_toggle_btn)
+	top.add_child(_wall_toggle_btn)
 
 	_ai_toggle_btn = NeonStyle.make_button(
 		"%s: %s" % [I18n.t("replay_ai_toggle"), "ON" if _ai_enabled else "OFF"],
@@ -602,7 +706,7 @@ func _show_viewer() -> void:
 	)
 	top.add_child(close_b)
 
-	# Body Row: Left Table Arena (3D live replay + toggleable 2D overview) + Right Master AI Review Panel
+	# Body Row: Left 3D Table Arena + Right Master AI Review Panel
 	var body_hb := HBoxContainer.new()
 	body_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body_hb.add_theme_constant_override("separation", 6)
@@ -1062,6 +1166,17 @@ func _precache_round_states(round_idx: int) -> void:
 	var turns_taken: Array[int] = [0, 0, 0, 0]
 	var dora_inds: Array[int] = _to_int_array(rs.get("dora_indicators", []))
 	var wall_rem: int = int(rs.get("wall_remaining", 55 if pcount == 3 else 70))
+	var wall_tiles: Array[int] = _to_int_array(rs.get("wall", []))
+	var dead_wall_tiles: Array[int] = _to_int_array(rs.get("dead_wall", []))
+	var has_full_wall: bool = not wall_tiles.is_empty()
+	var steps: Array = r["steps"]
+	if not has_full_wall:
+		for back_i in range(steps.size() - 1, -1, -1):
+			var bev: Dictionary = steps[back_i]
+			if str(bev.get("event", "")) == "draw" and not bev.has("tenpai") and not bool(bev.get("rinshan", false)):
+				var btid := int(bev.get("tile", -1))
+				if btid >= 0:
+					wall_tiles.append(btid)
 	var rsticks: int = int(rs.get("riichi_sticks", 0))
 	var drawn_seat := -1
 	var drawn_tile := -1
@@ -1087,6 +1202,9 @@ func _precache_round_states(round_idx: int) -> void:
 		"honba": honba,
 		"riichi_sticks": rsticks,
 		"wall_remaining": wall_rem,
+		"wall": wall_tiles.duplicate(),
+		"dead_wall": dead_wall_tiles.duplicate(),
+		"has_full_wall": has_full_wall,
 		"dora_indicators": dora_inds,
 		"scores": scores,
 		"ranks": ranks,
@@ -1113,7 +1231,6 @@ func _precache_round_states(round_idx: int) -> void:
 	}
 	_round_states.append(st0)
 
-	var steps: Array = r["steps"]
 	for idx in range(steps.size()):
 		var ev: Dictionary = steps[idx]
 		var etype := str(ev.get("event", ""))
@@ -1127,6 +1244,19 @@ func _precache_round_states(round_idx: int) -> void:
 					var sh: Array[int] = (hands[s] as Array[int]).duplicate()
 					sh.append(tid)
 					hands[s] = sh
+				if not bool(ev.get("rinshan", false)) and not wall_tiles.is_empty():
+					if wall_tiles[-1] == tid:
+						wall_tiles.pop_back()
+					else:
+						var wi_found := -1
+						for wi in range(wall_tiles.size() - 1, -1, -1):
+							if wall_tiles[wi] == tid:
+								wi_found = wi
+								break
+						if wi_found >= 0:
+							wall_tiles.remove_at(wi_found)
+						else:
+							wall_tiles.pop_back()
 				turn_seat = s
 				drawn_seat = s
 				drawn_tile = tid
@@ -1333,6 +1463,9 @@ func _precache_round_states(round_idx: int) -> void:
 			"honba": honba,
 			"riichi_sticks": rsticks,
 			"wall_remaining": wall_rem,
+			"wall": wall_tiles.duplicate(),
+			"dead_wall": dead_wall_tiles.duplicate(),
+			"has_full_wall": has_full_wall,
 			"dora_indicators": dora_inds,
 			"scores": scores,
 			"ranks": ranks,
@@ -1362,6 +1495,17 @@ func _build_step0_state(round_idx: int) -> Dictionary:
 	var r: Dictionary = _rounds[round_idx]
 	var rs: Dictionary = r["start"]
 	var pcount: int = int(rs.get("player_count", 4))
+	var wall0: Array[int] = _to_int_array(rs.get("wall", []))
+	var dw0: Array[int] = _to_int_array(rs.get("dead_wall", []))
+	var has_fw := not wall0.is_empty()
+	if not has_fw:
+		var steps0: Array = r["steps"]
+		for bi in range(steps0.size() - 1, -1, -1):
+			var bev0: Dictionary = steps0[bi]
+			if str(bev0.get("event", "")) == "draw" and not bev0.has("tenpai") and not bool(bev0.get("rinshan", false)):
+				var btid0 := int(bev0.get("tile", -1))
+				if btid0 >= 0:
+					wall0.append(btid0)
 	var scores: Array[int] = _to_int_array(rs.get("scores", [25000, 25000, 25000, 25000]))
 	var hands: Array = []
 	var raw_hands: Array = rs.get("hands", [])
@@ -1377,6 +1521,9 @@ func _build_step0_state(round_idx: int) -> Dictionary:
 		"honba": int(rs.get("honba", 0)),
 		"riichi_sticks": int(rs.get("riichi_sticks", 0)),
 		"wall_remaining": int(rs.get("wall_remaining", 55 if pcount == 3 else 70)),
+		"wall": wall0,
+		"dead_wall": dw0,
+		"has_full_wall": has_fw,
 		"dora_indicators": _to_int_array(rs.get("dora_indicators", [])),
 		"scores": scores,
 		"ranks": _compute_live_ranks(scores, pcount),
@@ -1419,15 +1566,6 @@ func _seat_name(seat: int) -> String:
 		return str(names_d.get(I18n.current_locale, names_d.get("zh_CN", "P%d" % (seat + 1))))
 	return "%s%d" % [I18n.t("ai_tag"), seat + 1]
 
-func _register_hl_tile(tr: TextureRect, tid: int) -> void:
-	if tid < 0:
-		return
-	_hl_tile_nodes.append({
-		"node": tr,
-		"type": tid >> 2,
-		"base_mod": tr.modulate,
-	})
-
 func _tile_icon(tid: int, aka: bool, sz: Vector2, dim: bool = false, hl: bool = false) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.texture = TileAtlas.get_hand_tex(tid, aka)
@@ -1452,103 +1590,7 @@ func _tile_back_icon(sz: Vector2, hl: bool = false) -> TextureRect:
 		tr.modulate = Color(1.18, 1.18, 0.90, 1.0)
 	return tr
 
-func _make_marked_hand_tile(tid: int, aka: bool, sz: Vector2, is_drawn: bool, mark_best: bool, mark_actual: bool, hover_enabled: bool = false) -> Control:
-	var ctrl: Control
-	if not mark_best and not mark_actual:
-		ctrl = _tile_icon(tid, aka, sz, false, is_drawn)
-	else:
-		var holder := Control.new()
-		holder.custom_minimum_size = sz + Vector2(2, 4)
-		var border_col := NeonStyle.NEON_CYAN if mark_best else NeonStyle.NEON_CRIMSON
-		var bg := ColorRect.new()
-		bg.color = Color(border_col.r, border_col.g, border_col.b, 0.90)
-		bg.position = Vector2(0, 0)
-		bg.size = sz + Vector2(2, 4)
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(bg)
-		var ic := _tile_icon(tid, aka, sz, false, is_drawn or mark_best)
-		ic.position = Vector2(1, 2)
-		ic.size = sz
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(ic)
-		if mark_best:
-			var bar_top := ColorRect.new()
-			bar_top.color = NeonStyle.NEON_AMBER
-			bar_top.position = Vector2(0, 0)
-			bar_top.size = Vector2(sz.x + 2, 2)
-			bar_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			holder.add_child(bar_top)
-		ctrl = holder
-	if hover_enabled:
-		ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
-		var ttype := tid >> 2
-		ctrl.mouse_entered.connect(func() -> void: _set_hover_tile_type(ttype))
-		ctrl.mouse_exited.connect(func() -> void: _set_hover_tile_type(-1))
-	return ctrl
-
-func _make_river_tile(d: Dictionary, aka: bool, is_latest: bool) -> Control:
-	var tid := int(d["tile_id"])
-	var is_called := bool(d.get("called", false))
-	var is_riichi := bool(d.get("is_riichi_tile", false))
-	var is_tsumogiri := bool(d.get("is_tsumogiri", false))
-	var sz := Vector2(15, 21)
-
-	var ic := _tile_icon(tid, aka, sz, false, false)
-	if is_called:
-		ic.modulate = Color(0.45, 0.48, 0.56, 0.68)
-	elif is_tsumogiri:
-		ic.modulate = Color(0.73, 0.77, 0.85, 0.94)
-	else:
-		ic.modulate = Color(1.0, 1.0, 1.0, 1.0)
-
-	var tip := I18n.t("replay_tsumogiri_tip") if is_tsumogiri else I18n.t("replay_tedashi_tip")
-	if is_riichi:
-		tip += " · " + I18n.t("act_riichi")
-	ic.tooltip_text = tip
-	ic.mouse_filter = Control.MOUSE_FILTER_PASS
-	_register_hl_tile(ic, tid)
-
-	if not is_riichi and not is_latest:
-		return ic
-
-	var holder := Control.new()
-	holder.custom_minimum_size = sz + Vector2(2, 2)
-	holder.tooltip_text = tip
-	holder.mouse_filter = Control.MOUSE_FILTER_PASS
-
-	var frame := ColorRect.new()
-	frame.position = Vector2.ZERO
-	frame.size = sz + Vector2(2, 2)
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if is_riichi:
-		frame.color = Color("#ff3b6b")
-	else:
-		frame.color = Color("#ffe26a")
-	holder.add_child(frame)
-
-	ic.position = Vector2(1, 1)
-	ic.size = sz
-	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(ic)
-
-	if is_riichi:
-		var top_bar := ColorRect.new()
-		top_bar.color = NeonStyle.NEON_AMBER
-		top_bar.position = Vector2(0, 0)
-		top_bar.size = Vector2(sz.x + 2, 2)
-		top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(top_bar)
-	if is_latest:
-		var bot_bar := ColorRect.new()
-		bot_bar.color = NeonStyle.NEON_CYAN
-		bot_bar.position = Vector2(0, sz.y)
-		bot_bar.size = Vector2(sz.x + 2, 2)
-		bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.add_child(bot_bar)
-
-	return holder
-
-func _make_meld_strip(m: Dictionary, seat: int, pcount: int, aka: bool, sz: Vector2 = Vector2(14, 20), register_hl: bool = true) -> Control:
+func _make_meld_strip(m: Dictionary, seat: int, pcount: int, aka: bool, sz: Vector2 = Vector2(14, 20), _register_hl: bool = false) -> Control:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 1)
 	var mtype := str(m.get("type", ""))
@@ -1566,8 +1608,6 @@ func _make_meld_strip(m: Dictionary, seat: int, pcount: int, aka: bool, sz: Vect
 			var ic := _tile_icon(mti, aka, sz)
 			ic.tooltip_text = I18n.t("act_kan")
 			ic.mouse_filter = Control.MOUSE_FILTER_PASS
-			if register_hl:
-				_register_hl_tile(ic, mti)
 			hb.add_child(ic)
 		var b3 := _tile_back_icon(sz)
 		b3.tooltip_text = I18n.t("act_kan")
@@ -1592,8 +1632,6 @@ func _make_meld_strip(m: Dictionary, seat: int, pcount: int, aka: bool, sz: Vect
 	for mt in mtiles:
 		var mti := int(mt)
 		var ic := _tile_icon(mti, aka, sz)
-		if register_hl:
-			_register_hl_tile(ic, mti)
 		if mti == ctid:
 			var wrap := Control.new()
 			wrap.custom_minimum_size = sz + Vector2(0, 2)
@@ -1622,132 +1660,6 @@ func _is_seat_revealed_at_end(st: Dictionary, seat: int) -> bool:
 		if int(rh.get("seat", -1)) == seat:
 			return true
 	return false
-
-func _build_seat_strip(st: Dictionary, seat: int, compact: bool, analysis: Dictionary = {}) -> Control:
-	var aka: bool = bool(st["aka"])
-	var dealer: int = int(st["dealer"])
-	var pcount: int = int(st["player_count"])
-	var wind := (seat - dealer + pcount) % pcount
-	var tsz := Vector2(15, 21) if compact else Vector2(22, 30)
-
-	var card := PanelContainer.new()
-	var is_turn := (int(st["drawn_seat"]) == seat)
-	var is_focused_seat := _ai_enabled and (seat == _player_seat())
-	var border_col := NeonStyle.NEON_AMBER if is_turn else (NeonStyle.NEON_MAGENTA if is_focused_seat else Color("#27463c"))
-	card.add_theme_stylebox_override(
-		"panel",
-		NeonStyle.panel(border_col, Color("#0a1a16", 0.92), 1, 5)
-	)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 3)
-	card.add_child(vb)
-
-	var hdr := HBoxContainer.new()
-	hdr.add_theme_constant_override("separation", 6)
-	vb.add_child(hdr)
-
-	if seat == dealer:
-		var dl := Label.new()
-		dl.text = "[%s]" % I18n.t("replay_dealer_tag")
-		NeonStyle.apply_label(dl, 11, NeonStyle.NEON_AMBER)
-		hdr.add_child(dl)
-
-	var nl := Label.new()
-	nl.text = "[%s] %s" % [I18n.t("wind_%d" % wind), _seat_name(seat)]
-	NeonStyle.apply_label(nl, 12, NeonStyle.NEON_AMBER if is_turn else NeonStyle.TEXT_MAIN)
-	hdr.add_child(nl)
-
-	var sc_l := Label.new()
-	sc_l.text = str(int(st["scores"][seat]))
-	NeonStyle.apply_label(sc_l, 12, NeonStyle.NEON_CYAN)
-	hdr.add_child(sc_l)
-
-	var rank := int(st["ranks"][seat])
-	var rank_col := NeonStyle.NEON_AMBER if rank == 1 else (NeonStyle.NEON_CYAN if rank == 2 else (NeonStyle.NEON_CRIMSON if rank == pcount else NeonStyle.TEXT_MAIN))
-	var rank_l := Label.new()
-	rank_l.text = I18n.t("replay_rank_fmt", {"n": rank})
-	NeonStyle.apply_label(rank_l, 11, rank_col)
-	hdr.add_child(rank_l)
-
-	if bool(st["is_riichi"][seat]):
-		var rl := Label.new()
-		rl.text = I18n.t("act_riichi")
-		NeonStyle.apply_label(rl, 12, NeonStyle.NEON_CRIMSON)
-		hdr.add_child(rl)
-
-	var turn_l := Label.new()
-	turn_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	turn_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	turn_l.text = I18n.t("replay_turn_fmt", {"n": int(st["turns_taken"][seat])})
-	NeonStyle.apply_label(turn_l, 11, NeonStyle.TEXT_DIM)
-	hdr.add_child(turn_l)
-
-	# Determine AI optimal & actual tile highlight on this seat's active hand
-	var hl_best_tid := -1
-	var hl_actual_tid := -1
-	if _ai_enabled and bool(analysis.get("valid", false)) and int(analysis.get("seat", -1)) == seat and str(analysis.get("kind", "")) == "self" and not bool(analysis.get("is_review_prev", false)):
-		var best_c: Dictionary = analysis["best"]
-		hl_best_tid = int(best_c.get("tile_id", -1))
-		if not bool(analysis.get("is_best", true)):
-			var act_d: Dictionary = analysis["actual"]
-			hl_actual_tid = int(act_d.get("tile_id", -1))
-
-	var hand_flow := HBoxContainer.new()
-	hand_flow.add_theme_constant_override("separation", 1)
-	vb.add_child(hand_flow)
-	var h: Array = st["hands"][seat]
-	var dt := int(st["drawn_tile"]) if int(st["drawn_seat"]) == seat else -1
-	var pov_seat := _player_seat()
-	var reveal_hand := _reveal_all_hands or (seat == pov_seat) or _is_seat_revealed_at_end(st, seat)
-	var skipped_drawn := false
-	for tid in h:
-		var ti := int(tid)
-		if ti == dt and not skipped_drawn:
-			skipped_drawn = true
-			continue
-		if reveal_hand:
-			hand_flow.add_child(_make_marked_hand_tile(ti, aka, tsz, false, ti == hl_best_tid, ti == hl_actual_tid, true))
-		else:
-			hand_flow.add_child(_tile_back_icon(tsz, false))
-	if skipped_drawn:
-		var g := Control.new(); g.custom_minimum_size = Vector2(4, 1); hand_flow.add_child(g)
-		if reveal_hand:
-			hand_flow.add_child(_make_marked_hand_tile(dt, aka, tsz, true, dt == hl_best_tid, dt == hl_actual_tid, true))
-		else:
-			hand_flow.add_child(_tile_back_icon(tsz, true))
-	for m in st["melds"][seat]:
-		var mg := Control.new(); mg.custom_minimum_size = Vector2(5, 1); hand_flow.add_child(mg)
-		hand_flow.add_child(_make_meld_strip(m, seat, pcount, aka, Vector2(14, 20), true))
-	var seat_kitas: Array = st["kitas"][seat]
-	if not seat_kitas.is_empty():
-		var kg := Control.new(); kg.custom_minimum_size = Vector2(5, 1); hand_flow.add_child(kg)
-		var kl := Label.new()
-		kl.text = I18n.t("replay_kita_tag", {"n": seat_kitas.size()})
-		NeonStyle.apply_label(kl, 11, NeonStyle.NEON_CYAN)
-		hand_flow.add_child(kl)
-		for kt in seat_kitas:
-			var k_ic := _tile_icon(int(kt), aka, Vector2(14, 20))
-			_register_hl_tile(k_ic, int(kt))
-			hand_flow.add_child(k_ic)
-
-	# River strip (compact wrap of up to 18 tiles across rows)
-	var riv_vb := VBoxContainer.new()
-	riv_vb.add_theme_constant_override("separation", 1)
-	vb.add_child(riv_vb)
-	var riv: Array = st["discards"][seat]
-	var latest_s := int(st["last_discard_seat"])
-	var latest_i := int(st["last_discard_idx"])
-	var cur_row: HBoxContainer = null
-	for i in range(riv.size()):
-		if i % 6 == 0:
-			cur_row = HBoxContainer.new()
-			cur_row.add_theme_constant_override("separation", 1)
-			riv_vb.add_child(cur_row)
-		var d: Dictionary = riv[i]
-		var is_latest := (seat == latest_s and i == latest_i)
-		cur_row.add_child(_make_river_tile(d, aka, is_latest))
-
-	return card
 
 func _build_ai_panel(parent: Control) -> void:
 	_ai_panel = PanelContainer.new()
@@ -1941,16 +1853,7 @@ func _jump_decision(direction: int) -> void:
 	_render_board()
 
 func _format_cand_label(cand: Dictionary, aka: bool) -> String:
-	var act := str(cand.get("action", "discard"))
-	var tid := int(cand.get("tile_id", -1))
-	var act_txt := I18n.t("replay_ai_act_" + act)
-	if act == "skip":
-		return act_txt
-	if act == "kita":
-		return act_txt
-	if tid >= 0:
-		return "%s %s" % [act_txt, MahjongTile.code_of(tid, aka)]
-	return act_txt
+	return NeonStyle.format_ai_cand_label(cand, aka)
 
 func _grade_color(grade: String) -> Color:
 	match grade:
@@ -2104,187 +2007,6 @@ func _render_ai_analysis(analysis: Dictionary) -> void:
 		bar_fill.anchor_bottom = 1.0
 		bar_fill.anchor_right = clampf(prob, 0.015, 1.0)
 		bar_bg.add_child(bar_fill)
-
-func _set_hover_tile_type(tile_type: int) -> void:
-	if _hovered_tile_type == tile_type:
-		return
-	_hovered_tile_type = tile_type
-	for entry in _hl_tile_nodes:
-		var node: TextureRect = entry["node"]
-		if not is_instance_valid(node):
-			continue
-		if tile_type >= 0 and int(entry["type"]) == tile_type:
-			node.modulate = Color(1.55, 1.42, 0.65, 1.0)
-		else:
-			node.modulate = entry["base_mod"]
-	_refresh_wait_bar(tile_type)
-
-func _refresh_wait_bar(hover_discard_type: int) -> void:
-	if _wait_bar == null or not is_instance_valid(_wait_bar):
-		return
-	for c in _wait_bar.get_children():
-		c.queue_free()
-	_wait_bar.visible = false
-
-	if _last_st.is_empty() or not _last_st["round_result"].is_empty():
-		return
-
-	var pcount: int = int(_last_st["player_count"])
-	var aka: bool = bool(_last_st["aka"])
-	var pov_seat := _player_seat()
-	if pov_seat < 0 or pov_seat >= pcount:
-		return
-
-	var raw_h: Array = _last_st["hands"][pov_seat]
-	var melds_s: Array = _last_st["melds"][pov_seat]
-	var m_cnt := melds_s.size()
-	var target_len := 13 - 3 * m_cnt
-
-	var h_ids: Array[int] = []
-	for tid in raw_h:
-		h_ids.append(int(tid))
-
-	var preview_tid := -1
-	if h_ids.size() == target_len:
-		pass
-	elif h_ids.size() == target_len + 1 and hover_discard_type >= 0:
-		var rem_idx := -1
-		for i in range(h_ids.size()):
-			if (h_ids[i] >> 2) == hover_discard_type:
-				rem_idx = i
-				break
-		if rem_idx < 0:
-			return
-		preview_tid = h_ids[rem_idx]
-		h_ids.remove_at(rem_idx)
-	else:
-		return
-
-	var waits := ShantenCalc.get_tenpai_waits(MahjongTile.counts34_from_ids(h_ids), m_cnt)
-	if waits.is_empty():
-		return
-
-	# Count all tiles visible to POV seat (dora indicators, uncalled discards, melds, kitas, POV hand)
-	var visible: Array[int] = []
-	visible.resize(34)
-	visible.fill(0)
-	for ind in _last_st["dora_indicators"]:
-		var it := int(ind) >> 2
-		if it >= 0 and it < 34:
-			visible[it] += 1
-	for s in range(pcount):
-		for d in _last_st["discards"][s]:
-			if not bool(d.get("called", false)):
-				var dt := int(d["tile_id"]) >> 2
-				if dt >= 0 and dt < 34:
-					visible[dt] += 1
-		for m in _last_st["melds"][s]:
-			for mt in m.get("tiles", []):
-				var mtt := int(mt) >> 2
-				if mtt >= 0 and mtt < 34:
-					visible[mtt] += 1
-		for kt in _last_st["kitas"][s]:
-			var ktt := int(kt) >> 2
-			if ktt >= 0 and ktt < 34:
-				visible[ktt] += 1
-	for htid in raw_h:
-		var htt := int(htid) >> 2
-		if htt >= 0 and htt < 34:
-			visible[htt] += 1
-
-	# Furiten check against POV seat's post-discard state
-	var rf_arr: Array = _last_st.get("riichi_furiten", [false, false, false, false])
-	var tf_arr: Array = _last_st.get("temp_furiten", [false, false, false, false])
-	var riichi_furi: bool = bool(rf_arr[pov_seat]) if pov_seat < rf_arr.size() else false
-	var temp_furi: bool = bool(tf_arr[pov_seat]) if pov_seat < tf_arr.size() else false
-	var is_furiten := false
-	if preview_tid >= 0:
-		is_furiten = MatchEngine.is_post_discard_furiten(h_ids, m_cnt, _last_st["discards"][pov_seat], preview_tid, riichi_furi)
-	else:
-		is_furiten = temp_furi or MatchEngine.is_post_discard_furiten(h_ids, m_cnt, _last_st["discards"][pov_seat], -1, riichi_furi)
-
-	var flow := HFlowContainer.new()
-	flow.add_theme_constant_override("h_separation", 8)
-	flow.add_theme_constant_override("v_separation", 3)
-	_wait_bar.add_child(flow)
-
-	if preview_tid >= 0:
-		var pre_hb := HBoxContainer.new()
-		pre_hb.add_theme_constant_override("separation", 3)
-		pre_hb.add_child(_tile_icon(preview_tid, aka, Vector2(15, 21)))
-		var arr_l := Label.new()
-		arr_l.text = "→"
-		NeonStyle.apply_label(arr_l, 12, NeonStyle.NEON_AMBER)
-		pre_hb.add_child(arr_l)
-		flow.add_child(pre_hb)
-
-	var title_l := Label.new()
-	title_l.text = I18n.t("wait_hint") + ":"
-	NeonStyle.apply_label(title_l, 12, NeonStyle.NEON_CYAN)
-	flow.add_child(title_l)
-
-	var dealer := int(_last_st["dealer"])
-	var seat_w := (pov_seat - dealer + pcount) % pcount
-	var riichi_flag := bool(_last_st["is_riichi"][pov_seat])
-	var local_kitas: Array = _last_st["kitas"][pov_seat]
-	var kuitan_flag := bool(_last_st.get("kuitan", true))
-
-	for wt in waits:
-		var item := HBoxContainer.new()
-		item.add_theme_constant_override("separation", 2)
-		var icon := TextureRect.new()
-		icon.texture = TileAtlas.get_hand_tex_by_code(MahjongTile.type_code(wt))
-		icon.custom_minimum_size = Vector2(17, 24)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		item.add_child(icon)
-
-		var test_tid: int = int(wt) * 4 + 1
-		var test_h: Array[int] = h_ids.duplicate()
-		test_h.append(test_tid)
-		var ron_eval := HandEval.evaluate(test_h, melds_s, test_tid, {
-			"is_tsumo": false,
-			"seat_wind": seat_w,
-			"round_wind": int(_last_st["round_wind"]),
-			"is_riichi": riichi_flag,
-			"is_double_riichi": false,
-			"is_ippatsu": false,
-			"is_haitei": false,
-			"is_houtei": false,
-			"is_rinshan": false,
-			"is_chankan": false,
-			"is_tenhou": false,
-			"is_chiihou": false,
-			"dora_indicators": [],
-			"ura_dora_indicators": [],
-			"kuitan_allowed": kuitan_flag,
-			"aka_dora_enabled": aka,
-			"is_sanma": (pcount == 3),
-			"kita_tiles": local_kitas,
-		})
-		var has_ron_yaku := bool(ron_eval.get("valid", false))
-		var rem := maxi(0, 4 - visible[wt])
-		var left_txt := I18n.t("wait_left", {"n": rem})
-
-		var cnt_l := Label.new()
-		if not has_ron_yaku:
-			icon.modulate = Color(0.74, 0.70, 0.76, 1.0)
-			cnt_l.text = "%s[%s]" % [left_txt, I18n.t("no_yaku_warn")]
-			NeonStyle.apply_label(cnt_l, 11, NeonStyle.NEON_CRIMSON)
-		else:
-			cnt_l.text = left_txt
-			NeonStyle.apply_label(cnt_l, 11, NeonStyle.NEON_AMBER if rem > 0 else NeonStyle.TEXT_DIM)
-		item.add_child(cnt_l)
-		flow.add_child(item)
-
-	if is_furiten:
-		var flbl := Label.new()
-		flbl.text = "[%s]" % I18n.t("furiten_warn")
-		NeonStyle.apply_label(flbl, 12, NeonStyle.NEON_CRIMSON)
-		flow.add_child(flbl)
-
-	_wait_bar.visible = true
 
 func _build_settlement_card(st: Dictionary) -> Control:
 	var rr: Dictionary = st["round_result"]
@@ -2521,16 +2243,6 @@ func _replay_seat_characters(pcount: int) -> Array[CharacterProfile]:
 		out.append(prof)
 	return out
 
-func _toggle_overview_layer() -> void:
-	_overview_open = not _overview_open
-	if _overview_toggle_btn != null and is_instance_valid(_overview_toggle_btn):
-		_overview_toggle_btn.text = "%s: %s" % [I18n.t("replay_overview_toggle"), "ON" if _overview_open else "OFF"]
-		NeonStyle.apply_button_style(_overview_toggle_btn, NeonStyle.NEON_CYAN if _overview_open else Color("#3a4966"), 12)
-	if _overview_layer != null and is_instance_valid(_overview_layer):
-		_overview_layer.visible = _overview_open
-	if _overview_open and _overview_dirty and not _last_st.is_empty():
-		_render_overview_board(_last_st, _last_analysis)
-
 func _layout_3d_stage() -> void:
 	if _live_3d_container == null or not is_instance_valid(_live_3d_container):
 		return
@@ -2629,13 +2341,84 @@ func _build_arena_views() -> void:
 	)
 	_stage_pivot.add_child(_replay_result_peek_btn)
 
-	# Cover Layer: Existing 2D Overview Board (toggled by top-right button)
-	_overview_layer = PanelContainer.new()
-	_overview_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_overview_layer.visible = _overview_open
-	_overview_layer.z_index = 30
-	_overview_layer.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#2a4d42"), Color("#0f2e24", 0.99), 1, 6))
-	_arena_stack.add_child(_overview_layer)
+	# Draggable Wall Inspector Panel (same design as Training Mode)
+	_replay_wall_panel = PanelContainer.new()
+	_replay_wall_panel.position = Vector2(534, 8)
+	_replay_wall_panel.custom_minimum_size = Vector2(322, 0)
+	_replay_wall_panel.size = Vector2(322, 64)
+	_replay_wall_panel.visible = false
+	_replay_wall_panel.z_index = 18
+	_replay_wall_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_GREEN, Color("#0a1622", 0.92), 2, 6))
+	_stage_pivot.add_child(_replay_wall_panel)
+
+	var rwall_vb := VBoxContainer.new()
+	rwall_vb.add_theme_constant_override("separation", 4)
+	_replay_wall_panel.add_child(rwall_vb)
+
+	var rwall_hdr := HBoxContainer.new()
+	rwall_hdr.add_theme_constant_override("separation", 6)
+	rwall_hdr.mouse_default_cursor_shape = Control.CURSOR_MOVE
+	rwall_vb.add_child(rwall_hdr)
+
+	var drag_state := {"dragging": false, "offset": Vector2.ZERO}
+	rwall_hdr.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				drag_state["dragging"] = true
+				drag_state["offset"] = _stage_pivot.get_local_mouse_position() - _replay_wall_panel.position
+			else:
+				drag_state["dragging"] = false
+		elif ev is InputEventMouseMotion and bool(drag_state["dragging"]):
+			var target_pos: Vector2 = _stage_pivot.get_local_mouse_position() - (drag_state["offset"] as Vector2)
+			target_pos.x = clampf(target_pos.x, 0.0, maxf(0.0, 960.0 - _replay_wall_panel.size.x))
+			target_pos.y = clampf(target_pos.y, 0.0, maxf(0.0, 540.0 - _replay_wall_panel.size.y))
+			_replay_wall_panel.position = target_pos
+	)
+
+	var rw_pip := ColorRect.new()
+	rw_pip.custom_minimum_size = Vector2(4, 10)
+	rw_pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rw_pip.color = NeonStyle.NEON_GREEN
+	rw_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rwall_hdr.add_child(rw_pip)
+
+	_replay_wall_title_lbl = Label.new()
+	_replay_wall_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_replay_wall_title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_replay_wall_title_lbl, 12, NeonStyle.NEON_GREEN)
+	rwall_hdr.add_child(_replay_wall_title_lbl)
+
+	var next_pill := PanelContainer.new()
+	next_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var nsb := NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#24190a", 0.92), 1, 2)
+	nsb.content_margin_left = 5
+	nsb.content_margin_right = 5
+	next_pill.add_theme_stylebox_override("panel", nsb)
+	rwall_hdr.add_child(next_pill)
+
+	_replay_wall_next_lbl = Label.new()
+	_replay_wall_next_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_replay_wall_next_lbl, 12, NeonStyle.NEON_AMBER)
+	next_pill.add_child(_replay_wall_next_lbl)
+
+	_replay_wall_grid = GridContainer.new()
+	_replay_wall_grid.columns = 18
+	_replay_wall_grid.add_theme_constant_override("h_separation", 1)
+	_replay_wall_grid.add_theme_constant_override("v_separation", 1)
+	rwall_vb.add_child(_replay_wall_grid)
+
+	var rw_div := ColorRect.new()
+	rw_div.custom_minimum_size = Vector2(0, 1)
+	rw_div.color = Color("#243d52")
+	rwall_vb.add_child(rw_div)
+
+	_replay_wall_dead_row = HBoxContainer.new()
+	_replay_wall_dead_row.add_theme_constant_override("separation", 3)
+	rwall_vb.add_child(_replay_wall_dead_row)
+
+	_replay_wall_dead_row2 = HBoxContainer.new()
+	_replay_wall_dead_row2.add_theme_constant_override("separation", 3)
+	rwall_vb.add_child(_replay_wall_dead_row2)
 
 	_layout_3d_stage.call_deferred()
 
@@ -2749,49 +2532,6 @@ func _build_replay_seat_huds() -> void:
 		bp.add_child(bl)
 		_replay_seat_bubbles.append(bp)
 		_replay_seat_bubble_lbls.append(bl)
-
-func _get_bookmark_tex(top_col: Color, body_col: Color, border_col: Color, sz: Vector2i) -> ImageTexture:
-	var key := "%s:%s:%s:%dx%d" % [top_col.to_html(false), body_col.to_html(false), border_col.to_html(false), sz.x, sz.y]
-	if _bookmark_tex_cache.has(key):
-		return _bookmark_tex_cache[key]
-	var w := sz.x
-	var h := sz.y
-	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	im.fill(Color(0, 0, 0, 0))
-	var notch_h := maxi(5, h / 5)
-	var mid_x := float(w - 1) * 0.5
-	for y in range(h):
-		var notch_half_w := 0.0
-		if y >= h - notch_h:
-			var t := float(y - (h - notch_h)) / float(maxi(1, notch_h - 1))
-			notch_half_w = t * (float(w) * 0.34)
-		for x in range(w):
-			if (x == 0 or x == w - 1) and y == 0:
-				continue
-			if notch_half_w > 0.0 and absf(float(x) - mid_x) < notch_half_w:
-				continue
-			var is_edge := (x == 0 or x == w - 1 or y == 0)
-			if not is_edge and y >= h - notch_h - 1:
-				var next_t := float(y + 1 - (h - notch_h)) / float(maxi(1, notch_h - 1))
-				var next_hw := next_t * (float(w) * 0.34) if (y + 1 >= h - notch_h) else 0.0
-				if y == h - 1 or absf(float(x) - mid_x) < next_hw + 0.9 or (x == 1 or x == w - 2) and y == h - 1:
-					is_edge = true
-			if is_edge:
-				im.set_pixel(x, y, border_col)
-			elif y <= 3:
-				im.set_pixel(x, y, top_col)
-			else:
-				im.set_pixel(x, y, body_col)
-	var tex := ImageTexture.create_from_image(im)
-	_bookmark_tex_cache[key] = tex
-	return tex
-
-func _format_bookmark_pct(prob: float) -> String:
-	if prob <= 0.0:
-		return "0%"
-	if prob < 0.01:
-		return "<1%"
-	return "%d%%" % clampi(int(roundf(prob * 100.0)), 1, 100)
 
 func _highlight_replay_dora_tray(tile_type: int) -> void:
 	for entry in _replay_dora_entries:
@@ -2962,6 +2702,112 @@ func _sync_live_3d_view(st: Dictionary, analysis: Dictionary) -> void:
 	# 4. Refresh POV bottom hand + AI bookmarks + claim probability badges
 	_render_3d_player_hand_and_ai(st, analysis)
 	_sync_replay_round_result(st)
+	_refresh_replay_wall_panel(st)
+
+func _make_replay_wall_tile(tid: int, aka: bool, sz: Vector2, border_col: Color = Color(0, 0, 0, 0), tip: String = "", tint: Color = Color.WHITE) -> Control:
+	var tr := TextureRect.new()
+	tr.texture = TileAtlas.get_hand_tex(tid, aka) if tid >= 0 else TileAtlas.get_hand_tex_by_code("back")
+	tr.custom_minimum_size = sz
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.modulate = tint
+	if tip != "":
+		tr.tooltip_text = tip
+		tr.mouse_filter = Control.MOUSE_FILTER_PASS
+	else:
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if border_col.a <= 0.01:
+		return tr
+	var holder := Control.new()
+	holder.custom_minimum_size = sz
+	holder.tooltip_text = tip
+	holder.mouse_filter = Control.MOUSE_FILTER_PASS if tip != "" else Control.MOUSE_FILTER_IGNORE
+	tr.position = Vector2.ZERO
+	tr.size = sz
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tr)
+	var top_bar := ColorRect.new()
+	top_bar.color = border_col
+	top_bar.position = Vector2(0, 0)
+	top_bar.size = Vector2(sz.x, 2)
+	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(top_bar)
+	var bot_bar := ColorRect.new()
+	bot_bar.color = border_col
+	bot_bar.position = Vector2(0, sz.y - 2)
+	bot_bar.size = Vector2(sz.x, 2)
+	bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(bot_bar)
+	return holder
+
+func _refresh_replay_wall_panel(st: Dictionary) -> void:
+	if _replay_wall_panel == null:
+		return
+	_replay_wall_panel.visible = _show_wall
+	if not _show_wall or st.is_empty():
+		return
+
+	var aka: bool = bool(st.get("aka", true))
+	var wall_arr: Array = st.get("wall", [])
+	var dw_arr: Array = st.get("dead_wall", [])
+	var wall_rem: int = int(st.get("wall_remaining", wall_arr.size()))
+
+	_replay_wall_title_lbl.text = I18n.t("train_wall_title", {"n": wall_rem})
+	_replay_wall_next_lbl.text = I18n.t("train_wall_next")
+
+	for c in _replay_wall_grid.get_children():
+		_replay_wall_grid.remove_child(c)
+		c.queue_free()
+	for c in _replay_wall_dead_row.get_children():
+		_replay_wall_dead_row.remove_child(c)
+		c.queue_free()
+	for c in _replay_wall_dead_row2.get_children():
+		_replay_wall_dead_row2.remove_child(c)
+		c.queue_free()
+
+	var tsz := Vector2(16, 22)
+	var draw_idx := 0
+	for wi in range(wall_arr.size() - 1, -1, -1):
+		var tid: int = int(wall_arr[wi])
+		var is_next := (draw_idx == 0)
+		var bcol := NeonStyle.NEON_AMBER if is_next else Color(0, 0, 0, 0)
+		var tip := "#%d %s" % [draw_idx + 1, MahjongTile.code_of(tid, aka)]
+		if is_next:
+			tip = "%s · %s" % [I18n.t("train_wall_next"), tip]
+		_replay_wall_grid.add_child(_make_replay_wall_tile(tid, aka, tsz, bcol, tip))
+		draw_idx += 1
+
+	var dsz := Vector2(14, 19)
+	if not dw_arr.is_empty():
+		var r_lbl := Label.new()
+		r_lbl.text = I18n.t("train_wall_rinshan") + ":"
+		NeonStyle.apply_label(r_lbl, 12, NeonStyle.NEON_CYAN)
+		_replay_wall_dead_row.add_child(r_lbl)
+		for i in range(4):
+			var rtid: int = int(dw_arr[i]) if i < dw_arr.size() else -1
+			_replay_wall_dead_row.add_child(_make_replay_wall_tile(rtid, aka, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(rtid, aka) if rtid >= 0 else "?"))
+
+		var d_inds: Array = st.get("dora_indicators", [])
+		var cur_dora_cnt := maxi(1, d_inds.size())
+		if cur_dora_cnt < 5:
+			var k_lbl := Label.new()
+			k_lbl.text = " " + I18n.t("train_wall_kan_dora") + ":"
+			NeonStyle.apply_label(k_lbl, 12, NeonStyle.NEON_AMBER)
+			_replay_wall_dead_row.add_child(k_lbl)
+			for i in range(cur_dora_cnt, 5):
+				var d_idx := 4 + i
+				var dtid: int = int(dw_arr[d_idx]) if d_idx < dw_arr.size() else -1
+				_replay_wall_dead_row.add_child(_make_replay_wall_tile(dtid, aka, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(dtid, aka) if dtid >= 0 else "?", Color(0.78, 0.85, 0.96, 0.92)))
+
+		var u_lbl := Label.new()
+		u_lbl.text = I18n.t("train_wall_ura") + ":"
+		NeonStyle.apply_label(u_lbl, 12, NeonStyle.NEON_MAGENTA)
+		_replay_wall_dead_row2.add_child(u_lbl)
+		for i in range(5):
+			var u_idx := 9 + i
+			var utid: int = int(dw_arr[u_idx]) if u_idx < dw_arr.size() else -1
+			_replay_wall_dead_row2.add_child(_make_replay_wall_tile(utid, aka, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(utid, aka) if utid >= 0 else "?", Color(0.95, 0.82, 0.96, 0.95)))
 
 func _render_3d_player_hand_and_ai(st: Dictionary, analysis: Dictionary) -> void:
 	for c in _replay_hand_layer.get_children():
@@ -3159,7 +3005,7 @@ func _render_3d_ai_bookmarks(_st: Dictionary, analysis: Dictionary, tile_slots: 
 		bm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 		var rib := TextureRect.new()
-		rib.texture = _get_bookmark_tex(top_col, body_col, border_col, Vector2i(bw, bh))
+		rib.texture = NeonStyle.get_bookmark_tex(top_col, body_col, border_col, Vector2i(bw, bh))
 		rib.set_anchors_preset(Control.PRESET_FULL_RECT)
 		rib.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		rib.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3172,7 +3018,7 @@ func _render_3d_ai_bookmarks(_st: Dictionary, analysis: Dictionary, tile_slots: 
 			tag_prefix = "K" if I18n.current_locale == "en" else "杠"
 		elif act_name == "kita":
 			tag_prefix = "N" if I18n.current_locale == "en" else "北"
-		var pct_str := _format_bookmark_pct(prob)
+		var pct_str := NeonStyle.format_bookmark_pct(prob)
 		var lbl := Label.new()
 		lbl.text = "%s%s" % [tag_prefix, pct_str]
 		lbl.position = Vector2(0, 2)
@@ -3243,7 +3089,7 @@ func _render_3d_claim_bookmarks(_st: Dictionary, analysis: Dictionary) -> void:
 		card.add_child(hb)
 
 		var bm_ic := TextureRect.new()
-		bm_ic.texture = _get_bookmark_tex(bcol, Color("#12233d"), Color.WHITE if is_top else bcol, Vector2i(12, 16))
+		bm_ic.texture = NeonStyle.get_bookmark_tex(bcol, Color("#12233d"), Color.WHITE if is_top else bcol, Vector2i(12, 16))
 		bm_ic.custom_minimum_size = Vector2(12, 16)
 		bm_ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		bm_ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -3258,7 +3104,7 @@ func _render_3d_claim_bookmarks(_st: Dictionary, analysis: Dictionary) -> void:
 		hb.add_child(lbl)
 
 		var pl := Label.new()
-		pl.text = _format_bookmark_pct(prob)
+		pl.text = NeonStyle.format_bookmark_pct(prob)
 		NeonStyle.apply_label(pl, 12, Color("#fff3b0") if is_top else bcol)
 		hb.add_child(pl)
 
@@ -3467,9 +3313,6 @@ func _render_board() -> void:
 	if _arena == null:
 		return
 
-	_hl_tile_nodes.clear()
-	_hovered_tile_type = -1
-
 	var st := _reconstruct_state(_cur_round_idx, _cur_step_idx)
 	_last_st = st
 
@@ -3477,102 +3320,5 @@ func _render_board() -> void:
 	if _ai_enabled:
 		analysis = _analyzer.analyze_step(_cur_step_idx, _player_seat(), true)
 		_render_ai_analysis(analysis)
-	_last_analysis = analysis
 
 	_sync_live_3d_view(st, analysis)
-
-	if _overview_open:
-		_render_overview_board(st, analysis)
-	else:
-		_overview_dirty = true
-
-func _render_overview_board(st: Dictionary, analysis: Dictionary) -> void:
-	if _overview_layer == null or not is_instance_valid(_overview_layer):
-		return
-	for c in _overview_layer.get_children():
-		_overview_layer.remove_child(c)
-		c.queue_free()
-	_overview_dirty = false
-	_hl_tile_nodes.clear()
-	_hovered_tile_type = -1
-
-	var pcount: int = int(st["player_count"])
-	var aka: bool = bool(st["aka"])
-
-	var scroll := ScrollContainer.new()
-	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_overview_layer.add_child(scroll)
-
-	var main_vb := VBoxContainer.new()
-	main_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main_vb.add_theme_constant_override("separation", 4)
-	scroll.add_child(main_vb)
-
-	# Top info & Dora strip + last event callout
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 10)
-	main_vb.add_child(bar)
-
-	var round_title := I18n.t("round_fmt", {"wind": I18n.t("wind_%d" % int(st["round_wind"])), "num": int(st["round_index"]) + 1})
-	var honba_str := I18n.t("honba_fmt", {"n": int(st["honba"])})
-	var info_l := Label.new()
-	info_l.text = "%s %s  ·  %s  ·  %s %d" % [
-		round_title,
-		honba_str,
-		I18n.t("wall_left", {"n": int(st["wall_remaining"])}),
-		I18n.t("act_riichi"),
-		int(st["riichi_sticks"]),
-	]
-	NeonStyle.apply_label(info_l, 12, NeonStyle.NEON_AMBER)
-	bar.add_child(info_l)
-
-	var dora_l := Label.new()
-	dora_l.text = I18n.t("dora_label") + ":"
-	NeonStyle.apply_label(dora_l, 12, NeonStyle.NEON_CYAN)
-	bar.add_child(dora_l)
-	for ind in st["dora_indicators"]:
-		var dic := _tile_icon(int(ind), aka, Vector2(18, 25))
-		_register_hl_tile(dic, int(ind))
-		bar.add_child(dic)
-
-	var ev_l := Label.new()
-	ev_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ev_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ev_l.text = str(st["last_ev_text"])
-	NeonStyle.apply_label(ev_l, 12, Color.WHITE)
-	bar.add_child(ev_l)
-
-	# Middle Grid: Seat 2 Top, Left(3)/Right(1), Seat 0 Bottom
-	if pcount == 4:
-		var s2 := _build_seat_strip(st, 2, true, analysis)
-		main_vb.add_child(s2)
-
-	var mid_hb := HBoxContainer.new()
-	mid_hb.add_theme_constant_override("separation", 6)
-	mid_hb.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	main_vb.add_child(mid_hb)
-
-	var left_s := pcount - 1 # seat 3 in 4P, seat 2 in 3P
-	var s_left := _build_seat_strip(st, left_s, true, analysis)
-	s_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid_hb.add_child(s_left)
-
-	var s_right := _build_seat_strip(st, 1, true, analysis)
-	s_right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	mid_hb.add_child(s_right)
-
-	var s0 := _build_seat_strip(st, 0, false, analysis)
-	main_vb.add_child(s0)
-
-	# Compact Tenpai wait / furiten / no-yaku bar (live + discard-hover preview)
-	_wait_bar = PanelContainer.new()
-	_wait_bar.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0a1924", 0.94), 1, 5))
-	_wait_bar.visible = false
-	main_vb.add_child(_wait_bar)
-	_refresh_wait_bar(-1)
-
-	# Round-end settlement detail card (Yaku, Han/Fu, Ura-Dora, Tenpai reveal, Deltas)
-	if not st["round_result"].is_empty():
-		main_vb.add_child(_build_settlement_card(st))
