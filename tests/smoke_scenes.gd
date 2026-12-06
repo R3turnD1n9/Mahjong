@@ -245,7 +245,9 @@ func _ready() -> void:
 	if cmodal._skin_buttons.size() >= 2:
 		var skin_keys: Array = cmodal._skin_buttons.keys()
 		(cmodal._skin_buttons[skin_keys[1]] as Button).emit_signal("pressed")
-	if absf(cmodal._char_scroll_x - before_sx) > 0.5:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if absf(cmodal._char_scroll_x - before_sx) > 0.5 or absf(cmodal._char_slider.value - before_sx) > 0.5:
 		printerr("[FAIL] CharacterSelectModal scroll jumped on skin switch (%f -> %f)" % [before_sx, cmodal._char_scroll_x])
 		errs += 1
 	else:

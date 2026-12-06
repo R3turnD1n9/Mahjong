@@ -98,6 +98,7 @@ func _build_ui() -> void:
 
 	var info_box := VBoxContainer.new()
 	info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_box.clip_contents = true
 	info_box.add_theme_constant_override("separation", 8)
 	detail_row.add_child(info_box)
 
@@ -245,8 +246,9 @@ func _rebuild_skin_row(base_prof: CharacterProfile, active_skin_id: String) -> v
 		var sid := str(sk.get("id", ""))
 		var acc: Color = sk.get("accent_color", base_prof.accent_color)
 		var is_sel := (sid == active_skin_id)
-		var sbtn := NeonStyle.make_button(base_prof.get_skin_display_name(sid), acc if is_sel else Color("#4a5b7a"), Vector2(96, 26), 12)
+		var sbtn := NeonStyle.make_button(base_prof.get_skin_display_name(sid), acc if is_sel else Color("#4a5b7a"), Vector2(64, 26), 12)
 		sbtn.focus_mode = Control.FOCUS_NONE
+		sbtn.clip_text = true
 		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sbtn.pressed.connect(func():
 			SfxManager.play("clack")
@@ -353,8 +355,10 @@ func _sync_slider_range() -> void:
 	if not is_instance_valid(_char_viewport) or not is_instance_valid(_char_cards_box) or not is_instance_valid(_char_slider):
 		return
 	var total_w := _char_cards_box.get_combined_minimum_size().x
-	_char_cards_box.size = Vector2(total_w, _char_viewport.size.y)
 	var view_w := _char_viewport.size.x
+	if total_w <= 1.0 or view_w <= 1.0:
+		return
+	_char_cards_box.size = Vector2(total_w, _char_viewport.size.y)
 	var max_scroll := maxf(0.0, total_w - view_w)
 	_char_slider.max_value = maxf(1.0, max_scroll)
 	_char_slider.editable = max_scroll > 1.0
