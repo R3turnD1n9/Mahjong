@@ -19,7 +19,8 @@ var _skin_row: HBoxContainer
 var _skin_lbl: Label
 var _skin_btns_box: HBoxContainer
 var _skin_buttons: Dictionary = {}
-var _char_scroll: ScrollContainer
+var _char_viewport: Control
+var _char_scroll_x: float = 0.0
 var _char_slider: HSlider
 var _syncing_slider: bool = false
 var _char_cards_box: HBoxContainer
@@ -132,35 +133,20 @@ func _build_ui() -> void:
 	_skin_btns_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_skin_row.add_child(_skin_btns_box)
 
-	# Bottom character cards carousel + draggable horizontal slider bar
-	_char_scroll = ScrollContainer.new()
-	_char_scroll.custom_minimum_size = Vector2(0, 86)
-	_char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	_char_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	var hsb := _char_scroll.get_h_scroll_bar()
-	if hsb != null:
-		hsb.modulate = Color(1, 1, 1, 0)
-		hsb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var empty_sb := StyleBoxEmpty.new()
-		hsb.add_theme_stylebox_override("scroll", empty_sb)
-		hsb.add_theme_stylebox_override("grabber", empty_sb)
-		hsb.add_theme_stylebox_override("grabber_highlight", empty_sb)
-		hsb.add_theme_stylebox_override("grabber_pressed", empty_sb)
-		hsb.value_changed.connect(func(v: float):
-			if not _syncing_slider and is_instance_valid(_char_slider):
-				_syncing_slider = true
-				_char_slider.set_value_no_signal(v)
-				_syncing_slider = false
-		)
-	_char_scroll.resized.connect(_sync_slider_range)
-	_char_scroll.gui_input.connect(_on_scroll_gui_input)
-	vb.add_child(_char_scroll)
+	# Bottom character cards carousel: clipped Control driven strictly by _char_slider (zero wheel/scroll jumps!)
+	_char_viewport = Control.new()
+	_char_viewport.custom_minimum_size = Vector2(0, 86)
+	_char_viewport.clip_contents = true
+	_char_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_char_viewport.resized.connect(_sync_slider_range)
+	vb.add_child(_char_viewport)
 
 	_char_cards_box = HBoxContainer.new()
+	_char_cards_box.position = Vector2.ZERO
 	_char_cards_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_char_cards_box.add_theme_constant_override("separation", 10)
 	_char_cards_box.resized.connect(_sync_slider_range)
-	_char_scroll.add_child(_char_cards_box)
+	_char_viewport.add_child(_char_cards_box)
 
 	for prof in CharacterRegistry.get_all_characters():
 		var btn := Button.new()
@@ -200,7 +186,6 @@ func _build_ui() -> void:
 			_selected_skin_id = Settings.get_character_skin(cid)
 			_apply_selection()
 			_play_select_fx(cid, _selected_skin_id)
-			_scroll_to_selected()
 			character_confirmed.emit(cid)
 		)
 		_char_cards_box.add_child(btn)
@@ -261,6 +246,7 @@ func _rebuild_skin_row(base_prof: CharacterProfile, active_skin_id: String) -> v
 		var acc: Color = sk.get("accent_color", base_prof.accent_color)
 		var is_sel := (sid == active_skin_id)
 		var sbtn := NeonStyle.make_button(base_prof.get_skin_display_name(sid), acc if is_sel else Color("#4a5b7a"), Vector2(96, 26), 12)
+		sbtn.focus_mode = Control.FOCUS_NONE
 		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sbtn.pressed.connect(func():
 			SfxManager.play("clack")
@@ -318,6 +304,7 @@ func _play_select_fx(char_id: String, skin_id: String = "") -> void:
 
 func _build_horizontal_slider() -> HSlider:
 	var sl := HSlider.new()
+	sl.scrollable = false
 	sl.min_value = 0.0
 	sl.max_value = 100.0
 	sl.step = 1.0
@@ -343,72 +330,43 @@ func _build_horizontal_slider() -> HSlider:
 	sl.add_theme_stylebox_override("slider", track_sb)
 	sl.add_theme_stylebox_override("grabber_area", fill_sb)
 	sl.add_theme_stylebox_override("grabber_area_highlight", fill_sb)
-	sl.add_theme_icon_override("grabber", _make_h_grabber_tex(NeonStyle.NEON_CYAN))
-	sl.add_theme_icon_override("grabber_highlight", _make_h_grabber_tex(NeonStyle.NEON_AMBER))
+	sl.add_theme_icon_override("grabber", NeonStyle._get_slider_grabber(NeonStyle.NEON_CYAN, 56, 16))
+	sl.add_theme_icon_override("grabber_highlight", NeonStyle._get_slider_grabber(NeonStyle.NEON_AMBER, 56, 16))
 	sl.value_changed.connect(func(v: float):
-		if _syncing_slider or not is_instance_valid(_char_scroll):
+		if _syncing_slider:
 			return
-		_syncing_slider = true
-		_char_scroll.scroll_horizontal = int(roundf(v))
-		_syncing_slider = false
+		_apply_viewport_scroll(v)
 	)
 	return sl
 
-func _make_h_grabber_tex(accent: Color) -> ImageTexture:
-	var w := 64
-	var h := 14
-	var im := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	im.fill(Color(0, 0, 0, 0))
-	for y in range(h):
-		for x in range(w):
-			var corner := (x <= 1 or x >= w - 2) and (y <= 1 or y >= h - 2)
-			if corner and (x == 0 or x == w - 1) and (y == 0 or y == h - 1):
-				continue
-			if x == 0 or x == w - 1 or y == 0 or y == h - 1:
-				im.set_pixel(x, y, Color("#0a101d"))
-			elif y <= 2:
-				im.set_pixel(x, y, accent.lightened(0.32))
-			elif y >= h - 3:
-				im.set_pixel(x, y, accent.darkened(0.30))
-			elif (x in [27, 31, 35]) and y >= 4 and y <= h - 5:
-				im.set_pixel(x, y, Color("#0a101d"))
-			else:
-				im.set_pixel(x, y, accent)
-	return ImageTexture.create_from_image(im)
-
-func _on_scroll_gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		var step_px := 56
-		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN or event.button_index == MOUSE_BUTTON_WHEEL_RIGHT:
-			_char_scroll.scroll_horizontal = mini(_char_scroll.scroll_horizontal + step_px, int(_char_slider.max_value))
-			_char_scroll.accept_event()
-		elif event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_LEFT:
-			_char_scroll.scroll_horizontal = maxi(_char_scroll.scroll_horizontal - step_px, 0)
-			_char_scroll.accept_event()
+func _apply_viewport_scroll(target_x: float) -> void:
+	var max_s := _char_slider.max_value if (is_instance_valid(_char_slider) and _char_slider.editable) else 0.0
+	_char_scroll_x = clampf(target_x, 0.0, max_s)
+	if is_instance_valid(_char_cards_box):
+		_char_cards_box.position.x = -roundf(_char_scroll_x)
+	if is_instance_valid(_char_slider):
+		_syncing_slider = true
+		_char_slider.set_value_no_signal(_char_scroll_x)
+		_syncing_slider = false
 
 func _sync_slider_range() -> void:
-	if not is_instance_valid(_char_scroll) or not is_instance_valid(_char_cards_box) or not is_instance_valid(_char_slider):
+	if not is_instance_valid(_char_viewport) or not is_instance_valid(_char_cards_box) or not is_instance_valid(_char_slider):
 		return
 	var total_w := _char_cards_box.get_combined_minimum_size().x
-	var view_w := _char_scroll.size.x
+	_char_cards_box.size = Vector2(total_w, _char_viewport.size.y)
+	var view_w := _char_viewport.size.x
 	var max_scroll := maxf(0.0, total_w - view_w)
 	_char_slider.max_value = maxf(1.0, max_scroll)
 	_char_slider.editable = max_scroll > 1.0
-	var cur := clampf(float(_char_scroll.scroll_horizontal), 0.0, _char_slider.max_value)
-	_syncing_slider = true
-	_char_slider.set_value_no_signal(cur)
-	_syncing_slider = false
+	_apply_viewport_scroll(_char_scroll_x if _char_slider.editable else 0.0)
 
 func _scroll_to_selected() -> void:
-	if not _char_buttons.has(_selected_char_id) or not is_instance_valid(_char_scroll):
+	if not _char_buttons.has(_selected_char_id) or not is_instance_valid(_char_viewport):
 		return
 	_sync_slider_range()
 	var btn: Button = _char_buttons[_selected_char_id]
-	var view_w := _char_scroll.size.x
+	var view_w := _char_viewport.size.x
 	if view_w <= 1.0:
 		return
 	var target := clampf(btn.position.x + btn.size.x * 0.5 - view_w * 0.5, 0.0, _char_slider.max_value)
-	_syncing_slider = true
-	_char_scroll.scroll_horizontal = int(roundf(target))
-	_char_slider.set_value_no_signal(float(_char_scroll.scroll_horizontal))
-	_syncing_slider = false
+	_apply_viewport_scroll(target)

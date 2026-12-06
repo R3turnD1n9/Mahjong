@@ -100,15 +100,21 @@ func _ready() -> void:
 		I18n.set_locale("en")
 		I18n.set_locale("zh_TW")
 		I18n.set_locale("zh_CN")
-		print("  [OK] TitleScreen instantiated & switched across all 4 locales")
+		await get_tree().process_frame
+		if title_node._training_btn == null or title_node._training_btn.get_index() <= title_node._solo_btn.get_index() or title_node._training_btn.position.y <= title_node._solo_btn.position.y:
+			printerr("[FAIL] TitleScreen training card check failed")
+			errs += 1
+		else:
+			print("  [OK] TitleScreen Training card below Solo verified across all 4 locales")
 		title_node.queue_free()
 
-	# 4. Instantiate TableScene & simulate a human discard
+	# 4. Instantiate TableScene (Solo & Training Mode) and verify Training AI/Hands/Wall/Undo
 	var table_packed := load("res://src/scenes/table_scene.tscn") as PackedScene
 	if table_packed == null:
 		printerr("[FAIL] Failed to load table_scene.tscn")
 		errs += 1
 	else:
+		GameSession.sync_from_settings_for_solo()
 		var table_node := table_packed.instantiate()
 		add_child(table_node)
 		I18n.set_locale("ja")
@@ -118,6 +124,53 @@ func _ready() -> void:
 			table_node.engine.hands[0].size(),
 		])
 		table_node.queue_free()
+
+		var prev_ai := Settings.training_ai_enabled
+		var prev_hands := Settings.training_reveal_hands
+		var prev_wall := Settings.training_show_wall
+		Settings.training_ai_enabled = false
+		Settings.training_reveal_hands = false
+		Settings.training_show_wall = false
+		GameSession.sync_from_settings_for_training()
+		var train_node := table_packed.instantiate()
+		add_child(train_node)
+		if not train_node._is_training_mode or train_node._train_bar == null or train_node._train_badge == null:
+			printerr("[FAIL] TableScene Training Mode toolbar missing")
+			errs += 1
+		else:
+			train_node._train_ai_btn.emit_signal("pressed")
+			train_node._train_hands_btn.emit_signal("pressed")
+			train_node._train_wall_btn.emit_signal("pressed")
+			var h0_before: int = train_node.engine.hands[0].size()
+			var cut_t: int = train_node.engine.hands[0][-1]
+			train_node._apply_authoritative_self_action(0, {"action": "discard", "tile_id": cut_t, "riichi": false})
+			var undo_ready: int = train_node._undo_stack.size()
+			train_node._undo_training_step()
+			var h0_after_undo: int = train_node.engine.hands[0].size()
+			if not train_node._train_ai_panel.visible or train_node._train_ai_body.get_child_count() == 0 or not Settings.training_reveal_hands or not train_node._train_wall_panel.visible or train_node._train_wall_grid.get_child_count() == 0 or undo_ready < 1 or h0_after_undo != h0_before:
+				printerr("[FAIL] Training Mode UI/Undo verification failed (ai_vis=%s, ai_rows=%d, wall_vis=%s, wall_tiles=%d, undo_n=%d, h=%d->%d)" % [
+					str(train_node._train_ai_panel.visible),
+					train_node._train_ai_body.get_child_count(),
+					str(train_node._train_wall_panel.visible),
+					train_node._train_wall_grid.get_child_count(),
+					undo_ready,
+					h0_before,
+					h0_after_undo,
+				])
+				errs += 1
+			else:
+				print("  [OK] Training Mode verified (AI rows=%d, Wall tiles=%d, OpenHands=%s, Undo restored %d tiles)" % [
+					train_node._train_ai_body.get_child_count(),
+					train_node._train_wall_grid.get_child_count(),
+					str(Settings.training_reveal_hands),
+					h0_after_undo,
+				])
+		train_node.queue_free()
+		Settings.training_ai_enabled = prev_ai
+		Settings.training_reveal_hands = prev_hands
+		Settings.training_show_wall = prev_wall
+		Settings.save_settings()
+		GameSession.sync_from_settings_for_solo()
 
 	# 5. Instantiate ReplayModal with JSON-parsed TYPE_FLOAT hands & multi-round global AI UI checks
 	var modal := ReplayModal.new()
@@ -167,12 +220,37 @@ func _ready() -> void:
 	modal._show_viewer()
 	modal._warmup_stage = 4
 	modal._jump_mistake(1)
-	if modal._cur_step_idx != 1 or modal._ai_prev_err_btn == null or modal._ai_next_err_btn == null or modal._ai_global_rate_lbl == null or modal._ai_global_blunder_lbl == null or modal._ai_blunder_lbl == null:
+	if modal._cur_step_idx != 1 or modal._ai_prev_err_btn == null or modal._ai_next_err_btn == null or modal._ai_global_rate_lbl == null or modal._ai_global_blunder_lbl == null or modal._ai_blunder_lbl == null or modal._wall_toggle_btn == null:
 		printerr("[FAIL] ReplayModal AI blunder/global/jump UI check failed (step=%d)" % modal._cur_step_idx)
 		errs += 1
+	elif ("_overview_layer" in modal) or ("_overview_toggle_btn" in modal):
+		printerr("[FAIL] ReplayModal still has 2D overview properties (_overview_layer / _overview_toggle_btn)")
+		errs += 1
 	else:
-		print("  [OK] ReplayModal Global/Round blunder rates & mistake jump controls verified (step=%d)" % modal._cur_step_idx)
+		modal._wall_toggle_btn.emit_signal("pressed")
+		if not modal._replay_wall_panel.visible or modal._replay_wall_grid.get_child_count() == 0:
+			printerr("[FAIL] ReplayModal wall viewer failed to open")
+			errs += 1
+		else:
+			print("  [OK] ReplayModal Global/Round blunder rates, wall viewer & 2D overview removal verified (step=%d)" % modal._cur_step_idx)
 	modal.queue_free()
+
+	# 6. Verify CharacterSelectModal clipped viewport & skin scroll freeze
+	var cmodal := CharacterSelectModal.new()
+	add_child(cmodal)
+	cmodal.open_modal("nyamu")
+	await get_tree().process_frame
+	cmodal._apply_viewport_scroll(cmodal._char_slider.max_value)
+	var before_sx: float = cmodal._char_scroll_x
+	if cmodal._skin_buttons.size() >= 2:
+		var skin_keys: Array = cmodal._skin_buttons.keys()
+		(cmodal._skin_buttons[skin_keys[1]] as Button).emit_signal("pressed")
+	if absf(cmodal._char_scroll_x - before_sx) > 0.5:
+		printerr("[FAIL] CharacterSelectModal scroll jumped on skin switch (%f -> %f)" % [before_sx, cmodal._char_scroll_x])
+		errs += 1
+	else:
+		print("  [OK] CharacterSelectModal slider stayed rock-steady on penultimate char skin click (%f)" % cmodal._char_scroll_x)
+	cmodal.queue_free()
 
 	print("=== Smoke Test Complete (errors=%d) ===" % errs)
 	get_tree().quit(0 if errs == 0 else 1)

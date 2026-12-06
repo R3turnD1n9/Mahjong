@@ -44,6 +44,24 @@ func trigger_shake(strength: float = 4.0, duration: float = 0.16) -> void:
 	_shake_strength = maxf(_shake_strength, strength)
 	_shake_time = maxf(_shake_time, duration)
 
+func clear_active_fx() -> void:
+	if _cutin_tween != null and _cutin_tween.is_valid():
+		_cutin_tween.kill()
+	_cutin_active = false
+	_speedlines.clear()
+	if _cutin_root != null:
+		_cutin_root.visible = false
+	if _banner_tween != null and _banner_tween.is_valid():
+		_banner_tween.kill()
+	if _banner_panel != null:
+		_banner_panel.visible = false
+	_particles.clear()
+	_shake_time = 0.0
+	_shake_strength = 0.0
+	if _shake_target != null:
+		_shake_target.position = Vector2.ZERO
+	queue_redraw()
+
 func spawn_burst(origin: Vector2, color_a: Color, color_b: Color = Color.WHITE, count: int = 24, speed: float = 130.0) -> void:
 	spawn_themed_burst(origin, "amber_sparks", color_a, color_b, count, speed)
 

@@ -16,17 +16,22 @@ var _rain_streaks: Array[Dictionary] = []
 var _glass_drops: Array[Dictionary] = []
 
 var _title_lbl: Label
-var _subtitle_lbl: Label
 var _solo_btn: Button
 var _solo_title_lbl: Label
 var _solo_sub_lbl: Label
 var _solo_badge_lbl: Label
+var _training_btn: Button
+var _training_title_lbl: Label
+var _training_sub_lbl: Label
+var _training_badge_lbl: Label
 var _lan_btn: Button
 var _lan_title_lbl: Label
 var _lan_sub_lbl: Label
 var _lan_badge_lbl: Label
 var _char_btn: Button
 var _char_portrait: AnimatedPortrait
+var _char_title_badge_lbl: Label
+var _char_divider: ColorRect
 var _char_name_lbl: Label
 var _char_hint_lbl: Label
 var _settings_btn: Button
@@ -336,21 +341,24 @@ func _make_wide_card(
 	var mid := VBoxContainer.new()
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mid.alignment = BoxContainer.ALIGNMENT_CENTER
-	mid.add_theme_constant_override("separation", 3)
+	mid.add_theme_constant_override("separation", 2)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hb.add_child(mid)
 
 	var title_l := Label.new()
+	title_l.clip_text = true
 	title_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	NeonStyle.apply_label(title_l, 24, Color.WHITE)
 	mid.add_child(title_l)
 
 	var sub_l := Label.new()
+	sub_l.clip_text = true
 	sub_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	NeonStyle.apply_label(sub_l, 12, sub_color)
 	mid.add_child(sub_l)
 
 	var badge_l := Label.new()
+	badge_l.visible = false
 	badge_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	NeonStyle.apply_label(badge_l, 12, accent)
@@ -445,11 +453,11 @@ func _build_ui() -> void:
 	_title_lbl.add_theme_font_size_override("font_size", 48)
 	add_child(_title_lbl)
 
-	# === MIDDLE HERO ROW: LEFT SQUARE CHARACTER PORTRAIT (252x252) + RIGHT 3 CARDS (446x252) ===
+	# === MIDDLE HERO ROW: LEFT CHARACTER SHOWCASE (252x280) + RIGHT 4 CARDS (446x280) ===
 	# Symmetric 122px margins on left & right (122 + 252 + 18 + 446 + 122 = 960)
-	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#0c1220", 0.56), Vector2(252, 252))
+	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#0c1220", 0.56), Vector2(252, 280))
 	_char_btn.position = Vector2(122, 176)
-	_char_btn.size = Vector2(252, 252)
+	_char_btn.size = Vector2(252, 280)
 	_char_btn.clip_contents = true
 	_char_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -457,24 +465,49 @@ func _build_ui() -> void:
 	)
 	add_child(_char_btn)
 
+	# Reserve top strip (24px) and bottom nameplate (38px) so portrait stays unclipped
 	_char_portrait = AnimatedPortrait.new()
-	_char_portrait.position = Vector2(4, 4)
-	_char_portrait.size = Vector2(244, 244)
+	_char_portrait.position = Vector2(6, 26)
+	_char_portrait.size = Vector2(240, 214)
 	_char_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_char_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_char_btn.add_child(_char_portrait)
 
-	# Slim bottom translucent nameplate strip inside the square character frame
+	var char_head_bar := ColorRect.new()
+	char_head_bar.position = Vector2(2, 2)
+	char_head_bar.size = Vector2(248, 22)
+	char_head_bar.color = Color("#080c16", 0.72)
+	char_head_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_char_btn.add_child(char_head_bar)
+
+	_char_title_badge_lbl = Label.new()
+	_char_title_badge_lbl.position = Vector2(8, 2)
+	_char_title_badge_lbl.size = Vector2(236, 22)
+	_char_title_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_char_title_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_char_title_badge_lbl.clip_text = true
+	_char_title_badge_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NeonStyle.apply_label(_char_title_badge_lbl, 12, Color("#b6e4ff"))
+	_char_btn.add_child(_char_title_badge_lbl)
+
+	# Bottom nameplate strip inside the character frame with 1px top accent divider
+	_char_divider = ColorRect.new()
+	_char_divider.position = Vector2(2, 241)
+	_char_divider.size = Vector2(248, 1)
+	_char_divider.color = Color(NeonStyle.NEON_MAGENTA.r, NeonStyle.NEON_MAGENTA.g, NeonStyle.NEON_MAGENTA.b, 0.55)
+	_char_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_char_btn.add_child(_char_divider)
+
 	var name_bar := ColorRect.new()
-	name_bar.position = Vector2(2, 218)
-	name_bar.size = Vector2(248, 32)
-	name_bar.color = Color("#080c16", 0.78)
+	name_bar.position = Vector2(2, 242)
+	name_bar.size = Vector2(248, 36)
+	name_bar.color = Color("#080c16", 0.86)
 	name_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_char_btn.add_child(name_bar)
 
 	var name_hb := HBoxContainer.new()
-	name_hb.position = Vector2(10, 218)
-	name_hb.size = Vector2(232, 32)
+	name_hb.position = Vector2(10, 242)
+	name_hb.size = Vector2(232, 36)
 	name_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	name_hb.add_theme_constant_override("separation", 6)
 	name_hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -494,29 +527,36 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_char_hint_lbl, 12, NeonStyle.NEON_AMBER)
 	name_hb.add_child(_char_hint_lbl)
 
-	# Right 3-Card Stack (446px wide, 3 x 76px + 2 x 12px = 252px exact height match!)
+	# Right 4-Card Stack (446px wide, 4 x 64px + 3 x 8px = 280px exact height match!)
 	var menu_vb := VBoxContainer.new()
 	menu_vb.position = Vector2(392, 176)
-	menu_vb.size = Vector2(446, 252)
-	menu_vb.add_theme_constant_override("separation", 12)
+	menu_vb.size = Vector2(446, 280)
+	menu_vb.add_theme_constant_override("separation", 8)
 	add_child(menu_vb)
 
 	# Card 1: SOLO MODE (Amber)
-	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 76, "▶", Color("#d4b483"), _on_solo_pressed, 446)
+	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 64, "▶", Color("#d4b483"), _on_solo_pressed, 446)
 	_solo_btn = solo_c["btn"]
 	_solo_title_lbl = solo_c["title"]
 	_solo_sub_lbl = solo_c["sub"]
 	_solo_badge_lbl = solo_c["badge"]
 
-	# Card 2: LAN MULTIPLAYER (Cyan)
-	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 76, "◈", Color("#88c4dc"), _on_lan_pressed, 446)
+	# Card 2: TRAINING MODE directly below SOLO MODE (Emerald Green)
+	var train_c := _make_wide_card(menu_vb, NeonStyle.NEON_GREEN, Color("#0b241b", 0.90), 64, "◈", Color("#8de2be"), _on_training_pressed, 446)
+	_training_btn = train_c["btn"]
+	_training_title_lbl = train_c["title"]
+	_training_sub_lbl = train_c["sub"]
+	_training_badge_lbl = train_c["badge"]
+
+	# Card 3: LAN MULTIPLAYER (Cyan)
+	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 64, "◈", Color("#88c4dc"), _on_lan_pressed, 446)
 	_lan_btn = lan_c["btn"]
 	_lan_title_lbl = lan_c["title"]
 	_lan_sub_lbl = lan_c["sub"]
 	_lan_badge_lbl = lan_c["badge"]
 
-	# Card 3: STATS & YAKU GALLERY (Sky Blue)
-	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 76, "★", Color("#8fb4e0"), func():
+	# Card 4: STATS & YAKU GALLERY (Sky Blue)
+	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 64, "★", Color("#8fb4e0"), func():
 		SfxManager.play("hover")
 		_open_stats_modal()
 	, 446)
@@ -694,19 +734,25 @@ func _refresh_texts() -> void:
 	_quit_btn.tooltip_text = I18n.t("menu_quit")
 
 	var norm_mode := Settings.normalize_match_mode(Settings.match_mode)
+	var mode_short := I18n.t("mode_" + norm_mode)
 	var mode_full_key := "mode_" + norm_mode + "_full"
 	var mode_str := I18n.t(mode_full_key)
 	if mode_str == mode_full_key:
-		mode_str = I18n.t("mode_" + norm_mode)
+		mode_str = mode_short
 	var diff_str := I18n.t("diff_" + Settings.ai_difficulty)
 
 	_solo_title_lbl.text = I18n.t("home_solo")
 	_solo_sub_lbl.text = I18n.t("home_solo_sub_fmt", {"mode": mode_str, "diff": diff_str})
-	_solo_badge_lbl.text = I18n.t("home_solo_badge")
+	_solo_badge_lbl.text = ""
+
+	if _training_title_lbl != null:
+		_training_title_lbl.text = I18n.t("home_training")
+		_training_sub_lbl.text = I18n.t("home_training_sub")
+		_training_badge_lbl.text = ""
 
 	_lan_title_lbl.text = I18n.t("home_lan")
 	_lan_sub_lbl.text = I18n.t("home_lan_sub")
-	_lan_badge_lbl.text = I18n.t("home_lan_badge")
+	_lan_badge_lbl.text = ""
 
 	_stats_title_lbl.text = I18n.t("menu_stats")
 	_stats_sub_lbl.text = I18n.t("home_stats_sub_fmt", {
@@ -714,7 +760,7 @@ func _refresh_texts() -> void:
 		"got": StatsManager.get_unlocked_yaku_count(),
 		"total": StatsManager.ALL_YAKU_KEYS.size(),
 	})
-	_stats_badge_lbl.text = I18n.t("home_stats_badge")
+	_stats_badge_lbl.text = ""
 
 	var prof := CharacterRegistry.resolve_character(Settings.player_character_id, Settings.get_character_skin(Settings.player_character_id))
 	if prof == null:
@@ -729,10 +775,13 @@ func _refresh_texts() -> void:
 		_char_btn.add_theme_stylebox_override("normal", NeonStyle.panel(acc, bg_fill, 2, 0))
 		_char_btn.add_theme_stylebox_override("hover", NeonStyle.panel(acc.lightened(0.28), Color("#151f33", 0.72), 2, 0))
 		_char_btn.add_theme_stylebox_override("pressed", NeonStyle.panel(acc, Color("#0a0e1a", 0.78), 2, 0))
-		if prof.has_skins() and prof.active_skin_id != "":
-			_char_name_lbl.text = "%s" % prof.get_display_name()
-		else:
-			_char_name_lbl.text = prof.get_display_name()
+		if _char_divider != null:
+			_char_divider.color = Color(acc.r, acc.g, acc.b, 0.55)
+		if _char_title_badge_lbl != null:
+			var ptitle := prof.get_title()
+			_char_title_badge_lbl.text = ptitle if ptitle != "" else I18n.t("home_char")
+			_char_title_badge_lbl.add_theme_color_override("font_color", acc.lightened(0.32))
+		_char_name_lbl.text = prof.get_display_name()
 		_char_hint_lbl.text = I18n.t("home_char")
 		_char_hint_lbl.add_theme_color_override("font_color", acc.lightened(0.18))
 	if _credits_lbl != null:
@@ -743,6 +792,13 @@ func _on_solo_pressed() -> void:
 	GameSession.sync_from_settings_for_solo()
 	var prof := CharacterRegistry.resolve_character(GameSession.player_character_id, GameSession.player_character_skin)
 	var accent := prof.accent_color if prof != null else NeonStyle.NEON_AMBER
+	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)
+
+func _on_training_pressed() -> void:
+	SfxManager.play("riichi")
+	GameSession.sync_from_settings_for_training()
+	var prof := CharacterRegistry.resolve_character(GameSession.player_character_id, GameSession.player_character_skin)
+	var accent := prof.accent_color if prof != null else NeonStyle.NEON_GREEN
 	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)
 
 func _on_lan_pressed() -> void:

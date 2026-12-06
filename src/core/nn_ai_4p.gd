@@ -1439,5 +1439,5 @@ static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary
 					if MahjongTile.is_red_five(int(pc[0])) or MahjongTile.is_red_five(int(pc[1])):
 						best_pon = pc; break
 			return {"type": "pon", "tiles": best_pon}
-		5: return {"type": "daiminkan"}
+		5: return {"type": "daiminkan", "tiles": opts["daiminkan_tiles"]}
 	return {"type": "skip"}
