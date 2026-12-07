@@ -28,10 +28,13 @@ var _rooms_list_box: VBoxContainer
 var _room_name_input: LineEdit
 var _nick_input: LineEdit
 var _create_mode: String = "4p_east"
+var _create_std_mode: String = "4p_east"
+var _create_playstyle: String = "standard"
 var _create_diff: String = "normal"
 var _create_aka: bool = true
 var _create_kuitan: bool = true
 var _create_prefill_ai: bool = true
+var _playstyle_btns: Dictionary = {}
 var _mode_btns: Dictionary = {}
 var _diff_btns: Dictionary = {}
 var _aka_btn: Button
@@ -56,6 +59,12 @@ func _ready() -> void:
 	_bg_tex = _load_tex("res://assets/ui/title_bg_elegant.png")
 
 	_create_mode = Settings.normalize_match_mode(Settings.match_mode)
+	if _create_mode.begins_with("brawl_"):
+		_create_playstyle = _create_mode
+		_create_std_mode = "4p_east"
+	else:
+		_create_playstyle = "standard"
+		_create_std_mode = _create_mode
 	_create_diff = Settings.ai_difficulty
 	_create_aka = Settings.aka_dora_enabled
 	_create_kuitan = Settings.kuitan_allowed
@@ -327,6 +336,30 @@ func _build_ui() -> void:
 	_style_line_edit(_nick_input, NeonStyle.NEON_CYAN)
 	nk_vb.add_child(_nick_input)
 
+	# Playstyle Row (Standard vs Neon Brawl modes)
+	var pl := Label.new(); pl.text = I18n.t("lan_playstyle_lbl"); NeonStyle.apply_label(pl, 12, NeonStyle.NEON_MAGENTA); right_vb.add_child(pl)
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 5)
+	right_vb.add_child(prow)
+	var pspecs := [
+		["standard", I18n.t("lan_play_standard"), NeonStyle.NEON_CYAN],
+		["brawl_dual_2v2", I18n.t("lan_play_dual"), NeonStyle.NEON_GREEN],
+		["brawl_duel_1v1", I18n.t("lan_play_duel"), NeonStyle.NEON_MAGENTA],
+	]
+	for pitem in pspecs:
+		var pid: String = str(pitem[0])
+		var pbtn := NeonStyle.make_button(str(pitem[1]), pitem[2], Vector2(0, 26), 11)
+		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_p := pid
+		pbtn.pressed.connect(func():
+			SfxManager.play("hover")
+			_create_playstyle = cap_p
+			_create_mode = _create_std_mode if cap_p == "standard" else cap_p
+			_refresh_create_controls()
+		)
+		prow.add_child(pbtn)
+		_playstyle_btns[pid] = pbtn
+
 	# Match Type (4P East / 4P South / 3P East / 3P South)
 	var ml := Label.new(); ml.text = I18n.t("rule_match_type"); NeonStyle.apply_label(ml, 12, NeonStyle.NEON_CYAN); right_vb.add_child(ml)
 	var mrow := HBoxContainer.new()
@@ -338,6 +371,8 @@ func _build_ui() -> void:
 		var cap_m := mid
 		b.pressed.connect(func():
 			SfxManager.play("hover")
+			_create_playstyle = "standard"
+			_create_std_mode = cap_m
 			_create_mode = cap_m
 			_refresh_create_controls()
 		)
@@ -512,8 +547,14 @@ func _build_ui() -> void:
 	wfoot.add_child(_wait_start_btn)
 
 func _refresh_create_controls() -> void:
+	for pid in _playstyle_btns.keys():
+		var pid_s: String = str(pid)
+		var p_acc: Color = NeonStyle.NEON_GREEN if pid_s == "brawl_dual_2v2" else (NeonStyle.NEON_MAGENTA if pid_s == "brawl_duel_1v1" else NeonStyle.NEON_CYAN)
+		NeonStyle.apply_button_style(_playstyle_btns[pid], p_acc if pid_s == _create_playstyle else Color("#3a4966"), 11)
+	var is_std: bool = (_create_playstyle == "standard")
 	for mid in _mode_btns.keys():
-		NeonStyle.apply_button_style(_mode_btns[mid], NeonStyle.NEON_CYAN if mid == _create_mode else Color("#3a4966"), 12)
+		var active: bool = is_std and (str(mid) == _create_mode)
+		NeonStyle.apply_button_style(_mode_btns[mid], NeonStyle.NEON_CYAN if active else (Color("#3a4966") if is_std else Color("#28334a")), 12)
 	for did in _diff_btns.keys():
 		var d_acc := NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER
 		NeonStyle.apply_button_style(_diff_btns[did], d_acc if did == _create_diff else Color("#3a4966"), 11)
@@ -592,7 +633,7 @@ func _refresh_discovered_rooms(rooms: Array) -> void:
 		ivb.add_child(rname)
 
 		var meta := Label.new()
-		var mode_str := I18n.t("mode_" + str(r.get("mode", "4p_east")))
+		var mode_str := _format_mode_name(str(r.get("mode", "4p_east")))
 		meta.text = "%s · %d+%d AI / %d · %s:%d" % [
 			mode_str, int(r.get("humans", 1)), int(r.get("ai", 0)),
 			int(r.get("max_players", 4)), str(r.get("ip", "127.0.0.1")), int(r.get("port", LanNetwork.DEFAULT_GAME_PORT)),
@@ -615,7 +656,7 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 		return
 	_wait_title_lbl.text = str(state.get("name", I18n.t("lan_waiting_title")))
 	_wait_code_lbl.text = I18n.t("lan_room_code_lbl", {"code": str(state.get("code", "0000"))})
-	var m_str := I18n.t("mode_" + str(state.get("mode", "4p_east")))
+	var m_str := _format_mode_name(str(state.get("mode", "4p_east")))
 	var d_str := I18n.t("diff_" + str(state.get("ai_difficulty", "normal")))
 	_wait_rules_lbl.text = "%s  ·  %s  ·  %s:%s  ·  %s:%s" % [
 		m_str, d_str,
@@ -718,6 +759,13 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 			break
 	_wait_add_ai_btn.visible = LanNetwork.is_hosting and has_empty
 	_wait_start_btn.visible = LanNetwork.is_hosting
+
+func _format_mode_name(raw_mode: String) -> String:
+	if raw_mode == "brawl_dual_2v2":
+		return I18n.t("lan_play_dual")
+	if raw_mode == "brawl_duel_1v1":
+		return I18n.t("lan_play_duel")
+	return I18n.t("mode_" + raw_mode)
 
 func _save_nickname() -> void:
 	Settings.player_nickname = _nick_input.text.strip_edges()

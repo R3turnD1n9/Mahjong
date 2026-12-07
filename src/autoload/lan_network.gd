@@ -199,7 +199,7 @@ func host_room(cfg: Dictionary) -> int:
 	_peer_to_seat[1] = 0
 
 	var mode := Settings.normalize_match_mode(str(cfg.get("mode", "4p_east")))
-	var max_p := 3 if mode.begins_with("3p_") else 4
+	var max_p := 2 if mode == "brawl_duel_1v1" else (3 if mode.begins_with("3p_") else 4)
 	var host_nick := str(cfg.get("nick", "")).strip_edges()
 	if host_nick == "":
 		host_nick = I18n.t("lan_nick_default")
@@ -528,7 +528,10 @@ func _rpc_match_starting(final_room: Dictionary) -> void:
 	GameSession.is_lan_match = true
 	GameSession.is_lan_host = is_hosting
 	GameSession.local_seat = 0 if is_hosting else _my_seat
-	GameSession.match_mode = str(final_room.get("mode", "4p_east"))
+	var rm_mode := str(final_room.get("mode", "4p_east"))
+	GameSession.is_training_mode = false
+	GameSession.match_mode = rm_mode
+	GameSession.brawl_mode = "dual_2v2" if rm_mode == "brawl_dual_2v2" else ("duel_1v1" if rm_mode == "brawl_duel_1v1" else "")
 	GameSession.ai_difficulty = str(final_room.get("ai_difficulty", "normal"))
 	GameSession.aka_dora_enabled = bool(final_room.get("aka_dora", true))
 	GameSession.kuitan_allowed = bool(final_room.get("kuitan", true))

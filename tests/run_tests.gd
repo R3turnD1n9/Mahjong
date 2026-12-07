@@ -24,6 +24,7 @@ func _init() -> void:
 	_test_replay_call_and_kan_analysis()
 	_test_replay_blunder_and_global_metrics()
 	_test_daiminkan_and_kuikae_and_snapshot()
+	_test_brawl_and_shouminkan_fixes()
 	print("===============================================")
 	print("Passed: %d | Failed: %d" % [_passed, _failed])
 	quit(0 if _failed == 0 else 1)
@@ -818,3 +819,123 @@ func _test_daiminkan_and_kuikae_and_snapshot() -> void:
 	var imp_cls = preload("res://src/core/replay_importer.gd")
 	var imp_t: Dictionary = imp_cls.parse_text(tenhou_json)
 	_assert_true(bool(imp_t.get("ok", false)) and (imp_t.get("events", []) as Array).size() >= 4, "Tenhou JSON replay imported cleanly")
+
+func _test_brawl_and_shouminkan_fixes() -> void:
+	# 1. Shouminkan from Shimocha preserves base_count = 3 (sideways_idx = 2, NOT 3)
+	var eng_sh := MatchEngine.new()
+	eng_sh.start_match(RulesConfig.from_mode("4p_east"), 4141)
+	eng_sh.melds[0] = [{"type": "pon", "tiles": [28 * 4, 28 * 4 + 1, 28 * 4 + 2], "called_tile": 28 * 4 + 2, "from_seat": 1}]
+	eng_sh.hands[0] = MahjongTile.parse_hand_notation("123m456p789s2z")
+	eng_sh.hands[0].append(28 * 4 + 3)
+	eng_sh.drawn_tile_id = 28 * 4 + 3
+	eng_sh.turn_seat = 0
+	eng_sh.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng_sh.do_shouminkan(0, 28 * 4 + 3), "Shouminkan execution succeeds")
+	_assert_eq(eng_sh.melds[0][0]["type"], "shouminkan", "Meld upgraded to shouminkan")
+	_assert_eq((eng_sh.melds[0][0]["tiles"] as Array).size(), 4, "Shouminkan meld holds 4 tiles")
+
+	# 2. 2v2 Dual Resonance: no Ron on ally, cross-table Chi from ally, 1 swap/round, shared team score until bust
+	var eng2 := MatchEngine.new()
+	eng2.start_match(RulesConfig.from_mode("brawl_dual_2v2"), 6260)
+	_assert_eq(eng2.team_scores, [50000, 50000], "2v2 starts with 50000 shared pts per team")
+	# Seat 0 waits on 1m & 4m; Seat 2 (Toimen ally) discards 1m -> NO Ron on teammate, YES Chi cross-table!
+	eng2.hands[0] = MahjongTile.parse_hand_notation("23m456p789s111z22z")
+	eng2.melds[0] = []
+	eng2.hands[2] = MahjongTile.parse_hand_notation("1m123456789p123s")
+	var tid_1m := int(eng2.hands[2][0])
+	eng2.turn_seat = 2
+	eng2.drawn_tile_id = tid_1m
+	eng2.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng2.do_discard(2, tid_1m, false), "Seat 2 ally discard succeeded")
+	var opts2 := eng2._compute_claim_options(0, 2, tid_1m, false)
+	_assert_true(not bool(opts2["can_ron"]), "Cannot Ron teammate's discard in 2v2")
+	_assert_true((opts2["chi_combos"] as Array).size() >= 1, "Can Chi teammate's discard even from Toimen across table")
+	if eng2.phase == MatchEngine.Phase.WAIT_CLAIMS:
+		for cs in eng2.pending_claim_seats.duplicate():
+			eng2.submit_claim(cs, {"type": "skip"})
+
+	# Swap 1 card once per round
+	eng2.turn_seat = 0
+	eng2.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	var my_t0 := int(eng2.hands[0][0])
+	var al_t0 := int(eng2.hands[2][0])
+	_assert_true(eng2.can_dual_swap(0), "Dual swap allowed once per round on player's turn")
+	_assert_true(eng2.do_dual_swap(0, my_t0, al_t0), "Dual swap succeeded")
+	_assert_true((al_t0 in eng2.hands[0]) and (my_t0 in eng2.hands[2]), "Dual swap exchanged exact tile IDs")
+	_assert_true(not eng2.can_dual_swap(0), "Dual swap disabled after using 1st charge in round")
+
+	# Team bust check only triggers when team total < 0
+	eng2.scores = [25000, -5000, 25000, 25000]
+	eng2._sync_dual_team_scores(false)
+	eng2.phase = MatchEngine.Phase.ROUND_OVER
+	eng2.last_round_result = {"type": "draw", "dealer_repeats": false}
+	_assert_true(eng2.advance_next_round(), "Match continues when Seat 1 < 0 but Team 1 total = 20000 >= 0")
+	eng2.scores = [25000, -20000, 25000, 15000]
+	eng2._sync_dual_team_scores(false)
+	eng2.phase = MatchEngine.Phase.ROUND_OVER
+	_assert_true(not eng2.advance_next_round(), "Match ends when Team 1 shared score busts < 0")
+
+	# 3. 1v1 Ten-Harada Duel: 2 players, Stage A race -> Stage B (Guess 2 vs Draw 5), 100k pot
+	var eng1 := MatchEngine.new()
+	eng1.start_match(RulesConfig.from_mode("brawl_duel_1v1"), 7171)
+	_assert_eq(eng1.player_count, 2, "1v1 duel sets player_count = 2")
+	_assert_eq(eng1.scores, [0, 0], "1v1 duel starts players at 0 pts")
+	_assert_eq(eng1.brawl_pot, 100000, "1v1 duel starts with 100,000 extra pot")
+	_assert_eq(eng1.duel_stage, "A", "1v1 duel begins in Stage A")
+
+	# Stage A discard into Tenpai forces immediate declaration & transition to Stage B
+	eng1.hands[0] = MahjongTile.parse_hand_notation("23m456p789s111z22z")
+	var cut_9s := 26 * 4 + 3
+	eng1.hands[0].append(cut_9s)
+	eng1.drawn_tile_id = cut_9s
+	eng1.turn_seat = 0
+	eng1.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng1.do_discard(0, cut_9s, false), "Stage A Tenpai discard succeeds")
+	_assert_eq(eng1.phase, MatchEngine.Phase.DUEL_B_GUESS, "Stage A Tenpai transitions immediately to DUEL_B_GUESS")
+	_assert_eq(eng1.duel_stage, "B", "duel_stage transitions to B")
+	_assert_eq(eng1.duel_attacker, 0, "Seat 0 recorded as Stage B attacker")
+	_assert_eq(eng1.duel_defender, 1, "Seat 1 recorded as Stage B defender")
+
+	# AI Stage B predictor returns 2 distinct valid tile types
+	var ai_g := AiPlayer.choose_duel_b_guess(eng1, 1)
+	_assert_eq(ai_g.size(), 2, "AI Stage B defender picks exactly 2 tiles")
+	_assert_true(ai_g[0] != ai_g[1] and ai_g[0] >= 0 and ai_g[1] < 34, "AI Stage B guesses are 2 distinct valid types")
+
+	# Miss both guesses -> attacker draws 5 non-winning tiles -> repeats Stage B
+	eng1.wall = [28 * 4, 29 * 4, 30 * 4, 32 * 4, 33 * 4, 28 * 4 + 1, 29 * 4 + 1, 30 * 4 + 1, 32 * 4 + 1, 33 * 4 + 1]
+	var miss_res := eng1.submit_duel_b_guess(1, [5, 6])
+	_assert_true(bool(miss_res.get("ok", false)), "Stage B miss resolution succeeds")
+	_assert_eq(miss_res.get("outcome", ""), "drawn_missed_repeat", "All 5 non-winning draws repeat Stage B")
+	_assert_eq((miss_res.get("drawn", []) as Array).size(), 5, "Attacker draws 5 tiles on defender miss")
+	_assert_eq(eng1.duel_b_round, 2, "Stage B advances to sub-round #2")
+	_assert_eq(eng1.duel_b_history.size(), 1, "Stage B records prior miss cycle in history")
+
+	# Second cycle: miss guesses + winning 1m inside 5 draws -> claims from 100k pot without deducting defender
+	eng1.wall.append(29 * 4 + 2)
+	eng1.wall.append(30 * 4 + 2)
+	eng1.wall.append(0 * 4 + 2) # 1m wins on draw!
+	eng1.wall.append(32 * 4 + 2)
+	eng1.wall.append(33 * 4 + 2)
+	var win_res := eng1.submit_duel_b_guess(1, [7, 8])
+	_assert_eq(win_res.get("outcome", ""), "drawn_won", "Winning within 5 draws ends Stage B with drawn_won")
+	_assert_true(eng1.brawl_pot < 100000 and eng1.scores[0] == 100000 - eng1.brawl_pot, "Attacker claims from 100k pot cleanly")
+	_assert_eq(eng1.scores[1], 0, "Defender score is NOT deducted on pot payout")
+
+	# Defender hits attacker wait -> round ends immediately (duel_caught)
+	var eng1b := MatchEngine.new()
+	eng1b.start_match(RulesConfig.from_mode("brawl_duel_1v1"), 7272)
+	eng1b.hands[0] = MahjongTile.parse_hand_notation("23m456p789s111z22z")
+	eng1b.hands[0].append(26 * 4 + 2)
+	eng1b.drawn_tile_id = 26 * 4 + 2
+	eng1b.turn_seat = 0
+	eng1b.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	eng1b.do_discard(0, 26 * 4 + 2, false)
+	var hit_res := eng1b.submit_duel_b_guess(1, [0, 12]) # 0 == 1m wait!
+	_assert_eq(hit_res.get("outcome", ""), "guessed_hit", "Matching wait ends round immediately")
+	_assert_eq(eng1b.phase, MatchEngine.Phase.ROUND_OVER, "Hit moves match to ROUND_OVER")
+	_assert_eq(eng1b.last_round_result.get("type", ""), "duel_caught", "Hit records duel_caught result")
+
+	# Depleting 100k pot ends match
+	eng1.brawl_pot = 0
+	eng1.phase = MatchEngine.Phase.ROUND_OVER
+	_assert_true(not eng1.advance_next_round(), "1v1 duel ends once 100,000 pot reaches 0")

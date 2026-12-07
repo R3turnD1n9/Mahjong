@@ -145,6 +145,8 @@ static func normalize_match_mode(raw: String) -> String:
 		"3p_south": return "3p_south"
 		"single", "4p_single": return "4p_single"
 		"3p_single": return "3p_single"
+		"brawl_dual_2v2": return "brawl_dual_2v2"
+		"brawl_duel_1v1": return "brawl_duel_1v1"
 		_: return "4p_east"
 
 func apply_display() -> void:

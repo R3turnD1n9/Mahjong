@@ -930,7 +930,7 @@ static func _build_defense_context(engine: MatchEngine, seat: int) -> Dictionary
 	var avg_turn_threat_loss := 0.0
 
 	for opp in range(pcount):
-		if opp == seat:
+		if opp == seat or engine.rules.is_teammate(seat, opp):
 			continue
 		var opp_riichi: bool = engine.is_riichi[opp]
 		var opp_melds: Array = engine.melds[opp]
@@ -1342,7 +1342,7 @@ static func _open_yaku_viable_with_melds(
 
 static func _any_opponent_riichi(engine: MatchEngine, seat: int) -> bool:
 	for s in range(engine.player_count):
-		if s != seat and engine.is_riichi[s]:
+		if s != seat and (not engine.rules.is_teammate(seat, s)) and engine.is_riichi[s]:
 			return true
 	return false
 
@@ -1393,3 +1393,35 @@ static func _dominant_suit(hand_ids: Array[int], melds: Array) -> int:
 			best_c = suit_cnt[s]
 			best_s = s
 	return best_s if best_c >= 7 else -1
+
+static func choose_duel_b_guess(engine: MatchEngine, defender_seat: int) -> Array[int]:
+	## Smart Phase B 2-tile wait prediction for Ten-Harada 1v1 Duel.
+	var atk := engine.duel_attacker
+	var atk_disc_types := {}
+	if atk >= 0 and atk < engine.discards.size():
+		for d in engine.discards[atk]:
+			atk_disc_types[int(d["tile_id"]) >> 2] = true
+	var missed := {}
+	for hitem in engine.duel_b_history:
+		for gt in hitem.get("guesses", []):
+			missed[int(gt)] = true
+	var vis := engine.get_visible_counts34(defender_seat)
+	var pool: Array[Dictionary] = []
+	for t in range(34):
+		if vis[t] >= 4 or missed.has(t) or atk_disc_types.has(t):
+			continue
+		var score := float(4 - vis[t]) * 2.0
+		if t < 27:
+			var num := t % 9
+			score += 3.0 if (num >= 2 and num <= 6) else 1.2
+			# Suji deduction: if opponent cut t +/- 3, wait is slightly higher value
+			if num >= 3 and atk_disc_types.has(t - 3): score += 1.0
+			if num <= 5 and atk_disc_types.has(t + 3): score += 1.0
+		pool.append({"t": t, "s": score + engine.rng.randf() * 1.5})
+	if pool.size() < 2:
+		pool.clear()
+		for t in range(34):
+			if not missed.has(t):
+				pool.append({"t": t, "s": float(4 - vis[t]) + engine.rng.randf()})
+	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["s"]) > float(b["s"]))
+	return [int(pool[0]["t"]), int(pool[1]["t"])]
