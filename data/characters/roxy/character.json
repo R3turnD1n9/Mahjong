@@ -8,16 +8,16 @@
     "zh_TW": "洛琪希"
   },
   "titles": {
-    "zh_CN": "水圣级魔术师 · 精密控场",
-    "en": "Water Saint Mage · Arcane Control",
-    "ja": "水聖級魔術師 · 精密術式",
-    "zh_TW": "水聖級魔術師 · 精密控場"
+    "zh_CN": "魔大陆 · 水圣级魔术师",
+    "en": "Demon Continent · Water Saint Mage",
+    "ja": "魔大陸 · 水聖級魔術師",
+    "zh_TW": "魔大陸 · 水聖級魔術師"
   },
   "bios": {
-    "zh_CN": "来自魔大陆米格路迪亚族的天才魔导师。深蓝法师袍、尖顶魔女帽与双麻花辫是她的标志，手握法杖以冷静严谨的魔术理论拆解牌局。",
-    "en": "A Water Saint-tier Migurd mage clad in her blue travel robe and pointed witch hat. Twin blue braids sway as she decodes every discard like an exact arcane formula.",
-    "ja": "魔大陸ミグルド族の水聖級魔術師。三角帽子と深い藍色のローブ、三つ編みの先に宿る冷静な理論で対局の術式を解き明かす。",
-    "zh_TW": "來自魔大陸米格路迪亞族的天才魔導師。深藍法師袍、尖頂魔女帽與雙麻花辮是她的標誌，手握法杖以冷靜嚴謹的魔術理論拆解牌局。"
+    "zh_CN": "出身长寿魔族米格路德族的魔术师，亦是鲁迪乌斯的魔术启蒙老师。外表年幼却拥有丰富的冒险阅历，认真勤勉而偶尔有些笨拙，习惯以扎实的理论与细致的观察寻找破局之法。",
+    "en": "A mage of the long-lived Migurd tribe and Rudeus's first magic teacher. Youthful in looks but a seasoned adventurer, diligent if a little clumsy, she finds her way out with solid theory and careful observation.",
+    "ja": "長命の魔族ミグルド族の魔術師で、ルーデウスに魔術の手ほどきをした師匠。幼い見た目ながら冒険の経験は豊富。真面目で勤勉、時々ドジ。確かな理論と細やかな観察で打開の糸口を探る。",
+    "zh_TW": "出身長壽魔族米格路德族的魔術師，亦是魯迪烏斯的魔術啟蒙老師。外表年幼卻擁有豐富的冒險閱歷，認真勤勉而偶爾有些笨拙，習慣以扎實的理論與細緻的觀察尋找破局之法。"
   },
   "accent_color": "#4da6ff",
   "secondary_color": "#c9e8ff",
@@ -32,16 +32,16 @@
         "zh_TW": "魔女"
       },
       "titles": {
-        "zh_CN": "水圣级魔术师 · 精密控场",
-        "en": "Water Saint Mage · Arcane Control",
-        "ja": "水聖級魔術師 · 精密術式",
-        "zh_TW": "水聖級魔術師 · 精密控場"
+        "zh_CN": "魔大陆 · 水圣级魔术师",
+        "en": "Demon Continent · Water Saint Mage",
+        "ja": "魔大陸 · 水聖級魔術師",
+        "zh_TW": "魔大陸 · 水聖級魔術師"
       },
       "bios": {
-        "zh_CN": "来自魔大陆米格路迪亚族的天才魔导师。深蓝法师袍、尖顶魔女帽与双麻花辫是她的标志，手握法杖以冷静严谨的魔术理论拆解牌局。",
-        "en": "A Water Saint-tier Migurd mage clad in her blue travel robe and pointed witch hat. Twin blue braids sway as she decodes every discard like an exact arcane formula.",
-        "ja": "魔大陸ミグルド族の水聖級魔術師。三角帽子と深い藍色のローブ、三つ編みの先に宿る冷静な理論で対局の術式を解き明かす。",
-        "zh_TW": "來自魔大陸米格路迪亞族的天才魔導師。深藍法師袍、尖頂魔女帽與雙麻花辮是她的標誌，手握法杖以冷靜嚴謹的魔術理論拆解牌局。"
+        "zh_CN": "出身长寿魔族米格路德族的魔术师，亦是鲁迪乌斯的魔术启蒙老师。外表年幼却拥有丰富的冒险阅历，认真勤勉而偶尔有些笨拙，习惯以扎实的理论与细致的观察寻找破局之法。",
+        "en": "A mage of the long-lived Migurd tribe and Rudeus's first magic teacher. Youthful in looks but a seasoned adventurer, diligent if a little clumsy, she finds her way out with solid theory and careful observation.",
+        "ja": "長命の魔族ミグルド族の魔術師で、ルーデウスに魔術の手ほどきをした師匠。幼い見た目ながら冒険の経験は豊富。真面目で勤勉、時々ドジ。確かな理論と細やかな観察で打開の糸口を探る。",
+        "zh_TW": "出身長壽魔族米格路德族的魔術師，亦是魯迪烏斯的魔術啟蒙老師。外表年幼卻擁有豐富的冒險閱歷，認真勤勉而偶爾有些笨拙，習慣以扎實的理論與細緻的觀察尋找破局之法。"
       },
       "accent_color": "#4da6ff",
       "secondary_color": "#c9e8ff",
@@ -99,16 +99,16 @@
         "zh_TW": "私服"
       },
       "titles": {
-        "zh_CN": "拉诺亚学院 · 薰衣蓝常服",
-        "en": "Ranoa Academy · Lavender Casual",
-        "ja": "ラノア魔法大学 · 薫衣草私服",
-        "zh_TW": "拉諾亞學院 · 薰衣藍常服"
+        "zh_CN": "拉诺亚魔法大学 · 水王级魔术师",
+        "en": "Ranoa University · Water King Mage",
+        "ja": "ラノア魔法大学 · 水王級魔術師",
+        "zh_TW": "拉諾亞魔法大學 · 水王級魔術師"
       },
       "bios": {
-        "zh_CN": "卸下尖顶魔女帽与旅行法杖，换上淡蓝与薰衣草紫叠搭裙装的洛琪希。单侧编发衬出难得的柔和神情，在午后茶歇的对局里依旧保持着师者般的细心推演。",
-        "en": "Hat and staff set aside, Roxy wears a soft sky-blue and lavender layered dress. With a gentle side braid and calm poise, she brings a teacher's sharp insight to a quiet afternoon table.",
-        "ja": "三角帽子と杖を下ろし、水色とラベンダーの可憐なワンピースを纏ったロキシー。穏やかな微笑みの奥でも、師匠らしい緻密な読みは健在。",
-        "zh_TW": "卸下尖頂魔女帽與旅行法杖，換上淡藍與薰衣草紫疊搭裙裝的洛琪希。單側編髮襯出難得的柔和神情，在午後茶歇的對局裡依舊保持著師者般的細心推演。"
+        "zh_CN": "暂时卸下旅行法杖与魔术师帽，换上淡蓝色裙装的洛琪希。历经漫长旅途与冒险的她，在平静的日常中依旧不曾放下对魔术的钻研，即使是休闲牌局，也会认真思考每一种可能。",
+        "en": "Staff and hat set aside, Roxy wears a pale blue dress. After long journeys she still studies magic in her quiet days, and even in a casual game she earnestly weighs every possibility.",
+        "ja": "旅の杖と帽子を下ろし、淡い水色の服に着替えたロキシー。長い旅と冒険を経た今も、穏やかな日々の中で魔術の研鑽を怠らない。気軽な一局でも、あらゆる可能性を真剣に考える。",
+        "zh_TW": "暫時卸下旅行法杖與魔術師帽，換上淡藍色裙裝的洛琪希。歷經漫長旅途與冒險的她，在平靜的日常中依舊不曾放下對魔術的鑽研，即使是休閒牌局，也會認真思考每一種可能。"
       },
       "accent_color": "#8fa8ff",
       "secondary_color": "#d6dcff",

@@ -1,0 +1,154 @@
+{
+  "id": "ayane",
+  "sort_order": 13,
+  "names": {
+    "zh_CN": "白雪 绫音",
+    "en": "Ayane Shirayuki",
+    "ja": "白雪 綾音",
+    "zh_TW": "白雪 綾音"
+  },
+  "titles": {
+    "zh_CN": "绯瞳白雪 · 偏执的爱意",
+    "en": "Crimson-Eyed Snow · Obsessive Love",
+    "ja": "緋瞳の白雪 · 偏愛",
+    "zh_TW": "緋瞳白雪 · 偏執的愛意"
+  },
+  "bios": {
+    "zh_CN": "拥有雪白长发与绯红眼眸的少女，习惯以甜美而亲昵的笑容接近他人。看似随性黏人，却对自己认定的人与事抱有异乎寻常的执着。尤其享受看着对手一步步落入自己精心编织的等待之中。",
+    "en": "A girl with snow-white hair and crimson eyes who draws close with a sweet, familiar smile. Playful and clingy, yet fiercely fixated on whatever she claims. She loves watching rivals walk into her silent waits.",
+    "ja": "雪のような白髪と緋色の瞳を持つ少女。甘く親しげな笑みで人に近づく。気まぐれな甘えん坊に見えて、一度決めた相手への執着は並外れている。張り巡らせた待ちに相手が落ちていく様を眺めるのが好き。",
+    "zh_TW": "擁有雪白長髮與緋紅眼眸的少女，習慣以甜美而親暱的笑容接近他人。看似隨性黏人，卻對自己認定的人與事抱有異乎尋常的執著。尤其享受看著對手一步步落入自己精心編織的等待之中。"
+  },
+  "accent_color": "#e96583",
+  "secondary_color": "#f5e5f1",
+  "vfx_theme": "sakura_neon",
+  "skins": [
+    {
+      "id": "crimson",
+      "names": {
+        "zh_CN": "绯色私语",
+        "en": "Crimson Whisper",
+        "ja": "緋色の囁き",
+        "zh_TW": "緋色私語"
+      },
+      "titles": {
+        "zh_CN": "绯瞳白雪 · 偏执的爱意",
+        "en": "Crimson-Eyed Snow · Obsessive Love",
+        "ja": "緋瞳の白雪 · 偏愛",
+        "zh_TW": "緋瞳白雪 · 偏執的愛意"
+      },
+      "bios": {
+        "zh_CN": "拥有雪白长发与绯红眼眸的少女，习惯以甜美而亲昵的笑容接近他人。看似随性黏人，却对自己认定的人与事抱有异乎寻常的执着。尤其享受看着对手一步步落入自己精心编织的等待之中。",
+        "en": "A girl with snow-white hair and crimson eyes who draws close with a sweet, familiar smile. Playful and clingy, yet fiercely fixated on whatever she claims. She loves watching rivals walk into her silent waits.",
+        "ja": "雪のような白髪と緋色の瞳を持つ少女。甘く親しげな笑みで人に近づく。気まぐれな甘えん坊に見えて、一度決めた相手への執着は並外れている。張り巡らせた待ちに相手が落ちていく様を眺めるのが好き。",
+        "zh_TW": "擁有雪白長髮與緋紅眼眸的少女，習慣以甜美而親暱的笑容接近他人。看似隨性黏人，卻對自己認定的人與事抱有異乎尋常的執著。尤其享受看著對手一步步落入自己精心編織的等待之中。"
+      },
+      "accent_color": "#e96583",
+      "secondary_color": "#f5e5f1",
+      "vfx_theme": "sakura_neon",
+      "assets": {
+        "portrait_half": "res://assets/characters/ayane/crimson/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/ayane/crimson/avatar_neutral.png",
+          "confident": "res://assets/characters/ayane/crimson/avatar_confident.png",
+          "sweat": "res://assets/characters/ayane/crimson/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/ayane/crimson/half_blink_1.png",
+            "res://assets/characters/ayane/crimson/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/ayane/crimson/half_act_0.png",
+            "res://assets/characters/ayane/crimson/half_act_1.png",
+            "res://assets/characters/ayane/crimson/half_act_2.png",
+            "res://assets/characters/ayane/crimson/half_act_3.png",
+            "res://assets/characters/ayane/crimson/half_act_4.png",
+            "res://assets/characters/ayane/crimson/half_act_5.png",
+            "res://assets/characters/ayane/crimson/half_act_6.png",
+            "res://assets/characters/ayane/crimson/half_act_7.png",
+            "res://assets/characters/ayane/crimson/half_act_8.png",
+            "res://assets/characters/ayane/crimson/half_act_9.png",
+            "res://assets/characters/ayane/crimson/half_act_10.png",
+            "res://assets/characters/ayane/crimson/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/ayane/crimson/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/ayane/crimson/avatar_act_0.png",
+            "res://assets/characters/ayane/crimson/avatar_act_1.png",
+            "res://assets/characters/ayane/crimson/avatar_act_2.png",
+            "res://assets/characters/ayane/crimson/avatar_act_3.png",
+            "res://assets/characters/ayane/crimson/avatar_act_4.png",
+            "res://assets/characters/ayane/crimson/avatar_act_5.png",
+            "res://assets/characters/ayane/crimson/avatar_act_6.png",
+            "res://assets/characters/ayane/crimson/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/ayane/crimson/avatar_confident_2.png",
+            "sweat": "res://assets/characters/ayane/crimson/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.2,
+    "defense_bias": 0.5,
+    "flush_weight": 0.52,
+    "dama_bias": 0.85,
+    "riichi_aggression": 0.32
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直啦，要好好看着我哦。",
+      "en": "Riichi~ Keep your eyes on me, okay?",
+      "ja": "リーチ。ちゃんと私だけを見ててね？",
+      "zh_TW": "立直啦，要好好看著我哦。"
+    },
+    "ron": {
+      "zh_CN": "终于等到你了……荣和。",
+      "en": "I've been waiting for you... Ron.",
+      "ja": "やっと来てくれた……ロン。",
+      "zh_TW": "終於等到你了……榮和。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！果然，命运是站在我这边的。",
+      "en": "Tsumo! See? Fate is on my side.",
+      "ja": "ツモ！やっぱり、運命は私の味方だね。",
+      "zh_TW": "自摸！果然，命運是站在我這邊的。"
+    },
+    "pon": {
+      "zh_CN": "碰！这张是我的。",
+      "en": "Pon! This one is mine.",
+      "ja": "ポン！これは私のもの。",
+      "zh_TW": "碰！這張是我的。"
+    },
+    "chi": {
+      "zh_CN": "吃，不可以反悔哦。",
+      "en": "Chi. No taking it back.",
+      "ja": "チー。返してあげないよ？",
+      "zh_TW": "吃，不可以反悔哦。"
+    },
+    "kan": {
+      "zh_CN": "杠！再多给我一点吧。",
+      "en": "Kan! Give me a little more.",
+      "ja": "カン！もっとちょうだい？",
+      "zh_TW": "槓！再多給我一點吧。"
+    },
+    "deal_in": {
+      "zh_CN": "诶……为什么偏偏是我？",
+      "en": "Eh...? Why did it have to be me?",
+      "ja": "えっ……どうして私なの？",
+      "zh_TW": "誒……為什麼偏偏是我？"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/ayane/riichi.ogg",
+    "ron": "res://assets/audio/voices/ayane/ron.ogg",
+    "tsumo": "res://assets/audio/voices/ayane/tsumo.ogg",
+    "pon": "res://assets/audio/voices/ayane/pon.ogg",
+    "chi": "res://assets/audio/voices/ayane/chi.ogg",
+    "kan": "res://assets/audio/voices/ayane/kan.ogg",
+    "deal_in": "res://assets/audio/voices/ayane/deal_in.ogg"
+  }
+}

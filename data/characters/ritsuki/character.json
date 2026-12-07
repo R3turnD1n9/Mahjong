@@ -1,0 +1,154 @@
+{
+  "id": "ritsuki",
+  "sort_order": 12,
+  "names": {
+    "zh_CN": "九条 凛月",
+    "en": "Ritsuki Kujo",
+    "ja": "九条 凛月",
+    "zh_TW": "九條 凜月"
+  },
+  "titles": {
+    "zh_CN": "霓虹雀庄 · 月下执牌人",
+    "en": "Neon Parlor · Moonlit Hostess",
+    "ja": "ネオン雀荘 · 月下の女主人",
+    "zh_TW": "霓虹雀莊 · 月下執牌人"
+  },
+  "bios": {
+    "zh_CN": "「霓虹雀庄」的主人，总是一袭黑色和服，静候夜幕下的来客。举止端庄从容，待人温和有礼，却鲜少有人能真正读懂她的心思。无论面对怎样的牌局，唇边那一抹若有若无的笑意始终未曾改变。",
+    "en": "Mistress of the Neon Mahjong Parlor, awaiting the night's guests in her black kimono. Gracious and composed, yet few can read her mind. Whatever the hand, her faint smile never wavers.",
+    "ja": "「ネオン雀荘」の女主人。黒い着物をまとい、夜ごと訪れる客を静かに待つ。物腰は柔らかく礼儀正しいが、その胸の内を読める者はほとんどいない。どんな局面でも、口元の微かな笑みは崩れない。",
+    "zh_TW": "「霓虹雀莊」的主人，總是一襲黑色和服，靜候夜幕下的來客。舉止端莊從容，待人溫和有禮，卻鮮少有人能真正讀懂她的心思。無論面對怎樣的牌局，唇邊那一抹若有若無的笑意始終未曾改變。"
+  },
+  "accent_color": "#d6a451",
+  "secondary_color": "#8f203f",
+  "vfx_theme": "crimson_butterfly",
+  "skins": [
+    {
+      "id": "kimono",
+      "names": {
+        "zh_CN": "绯月华裳",
+        "en": "Crimson Moon",
+        "ja": "緋月の装い",
+        "zh_TW": "緋月華裳"
+      },
+      "titles": {
+        "zh_CN": "霓虹雀庄 · 月下执牌人",
+        "en": "Neon Parlor · Moonlit Hostess",
+        "ja": "ネオン雀荘 · 月下の女主人",
+        "zh_TW": "霓虹雀莊 · 月下執牌人"
+      },
+      "bios": {
+        "zh_CN": "「霓虹雀庄」的主人，总是一袭黑色和服，静候夜幕下的来客。举止端庄从容，待人温和有礼，却鲜少有人能真正读懂她的心思。无论面对怎样的牌局，唇边那一抹若有若无的笑意始终未曾改变。",
+        "en": "Mistress of the Neon Mahjong Parlor, awaiting the night's guests in her black kimono. Gracious and composed, yet few can read her mind. Whatever the hand, her faint smile never wavers.",
+        "ja": "「ネオン雀荘」の女主人。黒い着物をまとい、夜ごと訪れる客を静かに待つ。物腰は柔らかく礼儀正しいが、その胸の内を読める者はほとんどいない。どんな局面でも、口元の微かな笑みは崩れない。",
+        "zh_TW": "「霓虹雀莊」的主人，總是一襲黑色和服，靜候夜幕下的來客。舉止端莊從容，待人溫和有禮，卻鮮少有人能真正讀懂她的心思。無論面對怎樣的牌局，唇邊那一抹若有若無的笑意始終未曾改變。"
+      },
+      "accent_color": "#d6a451",
+      "secondary_color": "#8f203f",
+      "vfx_theme": "crimson_butterfly",
+      "assets": {
+        "portrait_half": "res://assets/characters/ritsuki/kimono/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/ritsuki/kimono/avatar_neutral.png",
+          "confident": "res://assets/characters/ritsuki/kimono/avatar_confident.png",
+          "sweat": "res://assets/characters/ritsuki/kimono/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/ritsuki/kimono/half_blink_1.png",
+            "res://assets/characters/ritsuki/kimono/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/ritsuki/kimono/half_act_0.png",
+            "res://assets/characters/ritsuki/kimono/half_act_1.png",
+            "res://assets/characters/ritsuki/kimono/half_act_2.png",
+            "res://assets/characters/ritsuki/kimono/half_act_3.png",
+            "res://assets/characters/ritsuki/kimono/half_act_4.png",
+            "res://assets/characters/ritsuki/kimono/half_act_5.png",
+            "res://assets/characters/ritsuki/kimono/half_act_6.png",
+            "res://assets/characters/ritsuki/kimono/half_act_7.png",
+            "res://assets/characters/ritsuki/kimono/half_act_8.png",
+            "res://assets/characters/ritsuki/kimono/half_act_9.png",
+            "res://assets/characters/ritsuki/kimono/half_act_10.png",
+            "res://assets/characters/ritsuki/kimono/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/ritsuki/kimono/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/ritsuki/kimono/avatar_act_0.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_1.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_2.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_3.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_4.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_5.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_6.png",
+            "res://assets/characters/ritsuki/kimono/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/ritsuki/kimono/avatar_confident_2.png",
+            "sweat": "res://assets/characters/ritsuki/kimono/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.5,
+    "defense_bias": 0.55,
+    "flush_weight": 0.4,
+    "dama_bias": 0.2,
+    "riichi_aggression": 0.7
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。夜还很长呢。",
+      "en": "Riichi. The night is still young.",
+      "ja": "リーチ。夜はまだ長いですよ。",
+      "zh_TW": "立直。夜還很長呢。"
+    },
+    "ron": {
+      "zh_CN": "荣和，承让了。",
+      "en": "Ron. Thank you for the game.",
+      "ja": "ロン。お粗末さまでした。",
+      "zh_TW": "榮和，承讓了。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。今晚的月色不错呢。",
+      "en": "Tsumo. The moon is lovely tonight.",
+      "ja": "ツモ。今宵は月が綺麗ですね。",
+      "zh_TW": "自摸。今晚的月色不錯呢。"
+    },
+    "pon": {
+      "zh_CN": "碰，失礼了。",
+      "en": "Pon. Pardon me.",
+      "ja": "ポン。失礼いたします。",
+      "zh_TW": "碰，失禮了。"
+    },
+    "chi": {
+      "zh_CN": "吃，多谢款待。",
+      "en": "Chi. How generous of you.",
+      "ja": "チー。ありがたく頂戴します。",
+      "zh_TW": "吃，多謝款待。"
+    },
+    "kan": {
+      "zh_CN": "杠。不妨再添几分兴致。",
+      "en": "Kan. Let us liven things up a little.",
+      "ja": "カン。もう少し興を添えましょうか。",
+      "zh_TW": "槓。不妨再添幾分興致。"
+    },
+    "deal_in": {
+      "zh_CN": "呵呵……是我疏忽了。",
+      "en": "Heh... How careless of me.",
+      "ja": "ふふ……油断しましたね。",
+      "zh_TW": "呵呵……是我疏忽了。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/ritsuki/riichi.ogg",
+    "ron": "res://assets/audio/voices/ritsuki/ron.ogg",
+    "tsumo": "res://assets/audio/voices/ritsuki/tsumo.ogg",
+    "pon": "res://assets/audio/voices/ritsuki/pon.ogg",
+    "chi": "res://assets/audio/voices/ritsuki/chi.ogg",
+    "kan": "res://assets/audio/voices/ritsuki/kan.ogg",
+    "deal_in": "res://assets/audio/voices/ritsuki/deal_in.ogg"
+  }
+}

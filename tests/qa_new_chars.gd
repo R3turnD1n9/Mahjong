@@ -35,7 +35,7 @@ func _run() -> void:
 	Settings.set_character_skin("sakiko", "oblivionis")
 
 	var chars := CharacterRegistry.get_all_characters()
-	_assert_true(chars.size() == 10, "CharacterRegistry loaded 10 characters (%d)" % chars.size())
+	_assert_true(chars.size() == 17, "CharacterRegistry loaded 17 characters (%d)" % chars.size())
 	_assert_true(CharacterRegistry.get_character("tsumugi") == null and CharacterRegistry.get_character("momo") == null and CharacterRegistry.get_character("rin") == null and CharacterRegistry.get_character("yoi") == null and CharacterRegistry.get_character("mio") == null and CharacterRegistry.get_character("neco_arc") == null, "Removed tsumugi, momo, rin, yoi, mio, and standalone neco_arc cleanly")
 
 	var ts := (load("res://src/scenes/title_screen.tscn") as PackedScene).instantiate()
@@ -60,7 +60,7 @@ func _run() -> void:
 	# 1. Inspect Character Select carousel, unstretched portrait, slider drag, & Mushoku Tensei 3 chars
 	ts._char_modal.open_modal("roxy")
 	await _wait(6)
-	_assert_true(ts._char_modal._char_buttons.size() == 10, "Character Select renders 10 character buttons")
+	_assert_true(ts._char_modal._char_buttons.size() == 17, "Character Select renders 17 character buttons")
 	_assert_true(ts._char_modal._portrait_rect.stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_CENTERED, "Portrait preserves aspect ratio cleanly")
 	_assert_true(ts._char_modal._skin_row.visible and ts._char_modal._skin_buttons.has("mage") and ts._char_modal._skin_buttons.has("casual"), "Roxy skin bar shows Mage & Casual")
 	await _snap("shot_v11_char_roxy_mage.png")

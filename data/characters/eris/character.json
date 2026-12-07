@@ -14,10 +14,10 @@
     "zh_TW": "菲托亞領 · 赤髮「狂犬」"
   },
   "bios": {
-    "zh_CN": "菲托亚领贵族伯雷亚斯家的千金，以一头耀眼赤发与暴烈直率的脾气得名「狂犬」。历经魔大陆生死冒险与剑神流历练，在牌桌上同样只信奉正面强攻与一刀两断的爽快和牌！",
-    "en": "Heiress of Boreas Greyrat, known far and wide as the \"Mad Dog\" for her fiery crimson hair and explosive temper. Hardened by the Demon Continent, she charges headlong into every hand.",
-    "ja": "ボレアス・グレイラット家の赤髪令嬢にして「狂犬」の異名を持つ剣士。魔大陸の旅を経て鍛え上げられた気迫で、卓上でも迷いなく正面突破を狙う。",
-    "zh_TW": "菲托亞領貴族伯雷亞斯家的千金，以一頭耀眼赤髮與暴烈直率的脾氣得名「狂犬」。歷經魔大陸生死冒險與劍神流歷練，在牌桌上同樣只信奉正面強攻與一刀兩斷的爽快和牌！"
+    "zh_CN": "出身菲托亚领伯雷亚斯家的贵族千金，性格暴烈直率，拥有远超常人的剑术天赋。不擅长拐弯抹角，也从不轻易认输，即便坐上牌桌，依旧贯彻着勇往直前的剑士之道。",
+    "en": "A noble daughter of House Boreas in Fittoa, fierce, blunt and gifted with the sword far beyond ordinary people. She never beats around the bush and never gives in, charging ahead even at the mahjong table.",
+    "ja": "フィットア領ボレアス家の令嬢。気性は荒く一本気で、並外れた剣の才を持つ。回りくどいことが苦手で、負けを認めるのも大嫌い。卓についても、ひたすら前へ進む剣士の道を貫く。",
+    "zh_TW": "出身菲托亞領伯雷亞斯家的貴族千金，性格暴烈直率，擁有遠超常人的劍術天賦。不擅長拐彎抹角，也從不輕易認輸，即便坐上牌桌，依舊貫徹著勇往直前的劍士之道。"
   },
   "accent_color": "#ff5447",
   "secondary_color": "#ffb45c",
@@ -38,10 +38,10 @@
         "zh_TW": "菲托亞領 · 赤髮「狂犬」"
       },
       "bios": {
-        "zh_CN": "菲托亚领贵族伯雷亚斯家的千金，以一头耀眼赤发与暴烈直率的脾气得名「狂犬」。历经魔大陆生死冒险与剑神流历练，在牌桌上同样只信奉正面强攻与一刀两断的爽快和牌！",
-        "en": "Heiress of Boreas Greyrat, known far and wide as the \"Mad Dog\" for her fiery crimson hair and explosive temper. Hardened by the Demon Continent, she charges headlong into every hand.",
-        "ja": "ボレアス・グレイラット家の赤髪令嬢にして「狂犬」の異名を持つ剣士。魔大陸の旅を経て鍛え上げられた気迫で、卓上でも迷いなく正面突破を狙う。",
-        "zh_TW": "菲托亞領貴族伯雷亞斯家的千金，以一頭耀眼赤髮與暴烈直率的脾氣得名「狂犬」。歷經魔大陸生死冒險與劍神流歷練，在牌桌上同樣只信奉正面強攻與一刀兩斷的爽快和牌！"
+        "zh_CN": "出身菲托亚领伯雷亚斯家的贵族千金，性格暴烈直率，拥有远超常人的剑术天赋。不擅长拐弯抹角，也从不轻易认输，即便坐上牌桌，依旧贯彻着勇往直前的剑士之道。",
+        "en": "A noble daughter of House Boreas in Fittoa, fierce, blunt and gifted with the sword far beyond ordinary people. She never beats around the bush and never gives in, charging ahead even at the mahjong table.",
+        "ja": "フィットア領ボレアス家の令嬢。気性は荒く一本気で、並外れた剣の才を持つ。回りくどいことが苦手で、負けを認めるのも大嫌い。卓についても、ひたすら前へ進む剣士の道を貫く。",
+        "zh_TW": "出身菲托亞領伯雷亞斯家的貴族千金，性格暴烈直率，擁有遠超常人的劍術天賦。不擅長拐彎抹角，也從不輕易認輸，即便坐上牌桌，依舊貫徹著勇往直前的劍士之道。"
       },
       "accent_color": "#ff5447",
       "secondary_color": "#ffb45c",
@@ -99,16 +99,16 @@
         "zh_TW": "劍王"
       },
       "titles": {
-        "zh_CN": "剑神流 · 「狂剑王」",
-        "en": "Sword God Style · \"Mad Sword King\"",
-        "ja": "剣神流 · 「狂剣王」",
-        "zh_TW": "劍神流 · 「狂劍王」"
+        "zh_CN": "剑神流 · 狂剑王",
+        "en": "Sword God Style · Mad Sword King",
+        "ja": "剣神流 · 狂剣王",
+        "zh_TW": "劍神流 · 狂劍王"
       },
       "bios": {
-        "zh_CN": "在剑之圣地历经多年血汗淬炼、终以「光之太刀」登顶的剑神流「狂剑王」。白绒领夹克与利落长发难掩锐利杀气，立直之时便是全力一击、斩断对手所有退路的绝杀瞬间！",
-        "en": "Crowned \"Mad Sword King\" at the Sword Sanctum through years of relentless training with the Longsword of Light. Clad in her fur-collared jacket, every Riichi strikes with overwhelming speed.",
-        "ja": "剣の聖地での苛烈な修行を経て「光の太刀」を極めた剣神流「狂剣王」。白いファー襟のジャケットを翻し、圧倒的な一撃で相手の逃げ道を断つ。",
-        "zh_TW": "在劍之聖地歷經多年血汗淬鍊、終以「光之太刀」登頂的劍神流「狂劍王」。白絨領夾克與俐落長髮難掩銳利殺氣，立直之時便是全力一擊、斬斷對手所有退路的絕殺瞬間！"
+        "zh_CN": "为了获得足以守护重要之人的力量，毅然踏上剑之圣地的修行之路。历经多年磨砺，终获剑王之名。昔日的赤发狂犬如今已将炽烈斗志凝于剑锋，静待一击决胜的瞬间。",
+        "en": "Seeking the strength to protect those she loves, she set out to train at the Sword Sanctum and, after years of hardship, became a Sword King. The Mad Dog now hones her fire to a blade, awaiting one decisive strike.",
+        "ja": "大切な人を守れる力を求め、剣の聖地での修行に身を投じた。長年の研鑽の末、ついに剣王の名を得る。かつての赤髪の狂犬は、今や燃える闘志を切っ先に研ぎ澄まし、一撃で決める瞬間を静かに待つ。",
+        "zh_TW": "為了獲得足以守護重要之人的力量，毅然踏上劍之聖地的修行之路。歷經多年磨礪，終獲劍王之名。昔日的赤髮狂犬如今已將熾烈鬥志凝於劍鋒，靜待一擊決勝的瞬間。"
       },
       "accent_color": "#ff3b5c",
       "secondary_color": "#ffd966",

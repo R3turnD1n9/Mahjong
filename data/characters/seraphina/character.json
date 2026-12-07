@@ -1,0 +1,154 @@
+{
+  "id": "seraphina",
+  "sort_order": 16,
+  "names": {
+    "zh_CN": "塞拉菲娜",
+    "en": "Seraphina",
+    "ja": "セラフィナ",
+    "zh_TW": "塞拉菲娜"
+  },
+  "titles": {
+    "zh_CN": "暮色礼拜堂 · 缄默祈祷者",
+    "en": "Twilight Chapel · Silent Votary",
+    "ja": "黄昏の礼拝堂 · 沈黙の祈り手",
+    "zh_TW": "暮色禮拜堂 · 緘默祈禱者"
+  },
+  "bios": {
+    "zh_CN": "常年居住于城市边缘旧礼拜堂中的神秘女性，身着庄重的黑色修女长裙。言语轻柔，举止克制，似乎对命运与偶然有着独特的理解。既不为一时的幸运而欣喜，也不因突如其来的失败而动摇，始终安静地等待属于自己的结果。",
+    "en": "A mysterious woman in a solemn black habit who lives in an old chapel at the edge of the city. Soft-spoken and restrained, she neither rejoices at luck nor wavers in defeat, quietly awaiting her due.",
+    "ja": "街外れの古い礼拝堂に暮らす謎めいた女性。厳かな黒い修道服をまとい、言葉は静かで振る舞いは慎ましい。束の間の幸運に浮かれず、不意の敗北にも揺らがず、ただ静かに己の結果を待ち続ける。",
+    "zh_TW": "常年居住於城市邊緣舊禮拜堂中的神秘女性，身著莊重的黑色修女長裙。言語輕柔，舉止克制，似乎對命運與偶然有著獨特的理解。既不為一時的幸運而欣喜，也不因突如其來的失敗而動搖，始終安靜地等待屬於自己的結果。"
+  },
+  "accent_color": "#8372ad",
+  "secondary_color": "#e7ddc6",
+  "vfx_theme": "moonlit_lace",
+  "skins": [
+    {
+      "id": "gothic",
+      "names": {
+        "zh_CN": "暮钟祷歌",
+        "en": "Evening Bell",
+        "ja": "暮鐘の祈り",
+        "zh_TW": "暮鐘禱歌"
+      },
+      "titles": {
+        "zh_CN": "暮色礼拜堂 · 缄默祈祷者",
+        "en": "Twilight Chapel · Silent Votary",
+        "ja": "黄昏の礼拝堂 · 沈黙の祈り手",
+        "zh_TW": "暮色禮拜堂 · 緘默祈禱者"
+      },
+      "bios": {
+        "zh_CN": "常年居住于城市边缘旧礼拜堂中的神秘女性，身着庄重的黑色修女长裙。言语轻柔，举止克制，似乎对命运与偶然有着独特的理解。既不为一时的幸运而欣喜，也不因突如其来的失败而动摇，始终安静地等待属于自己的结果。",
+        "en": "A mysterious woman in a solemn black habit who lives in an old chapel at the edge of the city. Soft-spoken and restrained, she neither rejoices at luck nor wavers in defeat, quietly awaiting her due.",
+        "ja": "街外れの古い礼拝堂に暮らす謎めいた女性。厳かな黒い修道服をまとい、言葉は静かで振る舞いは慎ましい。束の間の幸運に浮かれず、不意の敗北にも揺らがず、ただ静かに己の結果を待ち続ける。",
+        "zh_TW": "常年居住於城市邊緣舊禮拜堂中的神秘女性，身著莊重的黑色修女長裙。言語輕柔，舉止克制，似乎對命運與偶然有著獨特的理解。既不為一時的幸運而欣喜，也不因突如其來的失敗而動搖，始終安靜地等待屬於自己的結果。"
+      },
+      "accent_color": "#8372ad",
+      "secondary_color": "#e7ddc6",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/seraphina/gothic/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/seraphina/gothic/avatar_neutral.png",
+          "confident": "res://assets/characters/seraphina/gothic/avatar_confident.png",
+          "sweat": "res://assets/characters/seraphina/gothic/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/seraphina/gothic/half_blink_1.png",
+            "res://assets/characters/seraphina/gothic/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/seraphina/gothic/half_act_0.png",
+            "res://assets/characters/seraphina/gothic/half_act_1.png",
+            "res://assets/characters/seraphina/gothic/half_act_2.png",
+            "res://assets/characters/seraphina/gothic/half_act_3.png",
+            "res://assets/characters/seraphina/gothic/half_act_4.png",
+            "res://assets/characters/seraphina/gothic/half_act_5.png",
+            "res://assets/characters/seraphina/gothic/half_act_6.png",
+            "res://assets/characters/seraphina/gothic/half_act_7.png",
+            "res://assets/characters/seraphina/gothic/half_act_8.png",
+            "res://assets/characters/seraphina/gothic/half_act_9.png",
+            "res://assets/characters/seraphina/gothic/half_act_10.png",
+            "res://assets/characters/seraphina/gothic/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/seraphina/gothic/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/seraphina/gothic/avatar_act_0.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_1.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_2.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_3.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_4.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_5.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_6.png",
+            "res://assets/characters/seraphina/gothic/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/seraphina/gothic/avatar_confident_2.png",
+            "sweat": "res://assets/characters/seraphina/gothic/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.16,
+    "defense_bias": 0.88,
+    "flush_weight": 0.42,
+    "dama_bias": 0.5,
+    "riichi_aggression": 0.4
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。静候命运的指引。",
+      "en": "Riichi. I await the guidance of fate.",
+      "ja": "リーチ。運命の導きを待ちましょう。",
+      "zh_TW": "立直。靜候命運的指引。"
+    },
+    "ron": {
+      "zh_CN": "荣和，愿你安好。",
+      "en": "Ron. May you be at peace.",
+      "ja": "ロン。あなたに安らぎがありますように。",
+      "zh_TW": "榮和，願你安好。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。感谢这份幸运。",
+      "en": "Tsumo. I am grateful for this fortune.",
+      "ja": "ツモ。この幸運に感謝を。",
+      "zh_TW": "自摸。感謝這份幸運。"
+    },
+    "pon": {
+      "zh_CN": "碰，蒙受恩惠。",
+      "en": "Pon. A blessing received.",
+      "ja": "ポン。お恵みをいただきます。",
+      "zh_TW": "碰，蒙受恩惠。"
+    },
+    "chi": {
+      "zh_CN": "吃，心怀感激。",
+      "en": "Chi. With gratitude.",
+      "ja": "チー。感謝いたします。",
+      "zh_TW": "吃，心懷感激。"
+    },
+    "kan": {
+      "zh_CN": "杠。一切自有其安排。",
+      "en": "Kan. All things have their design.",
+      "ja": "カン。すべては定めのままに。",
+      "zh_TW": "槓。一切自有其安排。"
+    },
+    "deal_in": {
+      "zh_CN": "这也是命运的一部分。",
+      "en": "This, too, is part of fate.",
+      "ja": "これもまた、運命の一部。",
+      "zh_TW": "這也是命運的一部分。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/seraphina/riichi.ogg",
+    "ron": "res://assets/audio/voices/seraphina/ron.ogg",
+    "tsumo": "res://assets/audio/voices/seraphina/tsumo.ogg",
+    "pon": "res://assets/audio/voices/seraphina/pon.ogg",
+    "chi": "res://assets/audio/voices/seraphina/chi.ogg",
+    "kan": "res://assets/audio/voices/seraphina/kan.ogg",
+    "deal_in": "res://assets/audio/voices/seraphina/deal_in.ogg"
+  }
+}

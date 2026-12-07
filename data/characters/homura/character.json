@@ -1,0 +1,154 @@
+{
+  "id": "homura",
+  "sort_order": 14,
+  "names": {
+    "zh_CN": "赤城 焰",
+    "en": "Homura Akagi",
+    "ja": "赤城 焔",
+    "zh_TW": "赤城 焰"
+  },
+  "titles": {
+    "zh_CN": "霓虹街区 · 不灭赤焰",
+    "en": "Neon Streets · Undying Flame",
+    "ja": "ネオン街 · 不滅の赤焔",
+    "zh_TW": "霓虹街區 · 不滅赤焰"
+  },
+  "bios": {
+    "zh_CN": "活跃于霓虹街区的自由乐手，耀眼赤发与不羁的笑容是她最鲜明的标志。讨厌繁琐的规则与无谓的等待，凡事更愿意凭借直觉与胆量开辟道路。越是危机四伏的牌局，越能点燃她骨子里的好胜心。",
+    "en": "A freelance musician of the neon streets, known for her blazing red hair and reckless grin. She hates fussy rules and pointless waiting. The more dangerous the table, the hotter she burns.",
+    "ja": "ネオン街を渡り歩くフリーのミュージシャン。燃えるような赤髪と不敵な笑みが目印。面倒な決まりも無駄な待ち時間も大嫌いで、勘と度胸で道を切り開く。危うい局面ほど、勝負の火が燃え上がる。",
+    "zh_TW": "活躍於霓虹街區的自由樂手，耀眼赤髮與不羈的笑容是她最鮮明的標誌。討厭繁瑣的規則與無謂的等待，凡事更願意憑藉直覺與膽量開闢道路。越是危機四伏的牌局，越能點燃她骨子裡的好勝心。"
+  },
+  "accent_color": "#e64c44",
+  "secondary_color": "#ffaa48",
+  "vfx_theme": "amber_sparks",
+  "skins": [
+    {
+      "id": "street",
+      "names": {
+        "zh_CN": "赤焰街潮",
+        "en": "Street Blaze",
+        "ja": "赤焔ストリート",
+        "zh_TW": "赤焰街潮"
+      },
+      "titles": {
+        "zh_CN": "霓虹街区 · 不灭赤焰",
+        "en": "Neon Streets · Undying Flame",
+        "ja": "ネオン街 · 不滅の赤焔",
+        "zh_TW": "霓虹街區 · 不滅赤焰"
+      },
+      "bios": {
+        "zh_CN": "活跃于霓虹街区的自由乐手，耀眼赤发与不羁的笑容是她最鲜明的标志。讨厌繁琐的规则与无谓的等待，凡事更愿意凭借直觉与胆量开辟道路。越是危机四伏的牌局，越能点燃她骨子里的好胜心。",
+        "en": "A freelance musician of the neon streets, known for her blazing red hair and reckless grin. She hates fussy rules and pointless waiting. The more dangerous the table, the hotter she burns.",
+        "ja": "ネオン街を渡り歩くフリーのミュージシャン。燃えるような赤髪と不敵な笑みが目印。面倒な決まりも無駄な待ち時間も大嫌いで、勘と度胸で道を切り開く。危うい局面ほど、勝負の火が燃え上がる。",
+        "zh_TW": "活躍於霓虹街區的自由樂手，耀眼赤髮與不羈的笑容是她最鮮明的標誌。討厭繁瑣的規則與無謂的等待，凡事更願意憑藉直覺與膽量開闢道路。越是危機四伏的牌局，越能點燃她骨子裡的好勝心。"
+      },
+      "accent_color": "#e64c44",
+      "secondary_color": "#ffaa48",
+      "vfx_theme": "amber_sparks",
+      "assets": {
+        "portrait_half": "res://assets/characters/homura/street/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/homura/street/avatar_neutral.png",
+          "confident": "res://assets/characters/homura/street/avatar_confident.png",
+          "sweat": "res://assets/characters/homura/street/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/homura/street/half_blink_1.png",
+            "res://assets/characters/homura/street/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/homura/street/half_act_0.png",
+            "res://assets/characters/homura/street/half_act_1.png",
+            "res://assets/characters/homura/street/half_act_2.png",
+            "res://assets/characters/homura/street/half_act_3.png",
+            "res://assets/characters/homura/street/half_act_4.png",
+            "res://assets/characters/homura/street/half_act_5.png",
+            "res://assets/characters/homura/street/half_act_6.png",
+            "res://assets/characters/homura/street/half_act_7.png",
+            "res://assets/characters/homura/street/half_act_8.png",
+            "res://assets/characters/homura/street/half_act_9.png",
+            "res://assets/characters/homura/street/half_act_10.png",
+            "res://assets/characters/homura/street/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/homura/street/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/homura/street/avatar_act_0.png",
+            "res://assets/characters/homura/street/avatar_act_1.png",
+            "res://assets/characters/homura/street/avatar_act_2.png",
+            "res://assets/characters/homura/street/avatar_act_3.png",
+            "res://assets/characters/homura/street/avatar_act_4.png",
+            "res://assets/characters/homura/street/avatar_act_5.png",
+            "res://assets/characters/homura/street/avatar_act_6.png",
+            "res://assets/characters/homura/street/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/homura/street/avatar_confident_2.png",
+            "sweat": "res://assets/characters/homura/street/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.7,
+    "defense_bias": 0.18,
+    "flush_weight": 0.38,
+    "dama_bias": 0.05,
+    "riichi_aggression": 0.98
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直！有胆就跟上来！",
+      "en": "Riichi! Keep up if you dare!",
+      "ja": "リーチ！度胸があるならついて来な！",
+      "zh_TW": "立直！有膽就跟上來！"
+    },
+    "ron": {
+      "zh_CN": "荣和！痛快！",
+      "en": "Ron! Now that hits the spot!",
+      "ja": "ロン！最高だね！",
+      "zh_TW": "榮和！痛快！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！这才叫胜负！",
+      "en": "Tsumo! That's what I call a showdown!",
+      "ja": "ツモ！これが勝負ってもんさ！",
+      "zh_TW": "自摸！這才叫勝負！"
+    },
+    "pon": {
+      "zh_CN": "碰！归我了！",
+      "en": "Pon! I'm taking it!",
+      "ja": "ポン！もらった！",
+      "zh_TW": "碰！歸我了！"
+    },
+    "chi": {
+      "zh_CN": "吃！继续！",
+      "en": "Chi! Keep it coming!",
+      "ja": "チー！どんどん行くよ！",
+      "zh_TW": "吃！繼續！"
+    },
+    "kan": {
+      "zh_CN": "杠！再来点刺激的！",
+      "en": "Kan! Give me more of a thrill!",
+      "ja": "カン！もっと熱くさせな！",
+      "zh_TW": "槓！再來點刺激的！"
+    },
+    "deal_in": {
+      "zh_CN": "啧……下一局再来！",
+      "en": "Tch... Next hand, then!",
+      "ja": "チッ……次の局だ！",
+      "zh_TW": "嘖……下一局再來！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/homura/riichi.ogg",
+    "ron": "res://assets/audio/voices/homura/ron.ogg",
+    "tsumo": "res://assets/audio/voices/homura/tsumo.ogg",
+    "pon": "res://assets/audio/voices/homura/pon.ogg",
+    "chi": "res://assets/audio/voices/homura/chi.ogg",
+    "kan": "res://assets/audio/voices/homura/kan.ogg",
+    "deal_in": "res://assets/audio/voices/homura/deal_in.ogg"
+  }
+}
