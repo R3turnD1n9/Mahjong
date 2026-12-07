@@ -7,6 +7,7 @@ enum Phase {
 	IDLE,
 	WAIT_SELF_ACTION,
 	WAIT_CLAIMS,
+	DUEL_B_GUESS,
 	ROUND_OVER,
 	MATCH_OVER,
 }
@@ -63,6 +64,19 @@ var chankan_seat: int = -1
 var last_round_result: Dictionary = {}
 var replay_log: Array[Dictionary] = []
 
+# Neon Brawl mode states (Dual Resonance 2v2 / Ten-Harada 1v1 Duel)
+var team_scores: Array[int] = [50000, 50000]
+var dual_swap_used: Array[bool] = [false, false]
+var brawl_pot: int = 100000
+var duel_stage: String = "A"             # "A" = racing to Tenpai, "B" = guess 2 / draw 5
+var duel_attacker: int = -1
+var duel_defender: int = -1
+var duel_b_round: int = 0
+var duel_b_guesses: Array[int] = []
+var duel_b_drawn: Array[int] = []
+var duel_b_history: Array = []
+var duel_b_outcome: String = ""
+
 func start_match(cfg: RulesConfig = null, seed_val: int = 0) -> void:
 	rules = cfg if cfg != null else RulesConfig.new()
 	player_count = rules.player_count
@@ -72,7 +86,9 @@ func start_match(cfg: RulesConfig = null, seed_val: int = 0) -> void:
 		rng.randomize()
 	scores.clear()
 	scores.resize(player_count)
-	scores.fill(rules.starting_points)
+	scores.fill(0 if rules.is_duel_1v1() else rules.starting_points)
+	team_scores = [rules.starting_points * 2, rules.starting_points * 2]
+	brawl_pot = 100000
 	round_wind = 0
 	round_index = 0
 	dealer_seat = 0
@@ -122,6 +138,15 @@ func start_round() -> void:
 	last_discard_tile_id = -1
 	last_discard_seat = -1
 	last_round_result = {}
+	dual_swap_used = [false, false]
+	duel_stage = "A"
+	duel_attacker = -1
+	duel_defender = -1
+	duel_b_round = 0
+	duel_b_guesses.clear()
+	duel_b_drawn.clear()
+	duel_b_history.clear()
+	duel_b_outcome = ""
 
 	# Build & Fisher-Yates shuffle deck: 136 tiles (4P) or 108 tiles (3P Sanma: 2m..8m removed)
 	var deck: Array[int] = []
@@ -352,7 +377,8 @@ func get_self_actions(seat: int) -> Dictionary:
 		if m["type"] != "ankan":
 			hand_closed = false
 			break
-	if hand_closed and (not is_riichi[seat]) and scores[seat] >= 1000 and wall.size() >= player_count:
+	var can_pay_riichi := (team_scores[rules.team_of(seat)] >= 1000) if rules.is_dual_2v2() else (scores[seat] >= 1000)
+	if not rules.is_duel_1v1() and hand_closed and (not is_riichi[seat]) and can_pay_riichi and wall.size() >= player_count:
 		var counts := MahjongTile.counts34_from_ids(h)
 		var riichi_tids: Array[int] = []
 		var checked_types := {}
@@ -458,14 +484,23 @@ func do_discard(seat: int, tile_id: int, declare_riichi: bool = false) -> bool:
 	temp_furiten[seat] = false
 
 	var riichi_now := false
-	if declare_riichi and not is_riichi[seat] and scores[seat] >= 1000:
+	var can_pay_r := (team_scores[rules.team_of(seat)] >= 1000) if rules.is_dual_2v2() else (scores[seat] >= 1000)
+	if declare_riichi and not is_riichi[seat] and can_pay_r:
 		# Verify hand is tenpai after discard
 		var counts := MahjongTile.counts34_from_ids(h)
 		if not ShantenCalc.get_tenpai_waits(counts, melds[seat].size()).is_empty():
 			is_riichi[seat] = true
 			is_double_riichi[seat] = first_turn_intact and turns_taken[seat] == 0
 			ippatsu_active[seat] = true
-			scores[seat] -= 1000
+			if rules.is_dual_2v2() and scores[seat] < 1000:
+				var ally_s := rules.teammate_of(seat)
+				var short := 1000 - scores[seat]
+				scores[seat] = 0
+				scores[ally_s] -= short
+			else:
+				scores[seat] -= 1000
+			if rules.is_dual_2v2():
+				_sync_dual_team_scores(false)
 			riichi_sticks += 1
 			riichi_discard_index[seat] = discards[seat].size()
 			riichi_now = true
@@ -500,6 +535,25 @@ func do_discard(seat: int, tile_id: int, declare_riichi: bool = false) -> bool:
 			return true
 		first_turn_intact = false
 
+	# Ten-Harada 1v1 Phase A -> Phase B Trigger: once discarding enters Tenpai, immediately declare Tenpai & enter Phase B!
+	if rules.is_duel_1v1() and duel_stage == "A":
+		var tenpai_c := MahjongTile.counts34_from_ids(h)
+		var waits_a := ShantenCalc.get_tenpai_waits(tenpai_c, melds[seat].size())
+		if not waits_a.is_empty():
+			duel_stage = "B"
+			duel_attacker = seat
+			duel_defender = 1 - seat
+			is_riichi[seat] = true
+			duel_b_round = 1
+			duel_b_guesses.clear()
+			duel_b_drawn.clear()
+			duel_b_history.clear()
+			duel_b_outcome = "waiting_guess"
+			turn_seat = duel_defender
+			phase = Phase.DUEL_B_GUESS
+			replay_log.append({"event": "duel_enter_b", "attacker": duel_attacker, "defender": duel_defender})
+			return true
+
 	# Open claim window for the other players
 	_open_claim_window(seat, tile_id, false, false)
 	return true
@@ -518,20 +572,29 @@ func do_tsumo(seat: int) -> bool:
 	var honba_each := honba * 100
 	var total_gain := riichi_sticks * 1000
 
-	# Standard Tsumo payments (in 3P Sanma, looping over the 2 opponents naturally implements Tsumo-zon)
-	for other in range(player_count):
-		if other == seat:
-			continue
-		var pay: int = eval["tsumo_non_dealer"]
-		if not is_dealer and other == dealer_seat:
-			pay = eval["tsumo_dealer"]
-		pay += honba_each
-		deltas[other] -= pay
-		total_gain += pay
-	deltas[seat] += total_gain
+	if rules.is_duel_1v1():
+		var raw_pts: int = int(eval.get("ron_points", 8000)) + honba * 300
+		var taken := mini(raw_pts, brawl_pot)
+		brawl_pot = maxi(0, brawl_pot - taken)
+		total_gain += taken
+		deltas[seat] += total_gain
+	else:
+		# Standard Tsumo payments (in 3P Sanma, looping over the 2 opponents naturally implements Tsumo-zon)
+		for other in range(player_count):
+			if other == seat:
+				continue
+			var pay: int = eval["tsumo_non_dealer"]
+			if not is_dealer and other == dealer_seat:
+				pay = eval["tsumo_dealer"]
+			pay += honba_each
+			deltas[other] -= pay
+			total_gain += pay
+		deltas[seat] += total_gain
 
 	for s in range(player_count):
 		scores[s] += deltas[s]
+	if rules.is_dual_2v2():
+		_sync_dual_team_scores(true)
 	riichi_sticks = 0
 
 	last_round_result = {
@@ -718,8 +781,9 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 	var h: Array[int] = hands[seat]
 	var t := tile_id >> 2
 
-	# 1. Ron check (only if NOT furiten)
-	if not is_furiten(seat):
+	# 1. Ron check (only if NOT furiten; prohibited on teammate in 2v2 Dual Resonance)
+	var ally_forbidden := rules.is_teammate(seat, source_seat)
+	if not ally_forbidden and not is_furiten(seat):
 		var test_h: Array[int] = h.duplicate()
 		test_h.append(tile_id)
 		var eval := HandEval.evaluate(test_h, melds[seat], tile_id, _build_eval_context(seat, false, is_chankan))
@@ -767,8 +831,9 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 		opts["daiminkan_tiles"] = same_tiles.duplicate()
 		opts["has_any"] = true
 
-	# 3. Chi (4P only! Strictly prohibited in 3-player Sanma; preserves Red 5 vs normal 5 choices)
-	if (not rules.is_sanma()) and (source_seat + 1) % player_count == seat and t < 27:
+	# 3. Chi (4P & 2v2! Allowed from Kamicha OR from teammate in 2v2 Dual Resonance)
+	var can_chi_src := ((source_seat + 1) % player_count == seat) or (rules.is_dual_2v2() and rules.is_teammate(seat, source_seat))
+	if (not rules.is_sanma()) and not rules.is_duel_1v1() and can_chi_src and t < 27:
 		var num := t % 9
 		var chi_pairs: Array = []
 		if num >= 2:
@@ -856,14 +921,17 @@ func _resolve_claims() -> void:
 				_execute_open_meld(s, src_seat, tid, "pon", ptiles)
 				return
 
-	# Priority 3: Chi (4P only)
-	if not rules.is_sanma():
-		var shimo := (src_seat + 1) % player_count
-		if submitted_claims.has(shimo) and str(submitted_claims[shimo].get("type", "skip")) == "chi":
-			var ctiles: Array = submitted_claims[shimo].get("tiles", [])
-			if _has_legal_discard_after_call(hands[shimo], "chi", tid, ctiles):
-				_execute_open_meld(shimo, src_seat, tid, "chi", ctiles)
-				return
+	# Priority 3: Chi (4P / 2v2: Shimocha OR teammate across table in Dual Resonance)
+	if (not rules.is_sanma()) and not rules.is_duel_1v1():
+		for offset in range(1, player_count):
+			var cs: int = (src_seat + offset) % player_count
+			if offset != 1 and not rules.is_teammate(cs, src_seat):
+				continue
+			if submitted_claims.has(cs) and str(submitted_claims[cs].get("type", "skip")) == "chi":
+				var ctiles: Array = submitted_claims[cs].get("tiles", [])
+				if _has_legal_discard_after_call(hands[cs], "chi", tid, ctiles):
+					_execute_open_meld(cs, src_seat, tid, "chi", ctiles)
+					return
 
 	# Nobody claimed
 	_resolve_no_claims(src_seat)
@@ -971,8 +1039,13 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 		if idx == 0: # Head-bump recipient gets Honba + Riichi sticks
 			pay += honba * honba_ron_unit
 			bonus = riichi_sticks * 1000
-		deltas[loser_seat] -= pay
-		deltas[wseat] += pay + bonus
+		if rules.is_duel_1v1():
+			var taken := mini(pay, brawl_pot)
+			brawl_pot = maxi(0, brawl_pot - taken)
+			deltas[wseat] += taken + bonus
+		else:
+			deltas[loser_seat] -= pay
+			deltas[wseat] += pay + bonus
 		winners.append({
 			"seat": wseat,
 			"eval": eval,
@@ -985,6 +1058,8 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 
 	for s in range(player_count):
 		scores[s] += deltas[s]
+	if rules.is_dual_2v2():
+		_sync_dual_team_scores(true)
 	riichi_sticks = 0
 
 	last_round_result = {
@@ -1044,12 +1119,15 @@ func _finish_exhaustive_draw() -> void:
 	deltas.resize(player_count)
 	deltas.fill(0)
 	var noten_pool := 2000 if rules.is_sanma() else 3000
-	if tenpai_count > 0 and tenpai_count < player_count:
+	if not rules.is_duel_1v1() and tenpai_count > 0 and tenpai_count < player_count:
 		var gain := noten_pool / tenpai_count
 		var loss := noten_pool / (player_count - tenpai_count)
 		for s in range(player_count):
 			deltas[s] = gain if tenpai[s] else -loss
 			scores[s] += deltas[s]
+
+	if rules.is_dual_2v2():
+		_sync_dual_team_scores(true)
 
 	last_round_result = {
 		"type": "draw",
@@ -1110,12 +1188,22 @@ func advance_next_round() -> bool:
 	if phase != Phase.ROUND_OVER:
 		return false
 
-	# Check busting (Tobi)
+	# Check busting / pot depletion
 	if rules.bust_ends_match:
-		for s in range(player_count):
-			if scores[s] < 0:
+		if rules.is_duel_1v1():
+			if brawl_pot <= 0:
 				phase = Phase.MATCH_OVER
 				return false
+		elif rules.is_dual_2v2():
+			_sync_dual_team_scores(true)
+			if team_scores[0] < 0 or team_scores[1] < 0:
+				phase = Phase.MATCH_OVER
+				return false
+		else:
+			for s in range(player_count):
+				if scores[s] < 0:
+					phase = Phase.MATCH_OVER
+					return false
 
 	# Single-round quick mode ends after 1 completed round (unless abortive draw)
 	if (rules.match_mode in ["single", "4p_single", "3p_single"]) and last_round_result.get("type", "") != "abort":
@@ -1206,6 +1294,17 @@ func export_snapshot() -> Dictionary:
 		"chankan_tile_id": chankan_tile_id,
 		"chankan_seat": chankan_seat,
 		"last_round_result": last_round_result.duplicate(true),
+		"team_scores": team_scores.duplicate(),
+		"dual_swap_used": dual_swap_used.duplicate(),
+		"brawl_pot": brawl_pot,
+		"duel_stage": duel_stage,
+		"duel_attacker": duel_attacker,
+		"duel_defender": duel_defender,
+		"duel_b_round": duel_b_round,
+		"duel_b_guesses": duel_b_guesses.duplicate(),
+		"duel_b_drawn": duel_b_drawn.duplicate(),
+		"duel_b_history": duel_b_history.duplicate(true),
+		"duel_b_outcome": duel_b_outcome,
 		"replay_log_len": replay_log.size(),
 	}
 
@@ -1275,6 +1374,184 @@ func restore_snapshot(snap: Dictionary) -> void:
 	chankan_tile_id = int(snap["chankan_tile_id"])
 	chankan_seat = int(snap["chankan_seat"])
 	last_round_result = (snap["last_round_result"] as Dictionary).duplicate(true)
+	if snap.has("team_scores"):
+		team_scores.clear()
+		for v in snap["team_scores"]:
+			team_scores.append(int(v))
+	if snap.has("dual_swap_used"):
+		dual_swap_used.clear()
+		for v in snap["dual_swap_used"]:
+			dual_swap_used.append(bool(v))
+	if snap.has("brawl_pot"):
+		brawl_pot = int(snap["brawl_pot"])
+	if snap.has("duel_stage"):
+		duel_stage = str(snap["duel_stage"])
+		duel_attacker = int(snap.get("duel_attacker", -1))
+		duel_defender = int(snap.get("duel_defender", -1))
+		duel_b_round = int(snap.get("duel_b_round", 0))
+		duel_b_outcome = str(snap.get("duel_b_outcome", ""))
+		duel_b_guesses.clear()
+		for v in snap.get("duel_b_guesses", []): duel_b_guesses.append(int(v))
+		duel_b_drawn.clear()
+		for v in snap.get("duel_b_drawn", []): duel_b_drawn.append(int(v))
+		duel_b_history = (snap.get("duel_b_history", []) as Array).duplicate(true)
 	var target_len := int(snap.get("replay_log_len", replay_log.size()))
 	if target_len >= 0 and target_len <= replay_log.size():
 		replay_log.resize(target_len)
+
+# ==================== BRAWL MODES (2V2 DUAL RESONANCE & 1V1 DUEL) ====================
+
+func _sync_dual_team_scores(rebalance_seats: bool = false) -> void:
+	if not rules.is_dual_2v2() or scores.size() < 4:
+		return
+	var t0 := scores[0] + scores[2]
+	var t1 := scores[1] + scores[3]
+	team_scores = [t0, t1]
+	if rebalance_seats:
+		scores[0] = t0 / 2
+		scores[2] = t0 - scores[0]
+		scores[1] = t1 / 2
+		scores[3] = t1 - scores[1]
+
+func can_dual_swap(seat: int) -> bool:
+	if not rules.is_dual_2v2() or phase != Phase.WAIT_SELF_ACTION or turn_seat != seat:
+		return false
+	var ally := rules.teammate_of(seat)
+	if ally < 0 or ally >= player_count:
+		return false
+	if is_riichi[seat] or is_riichi[ally]:
+		return false
+	return not dual_swap_used[rules.team_of(seat)]
+
+func do_dual_swap(seat: int, my_tile_id: int, ally_tile_id: int) -> bool:
+	if not can_dual_swap(seat):
+		return false
+	var ally := rules.teammate_of(seat)
+	var sh: Array[int] = hands[seat]
+	var ah: Array[int] = hands[ally]
+	var s_idx := sh.find(my_tile_id)
+	var a_idx := ah.find(ally_tile_id)
+	if s_idx == -1 or a_idx == -1:
+		return false
+	sh[s_idx] = ally_tile_id
+	ah[a_idx] = my_tile_id
+	if drawn_tile_id == my_tile_id:
+		drawn_tile_id = ally_tile_id
+	MahjongTile.sort_ids(ah)
+	dual_swap_used[rules.team_of(seat)] = true
+	replay_log.append({
+		"event": "dual_swap", "seat": seat, "ally": ally,
+		"given": my_tile_id, "received": ally_tile_id,
+	})
+	return true
+
+func submit_duel_b_guess(defender_seat: int, guesses: Array[int]) -> Dictionary:
+	## Ten-Harada 1v1 Phase B: Defender picks 2 distinct tile types (0..33) out of 34.
+	## If either matches attacker's true winning waits -> round ends immediately (defended!).
+	## If all wrong -> attacker draws up to 5 tiles from wall trying to Tsumo from 100k pot;
+	## if still no win and wall remains, repeat Phase B.
+	if not rules.is_duel_1v1() or phase != Phase.DUEL_B_GUESS or defender_seat != duel_defender:
+		return {"ok": false}
+	if guesses.size() != 2 or guesses[0] == guesses[1]:
+		return {"ok": false}
+	var g0 := int(guesses[0])
+	var g1 := int(guesses[1])
+	if g0 < 0 or g0 >= 34 or g1 < 0 or g1 >= 34:
+		return {"ok": false}
+
+	duel_b_guesses = [g0, g1]
+	duel_b_drawn.clear()
+	var atk := duel_attacker
+	var atk_c := MahjongTile.counts34_from_ids(hands[atk])
+	var atk_waits := ShantenCalc.get_tenpai_waits(atk_c, melds[atk].size())
+
+	# 1. Hit check: does defender's 2-tile guess contain ANY of attacker's true waits?
+	if (g0 in atk_waits) or (g1 in atk_waits):
+		duel_b_outcome = "guessed_hit"
+		last_round_result = {
+			"type": "duel_caught",
+			"defender": defender_seat,
+			"attacker": atk,
+			"guesses": duel_b_guesses.duplicate(),
+			"attacker_waits": atk_waits,
+			"hand": hands[atk].duplicate(),
+			"melds": melds[atk].duplicate(true),
+			"deltas": [0, 0],
+			"brawl_pot": brawl_pot,
+			"dealer_repeats": false,
+			"dora_indicators": get_dora_indicators(),
+			"ura_dora_indicators": [],
+		}
+		phase = Phase.ROUND_OVER
+		replay_log.append({"event": "duel_b_caught", "defender": defender_seat, "guesses": duel_b_guesses.duplicate(), "waits": atk_waits})
+		return {"ok": true, "outcome": "guessed_hit"}
+
+	# 2. All missed: Attacker draws up to 5 tiles from live wall trying to Tsumo!
+	var draw_n := mini(5, wall.size())
+	var won_tid := -1
+	var win_eval := {}
+	for _k in range(draw_n):
+		var dtid := int(wall.pop_back())
+		duel_b_drawn.append(dtid)
+		var test_h: Array[int] = hands[atk].duplicate()
+		test_h.append(dtid)
+		var ev := HandEval.evaluate(test_h, melds[atk], dtid, _build_eval_context(atk, true))
+		if bool(ev.get("valid", false)):
+			won_tid = dtid
+			win_eval = ev
+			break
+
+	if won_tid >= 0:
+		duel_b_outcome = "drawn_won"
+		var raw_pts: int = int(win_eval.get("ron_points", 8000)) + honba * 300
+		var taken := mini(raw_pts, brawl_pot)
+		brawl_pot = maxi(0, brawl_pot - taken)
+		var deltas: Array[int] = [0, 0]
+		deltas[atk] = taken + riichi_sticks * 1000
+		scores[atk] += deltas[atk]
+		riichi_sticks = 0
+		var full_atk: Array[int] = hands[atk].duplicate()
+		full_atk.append(won_tid)
+		last_round_result = {
+			"type": "tsumo",
+			"duel_b_won": true,
+			"duel_b_drawn": duel_b_drawn.duplicate(),
+			"duel_b_guesses": duel_b_guesses.duplicate(),
+			"pot_taken": taken,
+			"brawl_pot": brawl_pot,
+			"winners": [{
+				"seat": atk,
+				"eval": win_eval,
+				"hand": full_atk,
+				"melds": melds[atk].duplicate(true),
+				"kitas": [],
+				"win_tile": won_tid,
+				"is_riichi": true,
+			}],
+			"loser_seat": -1,
+			"deltas": deltas,
+			"dealer_repeats": atk == dealer_seat,
+			"dora_indicators": get_dora_indicators(),
+			"ura_dora_indicators": get_ura_dora_indicators(),
+		}
+		phase = Phase.ROUND_OVER
+		replay_log.append({"event": "duel_b_tsumo", "attacker": atk, "drawn": duel_b_drawn.duplicate(), "taken": taken, "brawl_pot": brawl_pot})
+		return {"ok": true, "outcome": "drawn_won", "drawn": duel_b_drawn.duplicate(), "taken": taken}
+
+	# 3. None of the 5 draws won -> record cycle & repeat Phase B (or draw if wall empty)
+	duel_b_history.append({
+		"round": duel_b_round,
+		"guesses": duel_b_guesses.duplicate(),
+		"drawn": duel_b_drawn.duplicate(),
+	})
+	if wall.is_empty():
+		duel_b_outcome = "drawn_exhausted"
+		_finish_exhaustive_draw()
+		return {"ok": true, "outcome": "drawn_exhausted", "drawn": duel_b_drawn.duplicate()}
+
+	duel_b_round += 1
+	duel_b_outcome = "drawn_missed_repeat"
+	turn_seat = duel_defender
+	phase = Phase.DUEL_B_GUESS
+	replay_log.append({"event": "duel_b_miss_repeat", "round": duel_b_round, "guesses": duel_b_guesses.duplicate(), "drawn": duel_b_drawn.duplicate()})
+	return {"ok": true, "outcome": "drawn_missed_repeat", "drawn": duel_b_drawn.duplicate()}

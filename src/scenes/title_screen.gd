@@ -24,6 +24,10 @@ var _training_btn: Button
 var _training_title_lbl: Label
 var _training_sub_lbl: Label
 var _training_badge_lbl: Label
+var _brawl_btn: Button
+var _brawl_title_lbl: Label
+var _brawl_sub_lbl: Label
+var _brawl_badge_lbl: Label
 var _lan_btn: Button
 var _lan_title_lbl: Label
 var _lan_sub_lbl: Label
@@ -45,12 +49,14 @@ var _quit_btn: Button
 var _credits_lbl: Label
 
 const ReplayModalCls = preload("res://src/ui/replay_modal.gd")
+const BrawlLobbyModalCls = preload("res://src/ui/brawl_lobby_modal.gd")
 
 var _vfx: VfxOverlay
 var _char_modal: CharacterSelectModal
 var _settings_modal: SettingsModal
 var _guide_modal: GuideModal
 var _replay_modal: ColorRect
+var _brawl_modal: ColorRect
 var _stats_overlay: Control
 var _stats_panel: PanelContainer
 
@@ -453,11 +459,11 @@ func _build_ui() -> void:
 	_title_lbl.add_theme_font_size_override("font_size", 48)
 	add_child(_title_lbl)
 
-	# === MIDDLE HERO ROW: LEFT CHARACTER SHOWCASE (252x280) + RIGHT 4 CARDS (446x280) ===
+	# === MIDDLE HERO ROW: LEFT CHARACTER SHOWCASE (252x294) + RIGHT 5 CARDS (446x294) ===
 	# Symmetric 122px margins on left & right (122 + 252 + 18 + 446 + 122 = 960)
-	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#0c1220", 0.56), Vector2(252, 280))
-	_char_btn.position = Vector2(122, 176)
-	_char_btn.size = Vector2(252, 280)
+	_char_btn = _make_menu_card(NeonStyle.NEON_MAGENTA, Color("#0c1220", 0.56), Vector2(252, 294))
+	_char_btn.position = Vector2(122, 166)
+	_char_btn.size = Vector2(252, 294)
 	_char_btn.clip_contents = true
 	_char_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -468,7 +474,7 @@ func _build_ui() -> void:
 	# Reserve top strip (24px) and bottom nameplate (38px) so portrait stays unclipped
 	_char_portrait = AnimatedPortrait.new()
 	_char_portrait.position = Vector2(6, 26)
-	_char_portrait.size = Vector2(240, 214)
+	_char_portrait.size = Vector2(240, 228)
 	_char_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_char_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_char_btn.add_child(_char_portrait)
@@ -492,21 +498,21 @@ func _build_ui() -> void:
 
 	# Bottom nameplate strip inside the character frame with 1px top accent divider
 	_char_divider = ColorRect.new()
-	_char_divider.position = Vector2(2, 241)
+	_char_divider.position = Vector2(2, 255)
 	_char_divider.size = Vector2(248, 1)
 	_char_divider.color = Color(NeonStyle.NEON_MAGENTA.r, NeonStyle.NEON_MAGENTA.g, NeonStyle.NEON_MAGENTA.b, 0.55)
 	_char_divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_char_btn.add_child(_char_divider)
 
 	var name_bar := ColorRect.new()
-	name_bar.position = Vector2(2, 242)
+	name_bar.position = Vector2(2, 256)
 	name_bar.size = Vector2(248, 36)
 	name_bar.color = Color("#080c16", 0.86)
 	name_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_char_btn.add_child(name_bar)
 
 	var name_hb := HBoxContainer.new()
-	name_hb.position = Vector2(10, 242)
+	name_hb.position = Vector2(10, 256)
 	name_hb.size = Vector2(232, 36)
 	name_hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	name_hb.add_theme_constant_override("separation", 6)
@@ -527,36 +533,44 @@ func _build_ui() -> void:
 	NeonStyle.apply_label(_char_hint_lbl, 12, NeonStyle.NEON_AMBER)
 	name_hb.add_child(_char_hint_lbl)
 
-	# Right 4-Card Stack (446px wide, 4 x 64px + 3 x 8px = 280px exact height match!)
+	# Right 5-Card Stack (446px wide, 5 x 54px + 4 x 6px = 294px exact height match!)
 	var menu_vb := VBoxContainer.new()
-	menu_vb.position = Vector2(392, 176)
-	menu_vb.size = Vector2(446, 280)
-	menu_vb.add_theme_constant_override("separation", 8)
+	menu_vb.position = Vector2(392, 166)
+	menu_vb.size = Vector2(446, 294)
+	menu_vb.add_theme_constant_override("separation", 6)
 	add_child(menu_vb)
 
 	# Card 1: SOLO MODE (Amber)
-	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 64, "▶", Color("#d4b483"), _on_solo_pressed, 446)
+	var solo_c := _make_wide_card(menu_vb, NeonStyle.NEON_AMBER, Color("#1f170d", 0.88), 54, "▶", Color("#d4b483"), _on_solo_pressed, 446)
 	_solo_btn = solo_c["btn"]
 	_solo_title_lbl = solo_c["title"]
 	_solo_sub_lbl = solo_c["sub"]
 	_solo_badge_lbl = solo_c["badge"]
 
 	# Card 2: TRAINING MODE directly below SOLO MODE (Emerald Green)
-	var train_c := _make_wide_card(menu_vb, NeonStyle.NEON_GREEN, Color("#0b241b", 0.90), 64, "◈", Color("#8de2be"), _on_training_pressed, 446)
+	var train_c := _make_wide_card(menu_vb, NeonStyle.NEON_GREEN, Color("#0b241b", 0.90), 54, "◈", Color("#8de2be"), _on_training_pressed, 446)
 	_training_btn = train_c["btn"]
 	_training_title_lbl = train_c["title"]
 	_training_sub_lbl = train_c["sub"]
 	_training_badge_lbl = train_c["badge"]
 
-	# Card 3: LAN MULTIPLAYER (Cyan)
-	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 64, "◈", Color("#88c4dc"), _on_lan_pressed, 446)
+	# Card 3: NEON BRAWL directly below TRAINING MODE (Rainbow Gradient!)
+	var brawl_c := _make_wide_card(menu_vb, Color("#ff66d9"), Color("#121226", 0.72), 54, "★", Color("#eef6ff"), _on_brawl_pressed, 446)
+	_brawl_btn = brawl_c["btn"]
+	_brawl_title_lbl = brawl_c["title"]
+	_brawl_sub_lbl = brawl_c["sub"]
+	_brawl_badge_lbl = brawl_c["badge"]
+	_apply_brawl_rainbow_style(_brawl_btn)
+
+	# Card 4: LAN MULTIPLAYER (Cyan)
+	var lan_c := _make_wide_card(menu_vb, NeonStyle.NEON_CYAN, Color("#0d2233", 0.90), 54, "◈", Color("#88c4dc"), _on_lan_pressed, 446)
 	_lan_btn = lan_c["btn"]
 	_lan_title_lbl = lan_c["title"]
 	_lan_sub_lbl = lan_c["sub"]
 	_lan_badge_lbl = lan_c["badge"]
 
-	# Card 4: STATS & YAKU GALLERY (Sky Blue)
-	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 64, "★", Color("#8fb4e0"), func():
+	# Card 5: STATS & YAKU GALLERY (Sky Blue)
+	var stats_c := _make_wide_card(menu_vb, Color("#5bbcff"), Color("#0d1a30", 0.90), 54, "★", Color("#8fb4e0"), func():
 		SfxManager.play("hover")
 		_open_stats_modal()
 	, 446)
@@ -602,6 +616,9 @@ func _build_ui() -> void:
 
 	_replay_modal = ReplayModalCls.new()
 	add_child(_replay_modal)
+
+	_brawl_modal = BrawlLobbyModalCls.new()
+	add_child(_brawl_modal)
 
 	_stats_overlay = ColorRect.new()
 	_stats_overlay.color = Color(0.03, 0.05, 0.10, 0.82)
@@ -725,6 +742,8 @@ func _on_locale_changed(_code: String) -> void:
 		_char_modal.refresh()
 	if _settings_modal != null and _settings_modal.visible:
 		_settings_modal.refresh()
+	if _brawl_modal != null and _brawl_modal.visible:
+		_brawl_modal.refresh()
 
 func _refresh_texts() -> void:
 	_title_lbl.text = I18n.t("title_main_short")
@@ -749,6 +768,11 @@ func _refresh_texts() -> void:
 		_training_title_lbl.text = I18n.t("home_training")
 		_training_sub_lbl.text = I18n.t("home_training_sub")
 		_training_badge_lbl.text = ""
+
+	if _brawl_title_lbl != null:
+		_brawl_title_lbl.text = I18n.t("home_brawl")
+		_brawl_sub_lbl.text = I18n.t("home_brawl_sub")
+		_brawl_badge_lbl.text = ""
 
 	_lan_title_lbl.text = I18n.t("home_lan")
 	_lan_sub_lbl.text = I18n.t("home_lan_sub")
@@ -786,6 +810,51 @@ func _refresh_texts() -> void:
 		_char_hint_lbl.add_theme_color_override("font_color", acc.lightened(0.18))
 	if _credits_lbl != null:
 		_credits_lbl.text = I18n.t("credits_authors")
+
+func _apply_brawl_rainbow_style(btn: Button) -> void:
+	btn.clip_contents = true
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([
+		Color("#e62e8a"),
+		Color("#ff991f"),
+		Color("#2ee89e"),
+		Color("#28d8ff"),
+		Color("#9d4edd"),
+	])
+	grad.offsets = PackedFloat32Array([0.0, 0.25, 0.50, 0.75, 1.0])
+	var gtex := GradientTexture2D.new()
+	gtex.gradient = grad
+	gtex.width = 256
+	gtex.height = 32
+	gtex.fill = GradientTexture2D.FILL_LINEAR
+	gtex.fill_from = Vector2(0.0, 0.15)
+	gtex.fill_to = Vector2(1.0, 0.85)
+
+	var bg_tr := TextureRect.new()
+	bg_tr.texture = gtex
+	bg_tr.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_tr.stretch_mode = TextureRect.STRETCH_SCALE
+	bg_tr.modulate = Color(1, 1, 1, 0.42)
+	bg_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(bg_tr)
+	btn.move_child(bg_tr, 0)
+
+	var scrim := ColorRect.new()
+	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scrim.color = Color("#080c18", 0.36)
+	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(scrim)
+	btn.move_child(scrim, 1)
+
+	btn.add_theme_stylebox_override("normal", NeonStyle.panel(Color("#ff66e0"), Color("#121024", 0.60), 2, 10))
+	btn.add_theme_stylebox_override("hover", NeonStyle.panel(Color("#5ceeff"), Color("#1b1636", 0.45), 2, 10))
+	btn.add_theme_stylebox_override("pressed", NeonStyle.panel(Color("#ffb84d"), Color("#0b0d1b", 0.70), 2, 10))
+
+func _on_brawl_pressed() -> void:
+	SfxManager.play("hover")
+	if _brawl_modal != null:
+		_brawl_modal.open_modal()
 
 func _on_solo_pressed() -> void:
 	SfxManager.play("riichi")

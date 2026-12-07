@@ -92,6 +92,14 @@ var _train_wall_grid: GridContainer
 var _train_wall_dead_row: HBoxContainer
 var _train_wall_dead_row2: HBoxContainer
 
+# Neon Brawl HUD & Interactive Modals (2v2 Dual Resonance / 1v1 Ten-Harada Duel)
+var _brawl_hud: PanelContainer
+var _brawl_blue_lbl: Label
+var _brawl_red_lbl: Label
+var _brawl_status_lbl: Label
+var _brawl_action_btn: Button
+var _brawl_modal_overlay: ColorRect
+
 # Overlays
 var _vfx: VfxOverlay
 var _result_overlay: Control
@@ -200,6 +208,9 @@ func _logical_to_visual_seat(seat: int) -> int:
 		return -1
 	var pcount := engine.player_count
 	var rel := (seat - _local_seat + pcount) % pcount
+	if pcount == 2:
+		# 1v1 Duel maps local player to Bottom(0) and opponent to Top(2)
+		return 0 if rel == 0 else 2
 	if pcount == 3:
 		# 3P Sanma maps seats to Bottom(0), Right(1), Left(3), hiding Top slot (2)
 		return 0 if rel == 0 else (1 if rel == 1 else 3)
@@ -273,6 +284,8 @@ func _build_scene_tree() -> void:
 
 	if _is_training_mode:
 		_build_training_ui()
+	if GameSession.brawl_mode != "":
+		_build_brawl_ui()
 
 	# VFX & Cut-in overlay
 	_vfx = VfxOverlay.new()
@@ -573,6 +586,18 @@ func _step_game_loop() -> void:
 			_perform_ai_self_action(s, act)
 			return
 
+	if engine.phase == MatchEngine.Phase.DUEL_B_GUESS:
+		var def_seat := engine.duel_defender
+		if _is_human_seat(def_seat):
+			_refresh_all()
+			if not _brawl_modal_overlay.visible:
+				_open_duel_b_guess_modal()
+			return
+		else:
+			var ai_g := AiPlayer.choose_duel_b_guess(engine, def_seat)
+			_apply_authoritative_duel_b_guess(def_seat, ai_g)
+			return
+
 	if engine.phase == MatchEngine.Phase.WAIT_CLAIMS:
 		var pending := engine.pending_claim_seats.duplicate()
 		var any_human_pending := false
@@ -665,7 +690,18 @@ func _execute_discard_with_fx(seat: int, tile_id: int, declare_riichi: bool) -> 
 		if _is_lan_host:
 			LanNetwork.broadcast_fx_event({"type": "clack", "seat": seat})
 		_refresh_all()
-		_schedule_next_step(0.24)
+		if engine.phase == MatchEngine.Phase.DUEL_B_GUESS:
+			var atk_prof := seat_chars[seat]
+			SfxManager.play("riichi")
+			SfxManager.play_voice(atk_prof, "riichi")
+			_bounce_seat_hud(seat)
+			_show_bubble(seat, I18n.t("brawl_stage_b"))
+			_vfx.show_cutin(atk_prof, I18n.t("brawl_stage_b"), I18n.t("brawl_duel_sub"), 0.95)
+			if _is_lan_host:
+				LanNetwork.broadcast_fx_event({"type": "duel_stage_b", "seat": seat})
+			_schedule_next_step(1.05)
+		else:
+			_schedule_next_step(0.24)
 
 func _announce_call_fx(seat: int, ctype: String) -> void:
 	if _is_lan_host:
@@ -700,12 +736,23 @@ func _announce_call_fx(seat: int, ctype: String) -> void:
 func _announce_win_fx(seat: int, wtype: String) -> void:
 	if _is_lan_host:
 		LanNetwork.broadcast_fx_event({"type": "win", "seat": seat, "win_type": wtype})
+	var rres := engine.last_round_result
+	if str(rres.get("type", "")) == "duel_counter":
+		var cseat := int(rres.get("counter_seat", seat))
+		var bseat := int(rres.get("blocked_seat", 1 - cseat))
+		var cprof := seat_chars[cseat]
+		SfxManager.play("yakuman")
+		SfxManager.play_voice(cprof, "ron")
+		_bounce_seat_hud(cseat)
+		var ptid := int(rres.get("win_tile", 0))
+		var tname := MahjongTile.code_of(ptid, engine.rules.aka_dora_enabled)
+		_vfx.show_cutin(cprof, I18n.t("brawl_counter_banner"), I18n.t("brawl_counter_desc", {"tile": tname, "pts": int(rres.get("bounty", 8000))}), 1.25, I18n.t("brawl_counter_banner"), true)
+		_show_bubble(bseat, seat_chars[bseat].get_line("deal_in"))
+		return
 	var prof := seat_chars[seat]
 	var rank_badge := ""
 	var is_grand := false
 	var is_yakuman := false
-
-	var rres := engine.last_round_result
 	for w in rres.get("winners", []):
 		if int(w["seat"]) == seat:
 			var lk := str(w["eval"].get("limit_key", ""))
@@ -772,6 +819,8 @@ func _refresh_all() -> void:
 	if _is_training_mode:
 		_refresh_training_controls()
 		_refresh_training_wall_panel()
+	if engine.rules.is_brawl():
+		_refresh_brawl_hud()
 	if _is_lan_host:
 		_broadcast_lan_snapshots()
 
@@ -826,10 +875,11 @@ func _sync_table_3d() -> void:
 	var pcount := engine.player_count
 	for s in range(pcount):
 		var vs := _logical_to_visual_seat(s)
-		scores_v[vs] = engine.scores[s]
+		scores_v[vs] = engine.team_scores[engine.rules.team_of(s)] if engine.rules.is_dual_2v2() else engine.scores[s]
 		riichi_v[vs] = engine.is_riichi[s]
 		counts_v[vs] = engine.hands[s].size()
-		if _is_training_mode and _training_reveal_hands and s != _local_seat:
+		var reveal_this := (_is_training_mode and _training_reveal_hands and s != _local_seat) or (engine.rules.is_teammate(s, _local_seat))
+		if reveal_this:
 			var oh: Array[int] = []
 			for htid in engine.hands[s]:
 				oh.append(int(htid))
@@ -857,7 +907,8 @@ func _sync_table_3d() -> void:
 	var turn_vs := _logical_to_visual_seat(engine.turn_seat) if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION else -1
 	var drawn_vs := -1
 	var drawn_tid_3d := -1
-	if _is_training_mode and _training_reveal_hands and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat != _local_seat:
+	var reveal_drawn := (_is_training_mode and _training_reveal_hands) or engine.rules.is_teammate(engine.turn_seat, _local_seat)
+	if reveal_drawn and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat != _local_seat:
 		drawn_vs = _logical_to_visual_seat(engine.turn_seat)
 		drawn_tid_3d = engine.drawn_tile_id
 	var last_vs := _logical_to_visual_seat(engine.last_discard_seat) if engine.last_discard_seat >= 0 else -1
@@ -883,9 +934,14 @@ func _sync_table_3d() -> void:
 
 func _refresh_seat_huds() -> void:
 	var pcount := engine.player_count
-	_seat_panels[2].visible = (pcount == 4)
+	_seat_panels[1].visible = (pcount >= 3)
+	_seat_panels[2].visible = (pcount == 4 or pcount == 2)
+	_seat_panels[3].visible = (pcount >= 3)
 	if pcount == 3:
 		_seat_bubbles[2].visible = false
+	elif pcount == 2:
+		_seat_bubbles[1].visible = false
+		_seat_bubbles[3].visible = false
 
 	var any_other_riichi: Array[bool] = []
 	any_other_riichi.resize(pcount)
@@ -1344,13 +1400,110 @@ func _show_round_result() -> void:
 
 	var rtype: String = str(res.get("type", "draw"))
 
-	if (not _is_lan_client) and (not _round_stats_recorded) and _match_replay_id > 0:
+	if (not _is_lan_client) and (not engine.rules.is_brawl()) and (not _round_stats_recorded) and _match_replay_id > 0:
 		StatsManager.save_match_replay(_match_replay_id, _build_replay_meta(false, 0), engine.replay_log)
 
-	if rtype == "tsumo" or rtype == "ron":
+	if rtype == "duel_caught":
+		var dseat := int(res.get("defender", 0))
+		var aseat := int(res.get("attacker", 1))
+		var dprof := seat_chars[dseat]
+		SfxManager.play("yakuman")
+		_result_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0e1526", 0.98), 2, 12))
+		var chdr := HBoxContainer.new()
+		chdr.add_theme_constant_override("separation", 10)
+		vb.add_child(chdr)
+		var cav := TextureRect.new()
+		cav.texture = dprof.get_avatar("confident")
+		cav.custom_minimum_size = Vector2(56, 56)
+		cav.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cav.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cav.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		chdr.add_child(cav)
+		var cinfo := VBoxContainer.new()
+		cinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chdr.add_child(cinfo)
+		var ct := Label.new()
+		ct.text = "%s — %s" % [dprof.get_display_name(), I18n.t("brawl_caught_title")]
+		NeonStyle.apply_label(ct, 22, NeonStyle.NEON_CYAN)
+		cinfo.add_child(ct)
+		var g_strs: Array[String] = []
+		for gt in res.get("guesses", []):
+			g_strs.append(MahjongTile.type_code(int(gt)))
+		var cs := Label.new()
+		cs.text = I18n.t("brawl_caught_desc", {"tiles": " / ".join(g_strs), "atk": seat_chars[aseat].get_display_name()})
+		NeonStyle.apply_label(cs, 12, NeonStyle.NEON_AMBER)
+		cinfo.add_child(cs)
+
+		var bh_row := HBoxContainer.new()
+		bh_row.add_theme_constant_override("separation", 2)
+		vb.add_child(bh_row)
+		for tid in res.get("hand", []):
+			bh_row.add_child(_make_result_tile(int(tid), Vector2(26, 36)))
+		for m in res.get("melds", []):
+			var g := Control.new()
+			g.custom_minimum_size = Vector2(6, 1)
+			bh_row.add_child(g)
+			for mtid in m.get("tiles", []):
+				bh_row.add_child(_make_result_tile(int(mtid), Vector2(26, 36)))
+
+		var w_row := HBoxContainer.new()
+		w_row.add_theme_constant_override("separation", 6)
+		vb.add_child(w_row)
+		var wl := Label.new()
+		wl.text = I18n.t("wait_hint") + ":"
+		NeonStyle.apply_label(wl, 12, NeonStyle.NEON_GREEN)
+		w_row.add_child(wl)
+		for wt in res.get("attacker_waits", []):
+			var wic := TextureRect.new()
+			wic.texture = TileAtlas.get_hand_tex_by_code(MahjongTile.type_code(int(wt)))
+			wic.custom_minimum_size = Vector2(24, 34)
+			wic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			wic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			wic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			w_row.add_child(wic)
+	elif rtype == "duel_counter":
+		var cseat := int(res.get("counter_seat", 0))
+		var bseat := int(res.get("blocked_seat", 1))
+		var cprof := seat_chars[cseat]
+		SfxManager.play("yakuman")
+		_result_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#0e1526", 0.98), 2, 12))
+		var chdr := HBoxContainer.new()
+		chdr.add_theme_constant_override("separation", 10)
+		vb.add_child(chdr)
+		var cav := TextureRect.new()
+		cav.texture = cprof.get_avatar("confident")
+		cav.custom_minimum_size = Vector2(56, 56)
+		cav.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		cav.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cav.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		chdr.add_child(cav)
+		var cinfo := VBoxContainer.new()
+		cinfo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chdr.add_child(cinfo)
+		var ct := Label.new()
+		ct.text = "%s — %s" % [cprof.get_display_name(), I18n.t("brawl_counter_banner")]
+		NeonStyle.apply_label(ct, 24, NeonStyle.NEON_AMBER)
+		cinfo.add_child(ct)
+		var ptid_c := int(res.get("win_tile", 0))
+		var cs := Label.new()
+		cs.text = I18n.t("brawl_counter_desc", {"tile": MahjongTile.code_of(ptid_c, engine.rules.aka_dora_enabled), "pts": int(res.get("bounty", 8000))})
+		NeonStyle.apply_label(cs, 12, NeonStyle.NEON_CYAN)
+		cinfo.add_child(cs)
+		var bh_row := HBoxContainer.new()
+		bh_row.add_theme_constant_override("separation", 2)
+		vb.add_child(bh_row)
+		for tid in res.get("hand", []):
+			bh_row.add_child(_make_result_tile(int(tid), Vector2(28, 39)))
+		for m in res.get("melds", []):
+			var g := Control.new()
+			g.custom_minimum_size = Vector2(6, 1)
+			bh_row.add_child(g)
+			for mtid in m.get("tiles", []):
+				bh_row.add_child(_make_result_tile(int(mtid), Vector2(28, 39)))
+	elif rtype == "tsumo" or rtype == "ron":
 		if not _round_stats_recorded:
 			_round_stats_recorded = true
-			if not _is_training_mode:
+			if not _is_training_mode and not engine.rules.is_brawl():
 				for win_entry in res.get("winners", []):
 					if int(win_entry["seat"]) == 0:
 						StatsManager.record_player_win(win_entry["eval"])
@@ -1389,12 +1542,21 @@ func _show_round_result() -> void:
 		var rank_str := ""
 		if str(eval["limit_key"]) != "":
 			rank_str = " · " + I18n.t(str(eval["limit_key"]))
+		var disp_pts := int(res.get("pot_taken", eval["total_win_points"]))
 		var score_l := Label.new()
-		score_l.text = "%s%s  (%s)" % [
-			I18n.t("han_fu_fmt", {"han": eval["han"], "fu": eval["fu"]}),
-			rank_str,
-			I18n.t("pts_fmt", {"pts": eval["total_win_points"]}),
-		]
+		if res.has("pot_taken"):
+			score_l.text = "%s%s  (%s · %s)" % [
+				I18n.t("han_fu_fmt", {"han": eval["han"], "fu": eval["fu"]}),
+				rank_str,
+				I18n.t("pts_fmt", {"pts": disp_pts}),
+				I18n.t("brawl_pot_rem_fmt", {"pts": int(res.get("brawl_pot", engine.brawl_pot))}),
+			]
+		else:
+			score_l.text = "%s%s  (%s)" % [
+				I18n.t("han_fu_fmt", {"han": eval["han"], "fu": eval["fu"]}),
+				rank_str,
+				I18n.t("pts_fmt", {"pts": disp_pts}),
+			]
 		NeonStyle.apply_label(score_l, 12, NeonStyle.NEON_AMBER)
 		hinfo.add_child(score_l)
 
@@ -1632,7 +1794,7 @@ func _show_match_end() -> void:
 			if int(standings[idx]["seat"]) == _local_seat:
 				my_rank = idx + 1
 				break
-		if not _is_lan_client:
+		if not _is_lan_client and not engine.rules.is_brawl():
 			var r_meta := _build_replay_meta(true, my_rank)
 			if _is_training_mode:
 				if _match_replay_id > 0:
@@ -1652,6 +1814,21 @@ func _show_match_end() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	NeonStyle.apply_label(title, 24, NeonStyle.NEON_AMBER)
 	vb.add_child(title)
+
+	if engine.rules.is_dual_2v2():
+		var t0 := engine.team_scores[0]
+		var t1 := engine.team_scores[1]
+		var team_banner := Label.new()
+		team_banner.text = "%s   VS   %s" % [I18n.t("brawl_team_blue", {"pts": t0}), I18n.t("brawl_team_red", {"pts": t1})]
+		team_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		NeonStyle.apply_label(team_banner, 24, NeonStyle.NEON_CYAN if t0 >= t1 else NeonStyle.NEON_CRIMSON)
+		vb.add_child(team_banner)
+	elif engine.rules.is_duel_1v1():
+		var pot_banner := Label.new()
+		pot_banner.text = I18n.t("brawl_pot_rem_fmt", {"pts": engine.brawl_pot})
+		pot_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		NeonStyle.apply_label(pot_banner, 14, NeonStyle.NEON_MAGENTA)
+		vb.add_child(pot_banner)
 
 	var rank_colors := [NeonStyle.NEON_AMBER, NeonStyle.NEON_CYAN, NeonStyle.TEXT_MAIN, NeonStyle.TEXT_DIM]
 	for i in range(standings.size()):
@@ -1679,7 +1856,7 @@ func _show_match_end() -> void:
 		hb.add_child(av)
 
 		var name_l := Label.new()
-		var tag := (" [" + I18n.t("you_tag") + "]") if s == 0 else ""
+		var tag := (" [" + I18n.t("you_tag") + "]") if s == _local_seat else ""
 		name_l.text = prof.get_display_name() + tag
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		NeonStyle.apply_label(name_l, 12, prof.accent_color)
@@ -1861,6 +2038,20 @@ func _build_sanitized_snapshot_for_seat(seat: int) -> Dictionary:
 		"visible_counts34": engine.get_visible_counts34(seat),
 		"last_round_result": engine.last_round_result.duplicate(true) if reveal_res else {},
 		"final_standings": engine.get_final_standings() if engine.phase == MatchEngine.Phase.MATCH_OVER else [],
+		"brawl_mode": engine.rules.brawl_mode,
+		"brawl_pot": engine.brawl_pot,
+		"team_scores": engine.team_scores.duplicate(),
+		"dual_swap_used": engine.dual_swap_used.duplicate(),
+		"duel_stage": engine.duel_stage,
+		"duel_attacker": engine.duel_attacker,
+		"duel_defender": engine.duel_defender,
+		"duel_b_round": engine.duel_b_round,
+		"duel_b_guesses": engine.duel_b_guesses.duplicate(),
+		"duel_b_drawn": engine.duel_b_drawn.duplicate(),
+		"duel_b_history": engine.duel_b_history.duplicate(true),
+		"duel_b_outcome": engine.duel_b_outcome,
+		"ally_seat": engine.rules.teammate_of(seat) if engine.rules.is_dual_2v2() else -1,
+		"ally_hand": engine.hands[engine.rules.teammate_of(seat)].duplicate() if engine.rules.is_dual_2v2() else [],
 	}
 
 func _on_net_snapshot_received(snap: Dictionary) -> void:
@@ -1874,6 +2065,9 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	engine.rules = RulesConfig.from_mode(str(snap.get("match_mode", "4p_east")))
 	engine.rules.aka_dora_enabled = bool(snap.get("aka_dora_enabled", true))
 	engine.rules.kuitan_allowed = bool(snap.get("kuitan_allowed", true))
+	var sb_mode := str(snap.get("brawl_mode", ""))
+	if sb_mode != "":
+		engine.rules.brawl_mode = sb_mode
 	engine.player_count = pcount
 	var next_rw := int(snap.get("round_wind", 0))
 	var next_ri := int(snap.get("round_index", 0))
@@ -1912,7 +2106,31 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	engine.melds = snap.get("melds", [])
 	engine.kitas = snap.get("kitas", [])
 
-	# Populate own real hand & opaque placeholder counts for opponents (zero hidden-hand leakage!)
+	engine.brawl_pot = int(snap.get("brawl_pot", 100000))
+	engine.team_scores.clear()
+	for ts in snap.get("team_scores", [50000, 50000]):
+		engine.team_scores.append(int(ts))
+	if engine.team_scores.size() < 2:
+		engine.team_scores = [50000, 50000]
+	engine.dual_swap_used.clear()
+	for dsu in snap.get("dual_swap_used", [false, false]):
+		engine.dual_swap_used.append(bool(dsu))
+	engine.duel_stage = str(snap.get("duel_stage", "A"))
+	engine.duel_attacker = int(snap.get("duel_attacker", -1))
+	engine.duel_defender = int(snap.get("duel_defender", -1))
+	engine.duel_b_round = int(snap.get("duel_b_round", 0))
+	engine.duel_b_guesses.clear()
+	for dg in snap.get("duel_b_guesses", []):
+		engine.duel_b_guesses.append(int(dg))
+	engine.duel_b_drawn.clear()
+	for dd in snap.get("duel_b_drawn", []):
+		engine.duel_b_drawn.append(int(dd))
+	engine.duel_b_history = snap.get("duel_b_history", []).duplicate(true)
+	engine.duel_b_outcome = str(snap.get("duel_b_outcome", ""))
+
+	# Populate own real hand, ally hand in 2v2, & opaque placeholder counts for opponents
+	var ally_s: int = int(snap.get("ally_seat", -1))
+	var ally_h: Array = snap.get("ally_hand", [])
 	var hcounts: Array = snap.get("hand_counts", [])
 	engine.hands = []
 	for s in range(pcount):
@@ -1921,6 +2139,11 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 			for tid in snap.get("my_hand", []):
 				mh.append(int(tid))
 			engine.hands.append(mh)
+		elif engine.rules.is_dual_2v2() and s == ally_s and not ally_h.is_empty():
+			var ah: Array[int] = []
+			for tid in ally_h:
+				ah.append(int(tid))
+			engine.hands.append(ah)
 		else:
 			var dummy: Array[int] = []
 			dummy.resize(int(hcounts[s]) if s < hcounts.size() else 13)
@@ -1948,9 +2171,15 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 		return
 
 	if engine.phase == MatchEngine.Phase.ROUND_OVER and not engine.last_round_result.is_empty():
+		_brawl_modal_overlay.visible = false
 		_show_round_result()
 	elif engine.phase == MatchEngine.Phase.MATCH_OVER:
+		_brawl_modal_overlay.visible = false
 		_show_match_end()
+	elif engine.phase == MatchEngine.Phase.DUEL_B_GUESS and engine.duel_defender == _local_seat and not _client_action_sent:
+		_result_overlay.visible = false
+		_round_stats_recorded = false
+		_open_duel_b_guess_modal()
 	else:
 		_result_overlay.visible = false
 		_round_stats_recorded = false
@@ -1979,6 +2208,23 @@ func _on_net_fx_event_received(ev: Dictionary) -> void:
 			_announce_win_fx(s, str(ev.get("win_type", "tsumo")))
 		"disconnect_ai":
 			_show_bubble(s, I18n.t("lan_disconnect_ai", {"name": str(ev.get("name", "Player"))}))
+		"duel_stage_b":
+			SfxManager.play("riichi")
+			if s >= 0 and s < seat_chars.size():
+				var prof_b := seat_chars[s]
+				SfxManager.play_voice(prof_b, "riichi")
+				_bounce_seat_hud(s)
+				_show_bubble(s, I18n.t("brawl_stage_b"))
+				_vfx.show_cutin(prof_b, I18n.t("brawl_stage_b"), I18n.t("brawl_duel_sub"), 0.95)
+		"duel_caught":
+			SfxManager.play("yakuman")
+			_vfx.show_call_banner(I18n.t("brawl_b_hit_banner"), NeonStyle.NEON_CYAN, Vector2(480, 220))
+		"duel_miss":
+			SfxManager.play("call")
+			var ds: Array[String] = []
+			for dtid in ev.get("drawn", []):
+				ds.append(MahjongTile.code_of(int(dtid), engine.rules.aka_dora_enabled))
+			_vfx.show_call_banner(I18n.t("brawl_b_miss_fmt", {"tiles": " ".join(ds)}), NeonStyle.NEON_MAGENTA, Vector2(480, 220))
 
 func _on_net_client_action_received(seat: int, act: Dictionary) -> void:
 	if not _is_lan_host:
@@ -1986,6 +2232,16 @@ func _on_net_client_action_received(seat: int, act: Dictionary) -> void:
 	var kind := str(act.get("action", ""))
 	if kind == "claim":
 		_apply_authoritative_claim(seat, act.get("claim", {"type": "skip"}))
+	elif kind == "dual_swap":
+		if engine.do_dual_swap(seat, int(act.get("my_tid", -1)), int(act.get("ally_tid", -1))):
+			SfxManager.play("pon")
+			LanNetwork.broadcast_fx_event({"type": "call", "seat": seat, "call_type": "pon"})
+			_refresh_all()
+	elif kind == "duel_b_guess":
+		var g_arr: Array[int] = []
+		for gt in act.get("guesses", []):
+			g_arr.append(int(gt))
+		_apply_authoritative_duel_b_guess(seat, g_arr)
 	else:
 		_apply_authoritative_self_action(seat, act)
 
@@ -2687,3 +2943,370 @@ func _refresh_training_wall_panel() -> void:
 		var utid: int = int(engine.dead_wall[u_idx]) if u_idx < engine.dead_wall.size() else -1
 		if utid >= 0:
 			_train_wall_dead_row2.add_child(_make_wall_tile_widget(utid, dsz, Color(0, 0, 0, 0), MahjongTile.code_of(utid, aka), Color(0.95, 0.82, 0.96, 0.95)))
+
+# ==================== NEON BRAWL HUD & MODALS ====================
+
+func _build_brawl_ui() -> void:
+	_brawl_hud = PanelContainer.new()
+	_brawl_hud.position = Vector2(536, 8)
+	_brawl_hud.custom_minimum_size = Vector2(368, 34)
+	_brawl_hud.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN if GameSession.brawl_mode == "dual_2v2" else NeonStyle.NEON_MAGENTA, Color("#0a1224", 0.92), 2, 6))
+	_shake_root.add_child(_brawl_hud)
+
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	_brawl_hud.add_child(hb)
+
+	_brawl_blue_lbl = Label.new()
+	NeonStyle.apply_label(_brawl_blue_lbl, 12, NeonStyle.NEON_CYAN)
+	hb.add_child(_brawl_blue_lbl)
+
+	_brawl_red_lbl = Label.new()
+	NeonStyle.apply_label(_brawl_red_lbl, 12, NeonStyle.NEON_CRIMSON)
+	hb.add_child(_brawl_red_lbl)
+
+	_brawl_status_lbl = Label.new()
+	_brawl_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	NeonStyle.apply_label(_brawl_status_lbl, 12, NeonStyle.NEON_AMBER)
+	hb.add_child(_brawl_status_lbl)
+
+	_brawl_action_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(104, 28), 12)
+	_brawl_action_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		if engine.rules.is_dual_2v2():
+			_open_dual_swap_modal()
+		elif engine.rules.is_duel_1v1():
+			_open_duel_b_guess_modal()
+	)
+	hb.add_child(_brawl_action_btn)
+
+	_brawl_modal_overlay = ColorRect.new()
+	_brawl_modal_overlay.size = Vector2(960, 540)
+	_brawl_modal_overlay.color = Color(0.03, 0.05, 0.11, 0.84)
+	_brawl_modal_overlay.visible = false
+	_brawl_modal_overlay.z_index = 30
+	add_child(_brawl_modal_overlay)
+	_refresh_brawl_hud()
+
+func _refresh_brawl_hud() -> void:
+	if _brawl_hud == null or not is_instance_valid(_brawl_hud):
+		return
+	var hud_border := NeonStyle.NEON_CYAN if engine.rules.is_dual_2v2() else NeonStyle.NEON_MAGENTA
+	_brawl_hud.add_theme_stylebox_override("panel", NeonStyle.panel(hud_border, Color("#0a1224", 0.92), 2, 6))
+	if engine.rules.is_dual_2v2():
+		var my_team := engine.rules.team_of(_local_seat)
+		_brawl_blue_lbl.visible = true
+		_brawl_red_lbl.visible = false
+		_brawl_blue_lbl.text = I18n.t("brawl_team_blue" if my_team == 0 else "brawl_team_red", {"pts": engine.team_scores[my_team]})
+		_brawl_blue_lbl.add_theme_color_override("font_color", NeonStyle.NEON_CYAN if my_team == 0 else NeonStyle.NEON_CRIMSON)
+		_brawl_status_lbl.text = I18n.t("brawl_dual_desktop_hint")
+		_brawl_status_lbl.clip_text = true
+		var rem_swaps := 0 if engine.dual_swap_used[my_team] else 1
+		var can_sw := engine.can_dual_swap(_local_seat)
+		_brawl_action_btn.visible = true
+		_brawl_action_btn.disabled = not can_sw
+		_brawl_action_btn.text = I18n.t("brawl_swap_btn", {"n": rem_swaps}) if rem_swaps > 0 else I18n.t("brawl_swap_used")
+		NeonStyle.apply_button_style(_brawl_action_btn, NeonStyle.NEON_GREEN if can_sw else Color("#3a4966"), 12)
+	elif engine.rules.is_duel_1v1():
+		_brawl_blue_lbl.visible = true
+		_brawl_red_lbl.visible = false
+		_brawl_blue_lbl.text = I18n.t("brawl_pot_lbl", {"pts": engine.brawl_pot})
+		_brawl_blue_lbl.add_theme_color_override("font_color", NeonStyle.NEON_AMBER)
+		if engine.duel_stage == "B":
+			_brawl_status_lbl.text = I18n.t("brawl_stage_b") + " #%d" % engine.duel_b_round
+			var can_pick := (engine.phase == MatchEngine.Phase.DUEL_B_GUESS and engine.duel_defender == _local_seat and not _client_action_sent)
+			_brawl_action_btn.visible = can_pick
+			_brawl_action_btn.disabled = not can_pick
+			_brawl_action_btn.text = I18n.t("brawl_b_pick_btn")
+			NeonStyle.apply_button_style(_brawl_action_btn, NeonStyle.NEON_MAGENTA if can_pick else Color("#3a4966"), 12)
+		else:
+			_brawl_status_lbl.text = I18n.t("brawl_stage_a")
+			_brawl_action_btn.visible = false
+
+func _open_dual_swap_modal() -> void:
+	if not engine.can_dual_swap(_local_seat) or _brawl_modal_overlay == null:
+		return
+	for c in _brawl_modal_overlay.get_children():
+		c.queue_free()
+
+	var ally := engine.rules.teammate_of(_local_seat)
+	var state := {"my_tid": -1, "ally_tid": -1}
+
+	var pnl := PanelContainer.new()
+	pnl.position = Vector2(110, 88)
+	pnl.size = Vector2(740, 364)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0b1324", 0.98), 2, 10))
+	_brawl_modal_overlay.add_child(pnl)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	pnl.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = I18n.t("brawl_swap_title")
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(hdr, 24, NeonStyle.NEON_CYAN)
+	vb.add_child(hdr)
+
+	var ally_l := Label.new()
+	ally_l.text = "%s (%s):" % [I18n.t("brawl_swap_ally_hdr"), seat_chars[ally].get_display_name()]
+	NeonStyle.apply_label(ally_l, 12, NeonStyle.NEON_GREEN)
+	vb.add_child(ally_l)
+
+	var ally_row := HBoxContainer.new()
+	ally_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ally_row.add_theme_constant_override("separation", 4)
+	vb.add_child(ally_row)
+
+	var self_l := Label.new()
+	self_l.text = I18n.t("brawl_swap_self_hdr") + ":"
+	NeonStyle.apply_label(self_l, 12, NeonStyle.NEON_AMBER)
+	vb.add_child(self_l)
+
+	var self_row := HBoxContainer.new()
+	self_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	self_row.add_theme_constant_override("separation", 4)
+	vb.add_child(self_row)
+
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 14)
+	vb.add_child(foot)
+
+	var confirm_btn := NeonStyle.make_button(I18n.t("brawl_swap_confirm"), NeonStyle.NEON_GREEN, Vector2(160, 32), 12)
+	confirm_btn.disabled = true
+	foot.add_child(confirm_btn)
+
+	var cancel_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CRIMSON, Vector2(110, 32), 12)
+	cancel_btn.pressed.connect(func(): _brawl_modal_overlay.visible = false)
+	foot.add_child(cancel_btn)
+
+	var ally_btns: Dictionary = {}
+	var self_btns: Dictionary = {}
+	var update_hl := func():
+		confirm_btn.disabled = (int(state["my_tid"]) < 0 or int(state["ally_tid"]) < 0)
+		for tid_k in ally_btns.keys():
+			var sel := (int(tid_k) == int(state["ally_tid"]))
+			(ally_btns[tid_k] as Button).add_theme_stylebox_override("normal", NeonStyle.panel(NeonStyle.NEON_GREEN if sel else Color("#2a3e60"), Color("#162c22") if sel else Color("#101a2e"), 2 if sel else 1, 4))
+		for tid_k in self_btns.keys():
+			var sel := (int(tid_k) == int(state["my_tid"]))
+			(self_btns[tid_k] as Button).add_theme_stylebox_override("normal", NeonStyle.panel(NeonStyle.NEON_AMBER if sel else Color("#2a3e60"), Color("#2c2212") if sel else Color("#101a2e"), 2 if sel else 1, 4))
+
+	var aka := engine.rules.aka_dora_enabled
+	var ah_sorted: Array[int] = (engine.hands[ally] as Array).duplicate()
+	MahjongTile.sort_ids(ah_sorted)
+	for atid in ah_sorted:
+		var ab := Button.new()
+		ab.custom_minimum_size = Vector2(40, 56)
+		ab.focus_mode = Control.FOCUS_NONE
+		var ic := TextureRect.new()
+		ic.texture = TileAtlas.get_hand_tex(int(atid), aka)
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ab.add_child(ic)
+		var cap_id := int(atid)
+		ab.pressed.connect(func():
+			SfxManager.play("clack")
+			state["ally_tid"] = cap_id
+			update_hl.call()
+		)
+		ally_row.add_child(ab)
+		ally_btns[cap_id] = ab
+
+	for mtid in (engine.hands[_local_seat] as Array):
+		var mb := Button.new()
+		mb.custom_minimum_size = Vector2(40, 56)
+		mb.focus_mode = Control.FOCUS_NONE
+		var ic2 := TextureRect.new()
+		ic2.texture = TileAtlas.get_hand_tex(int(mtid), aka)
+		ic2.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic2.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mb.add_child(ic2)
+		var cap_mid := int(mtid)
+		mb.pressed.connect(func():
+			SfxManager.play("clack")
+			state["my_tid"] = cap_mid
+			update_hl.call()
+		)
+		self_row.add_child(mb)
+		self_btns[cap_mid] = mb
+
+	confirm_btn.pressed.connect(func():
+		var my_t := int(state["my_tid"])
+		var ally_t := int(state["ally_tid"])
+		if _is_lan_client:
+			_brawl_modal_overlay.visible = false
+			_client_action_sent = true
+			LanNetwork.send_action_to_host({"action": "dual_swap", "my_tid": my_t, "ally_tid": ally_t})
+			return
+		if engine.do_dual_swap(_local_seat, my_t, ally_t):
+			SfxManager.play("pon")
+			_brawl_modal_overlay.visible = false
+			_vfx.show_call_banner(I18n.t("brawl_dual_title"), NeonStyle.NEON_CYAN, Vector2(480, 260))
+			_refresh_all()
+	)
+	update_hl.call()
+	_brawl_modal_overlay.visible = true
+
+func _apply_authoritative_duel_b_guess(defender_seat: int, guesses: Array[int]) -> void:
+	var res := engine.submit_duel_b_guess(defender_seat, guesses)
+	if not bool(res.get("ok", false)):
+		return
+	var outcome := str(res.get("outcome", ""))
+	if outcome == "guessed_hit":
+		SfxManager.play("yakuman")
+		_vfx.show_call_banner(I18n.t("brawl_b_hit_banner"), NeonStyle.NEON_CYAN, Vector2(480, 220))
+		if _is_lan_host:
+			LanNetwork.broadcast_fx_event({"type": "duel_caught", "seat": defender_seat, "guesses": guesses})
+		_refresh_all()
+		_schedule_next_step(0.95)
+	elif outcome == "drawn_won":
+		_announce_win_fx(engine.duel_attacker, "tsumo")
+		_refresh_all()
+		_schedule_next_step(1.05)
+	elif outcome == "drawn_exhausted":
+		SfxManager.play("clack")
+		_refresh_all()
+		_schedule_next_step(0.65)
+	elif outcome == "drawn_missed_repeat":
+		SfxManager.play("call")
+		var ds: Array[String] = []
+		for dtid in res.get("drawn", []):
+			ds.append(MahjongTile.code_of(int(dtid), engine.rules.aka_dora_enabled))
+		_vfx.show_call_banner(I18n.t("brawl_b_miss_fmt", {"tiles": " ".join(ds)}), NeonStyle.NEON_MAGENTA, Vector2(480, 220))
+		if _is_lan_host:
+			LanNetwork.broadcast_fx_event({"type": "duel_miss", "seat": engine.duel_attacker, "drawn": res.get("drawn", [])})
+		_refresh_all()
+		_schedule_next_step(1.25)
+
+func _open_duel_b_guess_modal() -> void:
+	if _brawl_modal_overlay == null:
+		return
+	if engine.phase != MatchEngine.Phase.DUEL_B_GUESS or engine.duel_defender != _local_seat:
+		return
+	for c in _brawl_modal_overlay.get_children():
+		c.queue_free()
+
+	var pnl := PanelContainer.new()
+	pnl.position = Vector2(110, 44)
+	pnl.size = Vector2(740, 452)
+	pnl.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0b1122", 0.98), 2, 10))
+	_brawl_modal_overlay.add_child(pnl)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	pnl.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "%s · #%d" % [I18n.t("brawl_b_pick2_title"), maxi(1, engine.duel_b_round)]
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(hdr, 14, NeonStyle.NEON_AMBER)
+	vb.add_child(hdr)
+
+	var atk_name := seat_chars[engine.duel_attacker].get_display_name() if (engine.duel_attacker >= 0 and engine.duel_attacker < seat_chars.size()) else "?"
+	var sub_l := Label.new()
+	sub_l.text = I18n.t("brawl_b_sub_info", {"atk": atk_name, "wall": engine.get_wall_remaining(), "pot": engine.brawl_pot})
+	sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	NeonStyle.apply_label(sub_l, 12, NeonStyle.NEON_CYAN)
+	vb.add_child(sub_l)
+
+	# Deduction history (prior missed guesses + attacker's 5 non-winning draws)
+	if not engine.duel_b_history.is_empty():
+		var hist_box := HBoxContainer.new()
+		hist_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		hist_box.add_theme_constant_override("separation", 10)
+		vb.add_child(hist_box)
+		var last_idx := maxi(0, engine.duel_b_history.size() - 2)
+		for idx in range(last_idx, engine.duel_b_history.size()):
+			var entry: Dictionary = engine.duel_b_history[idx]
+			var gs: Array[String] = []
+			for gtt in entry.get("guesses", []):
+				gs.append(MahjongTile.type_code(int(gtt)))
+			var ds: Array[String] = []
+			for dtid in entry.get("drawn", []):
+				ds.append(MahjongTile.code_of(int(dtid), engine.rules.aka_dora_enabled))
+			var hl := Label.new()
+			hl.text = "#%d [%s] -> %s" % [int(entry.get("round", idx + 1)), ",".join(gs), " ".join(ds)]
+			NeonStyle.apply_label(hl, 11, NeonStyle.TEXT_DIM)
+			hist_box.add_child(hl)
+
+	var picked: Array[int] = []
+	var tile_btns: Dictionary = {}
+
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	foot.add_theme_constant_override("separation", 14)
+
+	var confirm_btn := NeonStyle.make_button(I18n.t("brawl_b_confirm"), NeonStyle.NEON_MAGENTA, Vector2(180, 32), 12)
+	confirm_btn.disabled = true
+	foot.add_child(confirm_btn)
+
+	var hide_btn := NeonStyle.make_button(I18n.t("menu_close"), NeonStyle.NEON_CYAN, Vector2(110, 32), 12)
+	hide_btn.pressed.connect(func(): _brawl_modal_overlay.visible = false)
+	foot.add_child(hide_btn)
+
+	var update_sel := func():
+		confirm_btn.disabled = (picked.size() != 2)
+		for tt_k in tile_btns.keys():
+			var sel := (int(tt_k) in picked)
+			var btn_t: Button = tile_btns[tt_k]
+			btn_t.add_theme_stylebox_override("normal", NeonStyle.panel(NeonStyle.NEON_MAGENTA if sel else Color("#36486e"), Color("#34154a") if sel else Color("#121a30"), 2 if sel else 1, 5))
+
+	var suits := [range(0, 9), range(9, 18), range(18, 27), range(27, 34)]
+	for srow in suits:
+		var hb := HBoxContainer.new()
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 6)
+		vb.add_child(hb)
+		for tt in srow:
+			var b := Button.new()
+			b.custom_minimum_size = Vector2(46, 62)
+			b.focus_mode = Control.FOCUS_NONE
+			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			b.add_theme_stylebox_override("normal", NeonStyle.panel(Color("#36486e"), Color("#121a30"), 1, 5))
+			b.add_theme_stylebox_override("hover", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#24143a"), 2, 5))
+			var ic := TextureRect.new()
+			ic.texture = TileAtlas.get_hand_tex_by_code(MahjongTile.type_code(int(tt)))
+			ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(ic)
+			var cap_t := int(tt)
+			b.pressed.connect(func():
+				SfxManager.play("clack")
+				if cap_t in picked:
+					picked.erase(cap_t)
+				elif picked.size() < 2:
+					picked.append(cap_t)
+				else:
+					picked.remove_at(0)
+					picked.append(cap_t)
+				update_sel.call()
+			)
+			hb.add_child(b)
+			tile_btns[cap_t] = b
+
+	vb.add_child(foot)
+	confirm_btn.pressed.connect(func():
+		if picked.size() != 2:
+			return
+		var g_typed: Array[int] = []
+		for gp in picked:
+			g_typed.append(int(gp))
+		SfxManager.play("riichi")
+		_brawl_modal_overlay.visible = false
+		if _is_lan_client:
+			_client_action_sent = true
+			LanNetwork.send_action_to_host({"action": "duel_b_guess", "guesses": g_typed})
+			return
+		_apply_authoritative_duel_b_guess(_local_seat, g_typed)
+	)
+	_brawl_modal_overlay.visible = true

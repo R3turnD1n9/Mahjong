@@ -996,7 +996,7 @@ func sync_from_state(state: Dictionary) -> void:
 	var turn_vs: int = int(state.get("turn_visual_seat", 0))
 	var any_r := false
 	for vs in range(4):
-		var active_slot := (vs != 2) or (pcount == 4)
+		var active_slot := (pcount == 4) or (pcount == 3 and vs != 2) or (pcount == 2 and (vs == 0 or vs == 2))
 		_compass_score_lbls[vs].visible = active_slot
 		if active_slot:
 			_compass_score_lbls[vs].text = str(int(scores[vs]))
@@ -1060,7 +1060,7 @@ func _rebuild_opponent_hands(counts: Array, pcount: int, opp_hands: Array = [], 
 	var open_gap := 0.14
 	var open_y := TILE_H * 0.90 * 0.5 + 0.005
 
-	var slots := [1, 2, 3] if pcount == 4 else [1, 3]
+	var slots := [2] if pcount == 2 else ([1, 3] if pcount == 3 else [1, 2, 3])
 	for vs in slots:
 		var open_ids: Array = opp_hands[vs] if vs < opp_hands.size() and typeof(opp_hands[vs]) == TYPE_ARRAY else []
 		if not open_ids.is_empty():
@@ -1143,7 +1143,7 @@ func _rebuild_rivers(discards_by_vs: Array, last_vs: int, last_tid: int, aka: bo
 	_prev_last_discard_key = cur_last_key
 
 	for vs in range(4):
-		if vs == 2 and pcount == 3:
+		if (pcount == 3 and vs == 2) or (pcount == 2 and (vs == 1 or vs == 3)):
 			continue
 		var riv: Array = discards_by_vs[vs]
 		var visual_idx := 0
@@ -1228,7 +1228,7 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 	var td := TILE_D * 0.90
 
 	for vs in range(4):
-		if vs == 2 and pcount == 3:
+		if (pcount == 3 and vs == 2) or (pcount == 2 and (vs == 1 or vs == 3)):
 			continue
 		var mlist: Array = melds_by_vs[vs]
 		if mlist.is_empty():
@@ -1240,16 +1240,19 @@ func _rebuild_melds(melds_by_vs: Array, aka: bool, pcount: int) -> void:
 			var tiles: Array = m.get("tiles", [])
 			var from_rel: int = int(m.get("from_rel", 0))
 			var sideways_idx := -1
-			if mtype != "ankan" and mtype != "kita" and tiles.size() >= 3:
-				if pcount == 3:
-					sideways_idx = (tiles.size() - 1) if from_rel == 1 else 0
+			var base_count := mini(3, tiles.size()) if mtype == "shouminkan" else tiles.size()
+			if mtype != "ankan" and mtype != "kita" and base_count >= 3:
+				if pcount == 2:
+					sideways_idx = 1
+				elif pcount == 3:
+					sideways_idx = (base_count - 1) if from_rel == 1 else 0
 				else:
 					if from_rel == 3:
 						sideways_idx = 0
 					elif from_rel == 2:
 						sideways_idx = 1
 					elif from_rel == 1:
-						sideways_idx = tiles.size() - 1
+						sideways_idx = base_count - 1
 					else:
 						sideways_idx = 0
 

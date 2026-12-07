@@ -1138,7 +1138,7 @@ static func _append_kan_analysis_candidates(engine: MatchEngine, seat: int, acts
 		})
 
 static func analyze_self_action(engine: MatchEngine, seat: int, acts: Dictionary, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
+	if engine.player_count != 4 or not is_ready(tier):
 		return {"valid": false}
 	if engine.is_riichi[seat]:
 		var ankans: Array = acts.get("ankan_types", [])
@@ -1189,7 +1189,7 @@ static func analyze_self_action(engine: MatchEngine, seat: int, acts: Dictionary
 	}
 
 static func choose_self_action(engine: MatchEngine, seat: int, acts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
+	if engine.player_count != 4 or not is_ready(tier):
 		return AiPlayer._choose_self_action_hard(engine, seat, acts, profile)
 
 	if acts["can_tsumo"]:
@@ -1390,7 +1390,7 @@ static func _score_claim_candidates(engine: MatchEngine, seat: int, opts: Dictio
 	}
 
 static func analyze_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
+	if engine.player_count != 4 or not is_ready(tier):
 		return {"valid": false}
 	if not opts.get("has_any", false):
 		return {"valid": false}
@@ -1411,7 +1411,7 @@ static func analyze_claim_action(engine: MatchEngine, seat: int, opts: Dictionar
 	}
 
 static func choose_claim_action(engine: MatchEngine, seat: int, opts: Dictionary, profile: Dictionary = {}, tier: String = "master") -> Dictionary:
-	if engine.rules.is_sanma() or not is_ready(tier):
+	if engine.player_count != 4 or not is_ready(tier):
 		return AiPlayer._choose_claim_action_hard(engine, seat, opts, profile)
 
 	if opts["can_ron"]: return {"type": "ron"}

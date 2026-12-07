@@ -3,9 +3,10 @@ extends RefCounted
 ## Configurable Japanese Riichi Mahjong ruleset supporting both 4-player (Yonma)
 ## and 3-player (Sanma) East / South / Single-round formats.
 
-var match_mode: String = "4p_east"   # "4p_east", "4p_south", "3p_east", "3p_south", "4p_single", "3p_single"
-var player_count: int = 4            # 4 or 3
-var starting_points: int = 25000     # 25000 (4P) or 35000 (3P)
+var match_mode: String = "4p_east"   # "4p_east", "4p_south", "3p_east", "3p_south", "4p_single", "3p_single", "brawl_dual_2v2", "brawl_duel_1v1"
+var brawl_mode: String = ""          # "", "dual_2v2", "duel_1v1"
+var player_count: int = 4            # 4, 3, or 2 (1v1)
+var starting_points: int = 25000     # 25000 (4P), 35000 (3P), or 30000 (1v1)
 var kuitan_allowed: bool = true      # Open Tanyao allowed
 var aka_dora_enabled: bool = true    # Red 5m / 5p / 5s (5p & 5s in 3P)
 var abortive_draws_enabled: bool = true
@@ -14,7 +15,17 @@ var bust_ends_match: bool = true     # Tobi (< 0 pts ends match)
 static func from_mode(mode: String) -> RulesConfig:
 	var cfg := RulesConfig.new()
 	cfg.match_mode = mode
-	if mode.begins_with("3p_"):
+	if mode == "brawl_dual_2v2":
+		cfg.brawl_mode = "dual_2v2"
+		cfg.player_count = 4
+		cfg.starting_points = 25000
+		cfg.bust_ends_match = true
+	elif mode == "brawl_duel_1v1":
+		cfg.brawl_mode = "duel_1v1"
+		cfg.player_count = 2
+		cfg.starting_points = 30000
+		cfg.bust_ends_match = true
+	elif mode.begins_with("3p_"):
 		cfg.player_count = 3
 		cfg.starting_points = 35000
 	else:
@@ -25,7 +36,29 @@ static func from_mode(mode: String) -> RulesConfig:
 func is_sanma() -> bool:
 	return player_count == 3
 
+func is_brawl() -> bool:
+	return brawl_mode != ""
+
+func is_dual_2v2() -> bool:
+	return brawl_mode == "dual_2v2"
+
+func is_duel_1v1() -> bool:
+	return brawl_mode == "duel_1v1"
+
+func team_of(seat: int) -> int:
+	return seat % 2
+
+func teammate_of(seat: int) -> int:
+	if not is_dual_2v2():
+		return -1
+	return (seat + 2) % 4
+
+func is_teammate(a: int, b: int) -> bool:
+	return is_dual_2v2() and a >= 0 and b >= 0 and a != b and (a % 2) == (b % 2)
+
 func max_round_wind() -> int:
+	if is_brawl():
+		return 10 # Continue until bust (safety cap)
 	# 0 = East only, 1 = East + South
 	return 1 if (match_mode == "hanchan" or match_mode == "4p_south" or match_mode == "3p_south") else 0
 

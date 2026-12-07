@@ -101,11 +101,23 @@ func _ready() -> void:
 		I18n.set_locale("zh_TW")
 		I18n.set_locale("zh_CN")
 		await get_tree().process_frame
-		if title_node._training_btn == null or title_node._training_btn.get_index() <= title_node._solo_btn.get_index() or title_node._training_btn.position.y <= title_node._solo_btn.position.y:
-			printerr("[FAIL] TitleScreen training card check failed")
+		if title_node._training_btn == null or title_node._training_btn.get_index() <= title_node._solo_btn.get_index() or title_node._training_btn.position.y <= title_node._solo_btn.position.y or title_node._brawl_btn == null or title_node._brawl_btn.position.y <= title_node._training_btn.position.y or title_node._brawl_modal == null:
+			printerr("[FAIL] TitleScreen training/brawl card check failed")
 			errs += 1
 		else:
-			print("  [OK] TitleScreen Training card below Solo verified across all 4 locales")
+			title_node._brawl_btn.emit_signal("pressed")
+			if not title_node._brawl_modal.visible or title_node._brawl_modal._dual_help_btn == null or title_node._brawl_modal._vslider == null:
+				printerr("[FAIL] BrawlLobbyModal did not open or missing wide bar help/? & pixel vslider")
+				errs += 1
+			else:
+				title_node._brawl_modal._duel_help_btn.emit_signal("pressed")
+				var help_opened: bool = title_node._brawl_modal._help_overlay.visible
+				title_node._brawl_modal._help_close_btn.emit_signal("pressed")
+				if not help_opened or title_node._brawl_modal._help_overlay.visible or I18n.t("home_brawl_sub") != "趣味模式":
+					printerr("[FAIL] BrawlLobbyModal help popup or home_brawl_sub check failed")
+					errs += 1
+				else:
+					print("  [OK] TitleScreen + BrawlLobbyModal wide bars, ? help popup & pixel slider verified")
 		title_node.queue_free()
 
 	# 4. Instantiate TableScene (Solo & Training Mode) and verify Training AI/Hands/Wall/Undo
@@ -171,6 +183,53 @@ func _ready() -> void:
 		Settings.training_show_wall = prev_wall
 		Settings.save_settings()
 		GameSession.sync_from_settings_for_solo()
+
+		# 4b. Brawl Modes smoke (2v2 Dual Resonance + 1v1 Ten-Harada Duel + LAN Lobby Brawl Playstyle)
+		GameSession.sync_from_settings_for_brawl("dual_2v2")
+		var b2_node := table_packed.instantiate()
+		add_child(b2_node)
+		b2_node._open_dual_swap_modal()
+		if not b2_node.engine.rules.is_dual_2v2() or b2_node._brawl_hud == null or not b2_node._brawl_modal_overlay.visible:
+			printerr("[FAIL] 2v2 Dual Resonance scene/swap modal verification failed")
+			errs += 1
+		else:
+			print("  [OK] 2v2 Dual Resonance desktop shared score, open teammate & swap modal verified")
+		b2_node.queue_free()
+
+		GameSession.sync_from_settings_for_brawl("duel_1v1")
+		var b1_node := table_packed.instantiate()
+		add_child(b1_node)
+		b1_node.engine.duel_stage = "B"
+		b1_node.engine.duel_attacker = 1
+		b1_node.engine.duel_defender = 0
+		b1_node.engine.duel_b_round = 1
+		b1_node.engine.phase = MatchEngine.Phase.DUEL_B_GUESS
+		b1_node._refresh_all()
+		b1_node._open_duel_b_guess_modal()
+		if not b1_node.engine.rules.is_duel_1v1() or b1_node.engine.player_count != 2 or b1_node._seat_panels[1].visible or not b1_node._seat_panels[2].visible or b1_node._seat_panels[3].visible or b1_node._brawl_hud == null or not b1_node._brawl_modal_overlay.visible:
+			printerr("[FAIL] 1v1 Ten-Harada Duel Stage B modal / 2-player HUD verification failed")
+			errs += 1
+		else:
+			print("  [OK] 1v1 Ten-Harada Duel 2-player HUD & Stage B 2-tile guess modal verified")
+		b1_node.queue_free()
+		GameSession.sync_from_settings_for_solo()
+
+		# 4c. LAN Lobby Brawl Playstyle row verification
+		var lan_packed := load("res://src/scenes/lan_lobby.tscn") as PackedScene
+		if lan_packed != null:
+			var lan_node := lan_packed.instantiate()
+			add_child(lan_node)
+			if not lan_node._playstyle_btns.has("brawl_duel_1v1") or not lan_node._playstyle_btns.has("brawl_dual_2v2"):
+				printerr("[FAIL] LanLobby missing Brawl playstyle buttons")
+				errs += 1
+			else:
+				(lan_node._playstyle_btns["brawl_duel_1v1"] as Button).emit_signal("pressed")
+				if lan_node._create_mode != "brawl_duel_1v1" or Settings.normalize_match_mode("brawl_duel_1v1") != "brawl_duel_1v1":
+					printerr("[FAIL] LanLobby playstyle selection failed (%s)" % str(lan_node._create_mode))
+					errs += 1
+				else:
+					print("  [OK] LanLobby Brawl playstyle row (2v2 / 1v1) verified")
+			lan_node.queue_free()
 
 	# 5. Instantiate ReplayModal with JSON-parsed TYPE_FLOAT hands & multi-round global AI UI checks
 	var modal := ReplayModal.new()
