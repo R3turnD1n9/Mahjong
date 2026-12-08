@@ -1,0 +1,154 @@
+{
+  "id": "shione",
+  "sort_order": 17,
+  "names": {
+    "zh_CN": "海月 汐音",
+    "en": "Shione Kurage",
+    "ja": "海月 汐音",
+    "zh_TW": "海月 汐音"
+  },
+  "titles": {
+    "zh_CN": "深蓝梦境 · 漂流水母",
+    "en": "Deep Blue Dream · Drifting Jellyfish",
+    "ja": "紺碧の夢 · 漂うクラゲ",
+    "zh_TW": "深藍夢境 · 漂流水母"
+  },
+  "bios": {
+    "zh_CN": "总是顶着一顶半透明水母帽的银蓝发少女，仿佛刚从某片幽静的深海中缓缓漂来。性格安静慵懒，经常在交谈中不知不觉地走神，却拥有令人意外的观察力。就连手里的牌，也总像被海水浸染一般，慢慢汇成同一种颜色。",
+    "en": "A silver-blue-haired girl under a translucent jellyfish hat, as if she had just drifted up from a quiet deep sea. Sleepy and absent-minded, yet oddly observant. Her tiles tend to drift into a single color.",
+    "ja": "半透明のクラゲ帽をかぶった銀青の髪の少女。静かな深海からふわりと漂ってきたかのよう。のんびり屋で話の途中でも上の空になるが、意外と観察眼は鋭い。手牌はいつの間にか、海に染まるように一色へ集まっていく。",
+    "zh_TW": "總是頂著一頂半透明水母帽的銀藍髮少女，彷彿剛從某片幽靜的深海中緩緩漂來。性格安靜慵懶，經常在交談中不知不覺地走神，卻擁有令人意外的觀察力。就連手裡的牌，也總像被海水浸染一般，慢慢匯成同一種顏色。"
+  },
+  "accent_color": "#8fcbe9",
+  "secondary_color": "#c5b8ff",
+  "vfx_theme": "azure_rune",
+  "skins": [
+    {
+      "id": "default",
+      "names": {
+        "zh_CN": "月海漂游",
+        "en": "Moonlit Drift",
+        "ja": "月海の漂い",
+        "zh_TW": "月海漂遊"
+      },
+      "titles": {
+        "zh_CN": "深蓝梦境 · 漂流水母",
+        "en": "Deep Blue Dream · Drifting Jellyfish",
+        "ja": "紺碧の夢 · 漂うクラゲ",
+        "zh_TW": "深藍夢境 · 漂流水母"
+      },
+      "bios": {
+        "zh_CN": "总是顶着一顶半透明水母帽的银蓝发少女，仿佛刚从某片幽静的深海中缓缓漂来。性格安静慵懒，经常在交谈中不知不觉地走神，却拥有令人意外的观察力。就连手里的牌，也总像被海水浸染一般，慢慢汇成同一种颜色。",
+        "en": "A silver-blue-haired girl under a translucent jellyfish hat, as if she had just drifted up from a quiet deep sea. Sleepy and absent-minded, yet oddly observant. Her tiles tend to drift into a single color.",
+        "ja": "半透明のクラゲ帽をかぶった銀青の髪の少女。静かな深海からふわりと漂ってきたかのよう。のんびり屋で話の途中でも上の空になるが、意外と観察眼は鋭い。手牌はいつの間にか、海に染まるように一色へ集まっていく。",
+        "zh_TW": "總是頂著一頂半透明水母帽的銀藍髮少女，彷彿剛從某片幽靜的深海中緩緩漂來。性格安靜慵懶，經常在交談中不知不覺地走神，卻擁有令人意外的觀察力。就連手裡的牌，也總像被海水浸染一般，慢慢匯成同一種顏色。"
+      },
+      "accent_color": "#8fcbe9",
+      "secondary_color": "#c5b8ff",
+      "vfx_theme": "azure_rune",
+      "assets": {
+        "portrait_half": "res://assets/characters/shione/default/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/shione/default/avatar_neutral.png",
+          "confident": "res://assets/characters/shione/default/avatar_confident.png",
+          "sweat": "res://assets/characters/shione/default/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/shione/default/half_blink_1.png",
+            "res://assets/characters/shione/default/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/shione/default/half_act_0.png",
+            "res://assets/characters/shione/default/half_act_1.png",
+            "res://assets/characters/shione/default/half_act_2.png",
+            "res://assets/characters/shione/default/half_act_3.png",
+            "res://assets/characters/shione/default/half_act_4.png",
+            "res://assets/characters/shione/default/half_act_5.png",
+            "res://assets/characters/shione/default/half_act_6.png",
+            "res://assets/characters/shione/default/half_act_7.png",
+            "res://assets/characters/shione/default/half_act_8.png",
+            "res://assets/characters/shione/default/half_act_9.png",
+            "res://assets/characters/shione/default/half_act_10.png",
+            "res://assets/characters/shione/default/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/shione/default/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/shione/default/avatar_act_0.png",
+            "res://assets/characters/shione/default/avatar_act_1.png",
+            "res://assets/characters/shione/default/avatar_act_2.png",
+            "res://assets/characters/shione/default/avatar_act_3.png",
+            "res://assets/characters/shione/default/avatar_act_4.png",
+            "res://assets/characters/shione/default/avatar_act_5.png",
+            "res://assets/characters/shione/default/avatar_act_6.png",
+            "res://assets/characters/shione/default/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/shione/default/avatar_confident_2.png",
+            "sweat": "res://assets/characters/shione/default/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.4,
+    "defense_bias": 0.5,
+    "flush_weight": 0.85,
+    "dama_bias": 0.25,
+    "riichi_aggression": 0.55
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "唔……立直。",
+      "en": "Mm... Riichi.",
+      "ja": "んぅ……リーチ。",
+      "zh_TW": "唔……立直。"
+    },
+    "ron": {
+      "zh_CN": "荣和……是这张呢。",
+      "en": "Ron... It was this one.",
+      "ja": "ロン……この牌、だね。",
+      "zh_TW": "榮和……是這張呢。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸？啊，真的和了。",
+      "en": "Tsumo? Oh, I really won.",
+      "ja": "ツモ？あ、ほんとに和了ってる。",
+      "zh_TW": "自摸？啊，真的和了。"
+    },
+    "pon": {
+      "zh_CN": "碰……",
+      "en": "Pon...",
+      "ja": "ポン……",
+      "zh_TW": "碰……"
+    },
+    "chi": {
+      "zh_CN": "吃……",
+      "en": "Chi...",
+      "ja": "チー……",
+      "zh_TW": "吃……"
+    },
+    "kan": {
+      "zh_CN": "杠，变多了呢。",
+      "en": "Kan. Now there are more.",
+      "ja": "カン。増えちゃった。",
+      "zh_TW": "槓，變多了呢。"
+    },
+    "deal_in": {
+      "zh_CN": "咦……飘错方向了。",
+      "en": "Huh... I drifted the wrong way.",
+      "ja": "あれ……流される方向、間違えた。",
+      "zh_TW": "咦……飄錯方向了。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/shione/riichi.ogg",
+    "ron": "res://assets/audio/voices/shione/ron.ogg",
+    "tsumo": "res://assets/audio/voices/shione/tsumo.ogg",
+    "pon": "res://assets/audio/voices/shione/pon.ogg",
+    "chi": "res://assets/audio/voices/shione/chi.ogg",
+    "kan": "res://assets/audio/voices/shione/kan.ogg",
+    "deal_in": "res://assets/audio/voices/shione/deal_in.ogg"
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "id": "mikan",
+  "sort_order": 15,
+  "names": {
+    "zh_CN": "桃濑 蜜柑",
+    "en": "Mikan Momose",
+    "ja": "桃瀬 蜜柑",
+    "zh_TW": "桃瀨 蜜柑"
+  },
+  "titles": {
+    "zh_CN": "电玩街区 · 深夜捣蛋鬼",
+    "en": "Arcade District · Midnight Prankster",
+    "ja": "電脳ゲーム街 · 深夜のいたずらっ子",
+    "zh_TW": "電玩街區 · 深夜搗蛋鬼"
+  },
+  "bios": {
+    "zh_CN": "喜欢宽大连帽卫衣、甜食与电子游戏的双团子发少女，经常趁着夜色溜进雀庄找人切磋。性格俏皮狡黠，最喜欢在占据优势时故意捉弄对手，却又会在自己失利时鼓着脸不肯认输。胜负固然重要，不过好玩永远排在第一位。",
+    "en": "A twin-bun girl who loves baggy hoodies, sweets and video games, often sneaking into the parlor at night for a match. She teases when ahead and pouts when behind. Winning matters, but fun comes first.",
+    "ja": "だぼだぼのパーカーと甘いものとゲームが大好きな、お団子ヘアの少女。夜になると雀荘に忍び込んで相手を探す。勝っていれば相手をからかい、負ければ頬を膨らませて認めない。勝負も大事、でも楽しさが一番。",
+    "zh_TW": "喜歡寬大連帽衛衣、甜食與電子遊戲的雙團子髮少女，經常趁著夜色溜進雀莊找人切磋。性格俏皮狡黠，最喜歡在佔據優勢時故意捉弄對手，卻又會在自己失利時鼓著臉不肯認輸。勝負固然重要，不過好玩永遠排在第一位。"
+  },
+  "accent_color": "#ecbb6d",
+  "secondary_color": "#d3a4f3",
+  "vfx_theme": "amber_sparks",
+  "skins": [
+    {
+      "id": "hoodie",
+      "names": {
+        "zh_CN": "蜜糖连帽衫",
+        "en": "Honey Hoodie",
+        "ja": "ハニーパーカー",
+        "zh_TW": "蜜糖連帽衫"
+      },
+      "titles": {
+        "zh_CN": "电玩街区 · 深夜捣蛋鬼",
+        "en": "Arcade District · Midnight Prankster",
+        "ja": "電脳ゲーム街 · 深夜のいたずらっ子",
+        "zh_TW": "電玩街區 · 深夜搗蛋鬼"
+      },
+      "bios": {
+        "zh_CN": "喜欢宽大连帽卫衣、甜食与电子游戏的双团子发少女，经常趁着夜色溜进雀庄找人切磋。性格俏皮狡黠，最喜欢在占据优势时故意捉弄对手，却又会在自己失利时鼓着脸不肯认输。胜负固然重要，不过好玩永远排在第一位。",
+        "en": "A twin-bun girl who loves baggy hoodies, sweets and video games, often sneaking into the parlor at night for a match. She teases when ahead and pouts when behind. Winning matters, but fun comes first.",
+        "ja": "だぼだぼのパーカーと甘いものとゲームが大好きな、お団子ヘアの少女。夜になると雀荘に忍び込んで相手を探す。勝っていれば相手をからかい、負ければ頬を膨らませて認めない。勝負も大事、でも楽しさが一番。",
+        "zh_TW": "喜歡寬大連帽衛衣、甜食與電子遊戲的雙團子髮少女，經常趁著夜色溜進雀莊找人切磋。性格俏皮狡黠，最喜歡在佔據優勢時故意捉弄對手，卻又會在自己失利時鼓著臉不肯認輸。勝負固然重要，不過好玩永遠排在第一位。"
+      },
+      "accent_color": "#ecbb6d",
+      "secondary_color": "#d3a4f3",
+      "vfx_theme": "amber_sparks",
+      "assets": {
+        "portrait_half": "res://assets/characters/mikan/hoodie/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/mikan/hoodie/avatar_neutral.png",
+          "confident": "res://assets/characters/mikan/hoodie/avatar_confident.png",
+          "sweat": "res://assets/characters/mikan/hoodie/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/mikan/hoodie/half_blink_1.png",
+            "res://assets/characters/mikan/hoodie/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/mikan/hoodie/half_act_0.png",
+            "res://assets/characters/mikan/hoodie/half_act_1.png",
+            "res://assets/characters/mikan/hoodie/half_act_2.png",
+            "res://assets/characters/mikan/hoodie/half_act_3.png",
+            "res://assets/characters/mikan/hoodie/half_act_4.png",
+            "res://assets/characters/mikan/hoodie/half_act_5.png",
+            "res://assets/characters/mikan/hoodie/half_act_6.png",
+            "res://assets/characters/mikan/hoodie/half_act_7.png",
+            "res://assets/characters/mikan/hoodie/half_act_8.png",
+            "res://assets/characters/mikan/hoodie/half_act_9.png",
+            "res://assets/characters/mikan/hoodie/half_act_10.png",
+            "res://assets/characters/mikan/hoodie/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/mikan/hoodie/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/mikan/hoodie/avatar_act_0.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_1.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_2.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_3.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_4.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_5.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_6.png",
+            "res://assets/characters/mikan/hoodie/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/mikan/hoodie/avatar_confident_2.png",
+            "sweat": "res://assets/characters/mikan/hoodie/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.95,
+    "defense_bias": 0.3,
+    "flush_weight": 0.32,
+    "dama_bias": 0.3,
+    "riichi_aggression": 0.6
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直啦！怕不怕呀？",
+      "en": "Riichi! Scared yet?",
+      "ja": "リーチだよ！怖い？怖い？",
+      "zh_TW": "立直啦！怕不怕呀？"
+    },
+    "ron": {
+      "zh_CN": "荣和！嘿嘿，太大意啦～",
+      "en": "Ron! Hehe, you let your guard down~",
+      "ja": "ロン！えへへ、油断しすぎ～",
+      "zh_TW": "榮和！嘿嘿，太大意啦～"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！本小姐果然是天才！",
+      "en": "Tsumo! I'm a genius after all!",
+      "ja": "ツモ！やっぱりあたしって天才！",
+      "zh_TW": "自摸！本小姐果然是天才！"
+    },
+    "pon": {
+      "zh_CN": "碰！抢到啦！",
+      "en": "Pon! Got it!",
+      "ja": "ポン！いただきっ！",
+      "zh_TW": "碰！搶到啦！"
+    },
+    "chi": {
+      "zh_CN": "吃！略略略！",
+      "en": "Chi! Bleh!",
+      "ja": "チー！べーっだ！",
+      "zh_TW": "吃！略略略！"
+    },
+    "kan": {
+      "zh_CN": "杠！吓到了吧？",
+      "en": "Kan! Did I scare you?",
+      "ja": "カン！びっくりした？",
+      "zh_TW": "槓！嚇到了吧？"
+    },
+    "deal_in": {
+      "zh_CN": "呜哇！这局不算！",
+      "en": "Waah! That one doesn't count!",
+      "ja": "うわーん！今のナシ！",
+      "zh_TW": "嗚哇！這局不算！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/mikan/riichi.ogg",
+    "ron": "res://assets/audio/voices/mikan/ron.ogg",
+    "tsumo": "res://assets/audio/voices/mikan/tsumo.ogg",
+    "pon": "res://assets/audio/voices/mikan/pon.ogg",
+    "chi": "res://assets/audio/voices/mikan/chi.ogg",
+    "kan": "res://assets/audio/voices/mikan/kan.ogg",
+    "deal_in": "res://assets/audio/voices/mikan/deal_in.ogg"
+  }
+}

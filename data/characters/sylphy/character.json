@@ -8,16 +8,16 @@
     "zh_TW": "希露菲葉特"
   },
   "titles": {
-    "zh_CN": "布耶纳村 · 翠发小精灵",
-    "en": "Buena Village · Emerald Elf",
-    "ja": "ブエナ村 · 翠髪の幼馴染",
-    "zh_TW": "布耶納村 · 翠髮小精靈"
+    "zh_CN": "布耶纳村 · 翠发少女",
+    "en": "Buena Village · Green-Haired Girl",
+    "ja": "ブエナ村 · 翠髪の少女",
+    "zh_TW": "布耶納村 · 翠髮少女"
   },
   "bios": {
-    "zh_CN": "拥有长耳与翠绿短发的温顺少女，自幼习得风、水等无咏唱魔术。虽然性格腼腆柔和，但一提到重要之人的名字便会露出坚定目光，以细腻温柔的守备守护每一巡手牌。",
-    "en": "A gentle quarter-elf gifted in silent-chant magic since childhood. Shy and tender-hearted yet unwavering for those she holds dear, she weaves careful, resilient defense across the table.",
-    "ja": "翠の髪とエルフ耳を持つ心優しい少女。幼少より無詠唱魔術を扱い、控えめな笑顔の内に大切な人を想う芯の強さを秘めて堅実に卓を守る。",
-    "zh_TW": "擁有長耳與翠綠短髮的溫順少女，自幼習得風、水等無詠唱魔術。雖然性格靦腆柔和，但一提到重要之人的名字便會露出堅定目光，以細膩溫柔的守備守護每一巡手牌。"
+    "zh_CN": "拥有翠绿短发与修长耳朵的混血少女，鲁迪乌斯自幼相识的青梅竹马。在他的指导下习得了罕见的无咏唱魔术。性格温柔腼腆，内心却有着不为人知的坚韧，以细腻而谨慎的方式守护自己所珍视的一切。",
+    "en": "A mixed-blood girl with short green hair and long ears, Rudeus's childhood friend, who learned rare silent casting from him. Gentle and shy yet quietly strong, she carefully protects all she holds dear.",
+    "ja": "翠の短髪と長い耳を持つ混血の少女。ルーデウスの幼馴染で、彼の教えで珍しい無詠唱魔術を身につけた。優しく内気だが、内には人知れぬ芯の強さを秘め、大切なものを細やかに慎重に守り抜く。",
+    "zh_TW": "擁有翠綠短髮與修長耳朵的混血少女，魯迪烏斯自幼相識的青梅竹馬。在他的指導下習得了罕見的無詠唱魔術。性格溫柔靦腆，內心卻有著不為人知的堅韌，以細膩而謹慎的方式守護自己所珍視的一切。"
   },
   "accent_color": "#72db78",
   "secondary_color": "#ff7e9d",
@@ -32,16 +32,16 @@
         "zh_TW": "常服"
       },
       "titles": {
-        "zh_CN": "布耶纳村 · 翠发小精灵",
-        "en": "Buena Village · Emerald Elf",
-        "ja": "ブエナ村 · 翠髪の幼馴染",
-        "zh_TW": "布耶納村 · 翠髮小精靈"
+        "zh_CN": "布耶纳村 · 翠发少女",
+        "en": "Buena Village · Green-Haired Girl",
+        "ja": "ブエナ村 · 翠髪の少女",
+        "zh_TW": "布耶納村 · 翠髮少女"
       },
       "bios": {
-        "zh_CN": "拥有长耳与翠绿短发的温顺少女，自幼习得风、水等无咏唱魔术。虽然性格腼腆柔和，但一提到重要之人的名字便会露出坚定目光，以细腻温柔的守备守护每一巡手牌。",
-        "en": "A gentle quarter-elf gifted in silent-chant magic since childhood. Shy and tender-hearted yet unwavering for those she holds dear, she weaves careful, resilient defense across the table.",
-        "ja": "翠の髪とエルフ耳を持つ心優しい少女。幼少より無詠唱魔術を扱い、控えめな笑顔の内に大切な人を想う芯の強さを秘めて堅実に卓を守る。",
-        "zh_TW": "擁有長耳與翠綠短髮的溫順少女，自幼習得風、水等無詠唱魔術。雖然性格靦腆柔和，但一提到重要之人的名字便會露出堅定目光，以細膩溫柔的守備守護每一巡手牌。"
+        "zh_CN": "拥有翠绿短发与修长耳朵的混血少女，鲁迪乌斯自幼相识的青梅竹马。在他的指导下习得了罕见的无咏唱魔术。性格温柔腼腆，内心却有着不为人知的坚韧，以细腻而谨慎的方式守护自己所珍视的一切。",
+        "en": "A mixed-blood girl with short green hair and long ears, Rudeus's childhood friend, who learned rare silent casting from him. Gentle and shy yet quietly strong, she carefully protects all she holds dear.",
+        "ja": "翠の短髪と長い耳を持つ混血の少女。ルーデウスの幼馴染で、彼の教えで珍しい無詠唱魔術を身につけた。優しく内気だが、内には人知れぬ芯の強さを秘め、大切なものを細やかに慎重に守り抜く。",
+        "zh_TW": "擁有翠綠短髮與修長耳朵的混血少女，魯迪烏斯自幼相識的青梅竹馬。在他的指導下習得了罕見的無詠唱魔術。性格溫柔靦腆，內心卻有著不為人知的堅韌，以細膩而謹慎的方式守護自己所珍視的一切。"
       },
       "accent_color": "#72db78",
       "secondary_color": "#ff7e9d",
@@ -99,16 +99,16 @@
         "zh_TW": "菲茲"
       },
       "titles": {
-        "zh_CN": "守护术师 · 无言的菲兹",
-        "en": "Guardian Mage · Silent Fitz",
-        "ja": "守護術師 · 無言のフィッツ",
-        "zh_TW": "守護術師 · 無言的菲茲"
+        "zh_CN": "王女守护术师 · 无言的菲兹",
+        "en": "Princess's Guardian · Silent Fitz",
+        "ja": "王女の守護術師 · 無言のフィッツ",
+        "zh_TW": "王女守護術師 · 無言的菲茲"
       },
       "bios": {
-        "zh_CN": "因转移事件魔力枯竭而化为雪白短发、戴上遮光魔道具墨镜的「菲兹前辈」。身为爱丽儿公主的贴身守护术师活跃于拉诺亚魔法大学，以行云流水的无咏唱魔法沉着控场。",
-        "en": "With hair turned silver-white from mana exhaustion and eyes hidden behind a dark visor, \"Silent Fitz\" serves Princess Ariel at Ranoa University—commanding swift silent-chant magic and poised defense.",
-        "ja": "転移事件で白髪となり魔道具のサングラスを纏った「フィッツ先輩」。アリエル王女の守護術師として、優雅かつ隙のない無詠唱魔術で盤面を制する。",
-        "zh_TW": "因轉移事件魔力枯竭而化為雪白短髮、戴上遮光魔道具墨鏡的「菲茲前輩」。身為愛麗兒公主的貼身守護術師活躍於拉諾亞魔法大學，以行雲流水的無詠唱魔法沉著控場。"
+        "zh_CN": "菲托亚领转移事件后，以白发与墨镜隐藏真实身份，成为爱丽儿王女的守护术师。凭借精湛的无咏唱魔术闻名于拉诺亚魔法大学，沉默寡言的外表之下，始终怀抱着一份未曾改变的温柔。",
+        "en": "After the Fittoa Displacement, she hid her identity behind white hair and dark glasses as guardian mage to Princess Ariel. Famed at Ranoa University for silent casting, she remains as gentle as ever beneath her silence.",
+        "ja": "フィットア領転移事件の後、白髪とサングラスで正体を隠し、アリエル王女の守護術師となった。卓越した無詠唱魔術でラノア魔法大学に名を馳せる。寡黙な姿の奥には、今も変わらぬ優しさを抱いている。",
+        "zh_TW": "菲托亞領轉移事件後，以白髮與墨鏡隱藏真實身份，成為愛麗兒王女的守護術師。憑藉精湛的無詠唱魔術聞名於拉諾亞魔法大學，沉默寡言的外表之下，始終懷抱著一份未曾改變的溫柔。"
       },
       "accent_color": "#b8cfff",
       "secondary_color": "#749bff",

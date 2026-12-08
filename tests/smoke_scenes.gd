@@ -19,8 +19,8 @@ func _ready() -> void:
 
 	# 2. Verify CharacterRegistry discovery & extensibility API
 	var chars := CharacterRegistry.get_all_characters()
-	if chars.size() != 10 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null or CharacterRegistry.get_character("mio") != null or CharacterRegistry.get_character("neco_arc") != null:
-		printerr("[FAIL] Expected 10 built-in characters without rin/yoi/mio/standalone neco_arc, got %d" % chars.size())
+	if chars.size() != 17 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null or CharacterRegistry.get_character("mio") != null or CharacterRegistry.get_character("neco_arc") != null:
+		printerr("[FAIL] Expected 17 built-in characters without rin/yoi/mio/standalone neco_arc, got %d" % chars.size())
 		errs += 1
 	else:
 		print("  [OK] CharacterRegistry loaded %d characters: %s" % [chars.size(), str(CharacterRegistry.get_character_ids())])
@@ -34,6 +34,15 @@ func _ready() -> void:
 		errs += 1
 	else:
 		print("  [OK] Arcueid & Neco-Arc skin + per-skin voices/lines & 12/8-frame animations verified")
+
+	# Verify the 7 original characters resolve with full animations, voices & lines
+	for oid: String in ["ritsuki", "ayane", "homura", "mikan", "seraphina", "shione", "rio"]:
+		var orig := CharacterRegistry.resolve_character(oid)
+		if orig == null or orig.id != oid or orig.portrait_half == null or orig.avatars.size() != 3 or orig.half_blink_frames.size() != 2 or orig.half_action_frames.size() != 12 or orig.avatar_action_frames.size() != 8 or orig.avatar_expr_alts.size() != 2 or orig.avatar_blink_tex == null or orig.avatar_blink_half_tex == null or orig.voices.size() != 7 or orig.get_line("riichi") == "":
+			printerr("[FAIL] Original character %s resolution / animation check failed" % oid)
+			errs += 1
+		else:
+			print("  [OK] Original character %s resolved cleanly" % oid)
 
 	# Verify Tearlaments Kitkallos resolution & 12/8-frame animations
 	var kit := CharacterRegistry.resolve_character("kitkallos")

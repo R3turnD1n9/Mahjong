@@ -1,0 +1,154 @@
+{
+  "id": "rio",
+  "sort_order": 18,
+  "names": {
+    "zh_CN": "白银 理央",
+    "en": "Rio Shirogane",
+    "ja": "白銀 理央",
+    "zh_TW": "白銀 理央"
+  },
+  "titles": {
+    "zh_CN": "都市研习者 · 理性的旁观者",
+    "en": "City Scholar · Rational Observer",
+    "ja": "都市の研究者 · 理性の傍観者",
+    "zh_TW": "都市研習者 · 理性的旁觀者"
+  },
+  "bios": {
+    "zh_CN": "从事应用数学与数据分析研究的银发女性，习惯透过镜片冷静地观察周遭的一切。对于概率、随机性与人类行为有着浓厚兴趣，偶尔也会将深夜雀庄当作自己的实践场所。然而即便是她，也无法完全解释牌山中那些恰到好处的偶然。",
+    "en": "A silver-haired researcher in applied mathematics and data analysis who calmly observes the world through her glasses. The parlor is her field lab, yet even she cannot explain every coincidence in the wall.",
+    "ja": "応用数学とデータ分析を研究する銀髪の女性。眼鏡越しに周囲を冷静に観察する。確率と偶然、人の行動に強い関心を持ち、深夜の雀荘を実践の場とすることも。そんな彼女でも、牌山に潜む絶妙な偶然までは説明しきれない。",
+    "zh_TW": "從事應用數學與數據分析研究的銀髮女性，習慣透過鏡片冷靜地觀察周遭的一切。對於機率、隨機性與人類行為有著濃厚興趣，偶爾也會將深夜雀莊當作自己的實踐場所。然而即便是她，也無法完全解釋牌山中那些恰到好處的偶然。"
+  },
+  "accent_color": "#80b3d6",
+  "secondary_color": "#dde8f2",
+  "vfx_theme": "cyan_grid",
+  "skins": [
+    {
+      "id": "default",
+      "names": {
+        "zh_CN": "银灰知性",
+        "en": "Silver Intellect",
+        "ja": "銀灰の知性",
+        "zh_TW": "銀灰知性"
+      },
+      "titles": {
+        "zh_CN": "都市研习者 · 理性的旁观者",
+        "en": "City Scholar · Rational Observer",
+        "ja": "都市の研究者 · 理性の傍観者",
+        "zh_TW": "都市研習者 · 理性的旁觀者"
+      },
+      "bios": {
+        "zh_CN": "从事应用数学与数据分析研究的银发女性，习惯透过镜片冷静地观察周遭的一切。对于概率、随机性与人类行为有着浓厚兴趣，偶尔也会将深夜雀庄当作自己的实践场所。然而即便是她，也无法完全解释牌山中那些恰到好处的偶然。",
+        "en": "A silver-haired researcher in applied mathematics and data analysis who calmly observes the world through her glasses. The parlor is her field lab, yet even she cannot explain every coincidence in the wall.",
+        "ja": "応用数学とデータ分析を研究する銀髪の女性。眼鏡越しに周囲を冷静に観察する。確率と偶然、人の行動に強い関心を持ち、深夜の雀荘を実践の場とすることも。そんな彼女でも、牌山に潜む絶妙な偶然までは説明しきれない。",
+        "zh_TW": "從事應用數學與數據分析研究的銀髮女性，習慣透過鏡片冷靜地觀察周遭的一切。對於機率、隨機性與人類行為有著濃厚興趣，偶爾也會將深夜雀莊當作自己的實踐場所。然而即便是她，也無法完全解釋牌山中那些恰到好處的偶然。"
+      },
+      "accent_color": "#80b3d6",
+      "secondary_color": "#dde8f2",
+      "vfx_theme": "cyan_grid",
+      "assets": {
+        "portrait_half": "res://assets/characters/rio/default/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/rio/default/avatar_neutral.png",
+          "confident": "res://assets/characters/rio/default/avatar_confident.png",
+          "sweat": "res://assets/characters/rio/default/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/rio/default/half_blink_1.png",
+            "res://assets/characters/rio/default/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/rio/default/half_act_0.png",
+            "res://assets/characters/rio/default/half_act_1.png",
+            "res://assets/characters/rio/default/half_act_2.png",
+            "res://assets/characters/rio/default/half_act_3.png",
+            "res://assets/characters/rio/default/half_act_4.png",
+            "res://assets/characters/rio/default/half_act_5.png",
+            "res://assets/characters/rio/default/half_act_6.png",
+            "res://assets/characters/rio/default/half_act_7.png",
+            "res://assets/characters/rio/default/half_act_8.png",
+            "res://assets/characters/rio/default/half_act_9.png",
+            "res://assets/characters/rio/default/half_act_10.png",
+            "res://assets/characters/rio/default/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/rio/default/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/rio/default/avatar_act_0.png",
+            "res://assets/characters/rio/default/avatar_act_1.png",
+            "res://assets/characters/rio/default/avatar_act_2.png",
+            "res://assets/characters/rio/default/avatar_act_3.png",
+            "res://assets/characters/rio/default/avatar_act_4.png",
+            "res://assets/characters/rio/default/avatar_act_5.png",
+            "res://assets/characters/rio/default/avatar_act_6.png",
+            "res://assets/characters/rio/default/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/rio/default/avatar_confident_2.png",
+            "sweat": "res://assets/characters/rio/default/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.35,
+    "defense_bias": 0.85,
+    "flush_weight": 0.15,
+    "dama_bias": 0.15,
+    "riichi_aggression": 0.85
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。收益值得承担风险。",
+      "en": "Riichi. The return justifies the risk.",
+      "ja": "リーチ。リスクに見合う期待値です。",
+      "zh_TW": "立直。收益值得承擔風險。"
+    },
+    "ron": {
+      "zh_CN": "荣和。你的判断有些偏差。",
+      "en": "Ron. Your estimate was a little biased.",
+      "ja": "ロン。あなたの判断には偏りがありますね。",
+      "zh_TW": "榮和。你的判斷有些偏差。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。计算正确。",
+      "en": "Tsumo. As calculated.",
+      "ja": "ツモ。計算通りです。",
+      "zh_TW": "自摸。計算正確。"
+    },
+    "pon": {
+      "zh_CN": "碰，有效进张。",
+      "en": "Pon. An effective tile.",
+      "ja": "ポン。有効牌です。",
+      "zh_TW": "碰，有效進張。"
+    },
+    "chi": {
+      "zh_CN": "吃，效率更高。",
+      "en": "Chi. This is more efficient.",
+      "ja": "チー。この方が効率的です。",
+      "zh_TW": "吃，效率更高。"
+    },
+    "kan": {
+      "zh_CN": "杠。重新计算。",
+      "en": "Kan. Recalculating.",
+      "ja": "カン。再計算します。",
+      "zh_TW": "槓。重新計算。"
+    },
+    "deal_in": {
+      "zh_CN": "小概率事件……也罢。",
+      "en": "A low-probability event... So be it.",
+      "ja": "低確率の事象……まあ、いいでしょう。",
+      "zh_TW": "小機率事件……也罷。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/rio/riichi.ogg",
+    "ron": "res://assets/audio/voices/rio/ron.ogg",
+    "tsumo": "res://assets/audio/voices/rio/tsumo.ogg",
+    "pon": "res://assets/audio/voices/rio/pon.ogg",
+    "chi": "res://assets/audio/voices/rio/chi.ogg",
+    "kan": "res://assets/audio/voices/rio/kan.ogg",
+    "deal_in": "res://assets/audio/voices/rio/deal_in.ogg"
+  }
+}
