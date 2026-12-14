@@ -40,10 +40,6 @@ godot --path .
 
 ## 作者
 
-Lumi, Ph1z
-
-## 美术
-
 Lumi, Ph1z, Kannon
 
 ## 致谢
