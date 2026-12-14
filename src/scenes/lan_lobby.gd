@@ -27,25 +27,23 @@ var _rooms_list_box: VBoxContainer
 
 var _room_name_input: LineEdit
 var _nick_input: LineEdit
-var _create_mode: String = "4p_east"
-var _create_std_mode: String = "4p_east"
-var _create_playstyle: String = "standard"
-var _create_diff: String = "normal"
-var _create_aka: bool = true
-var _create_kuitan: bool = true
-var _create_prefill_ai: bool = true
+var _create_playstyle: String = "normal"
 var _playstyle_btns: Dictionary = {}
-var _mode_btns: Dictionary = {}
-var _diff_btns: Dictionary = {}
-var _aka_btn: Button
-var _kuitan_btn: Button
-var _prefill_btn: Button
+var _create_hint_lbl: Label
 var _create_room_btn: Button
 
 var _waiting_root: PanelContainer
 var _wait_title_lbl: Label
 var _wait_code_lbl: Label
 var _wait_rules_lbl: Label
+var _wait_host_cfg_panel: PanelContainer
+var _wait_ps_btns: Dictionary = {}
+var _wait_mode_row: HBoxContainer
+var _wait_norm_mode_btns: Dictionary = {}
+var _wait_brawl_mode_btns: Dictionary = {}
+var _wait_diff_btns: Dictionary = {}
+var _wait_aka_btn: Button
+var _wait_kuitan_btn: Button
 var _wait_seats_box: HBoxContainer
 var _wait_char_btns: Dictionary = {}
 var _wait_skin_btn: Button
@@ -58,16 +56,8 @@ func _ready() -> void:
 	BgmManager.play_track("title", 0.4)
 	_bg_tex = _load_tex("res://assets/ui/title_bg_elegant.png")
 
-	_create_mode = Settings.normalize_match_mode(Settings.match_mode)
-	if _create_mode.begins_with("brawl_"):
-		_create_playstyle = _create_mode
-		_create_std_mode = "4p_east"
-	else:
-		_create_playstyle = "standard"
-		_create_std_mode = _create_mode
-	_create_diff = Settings.ai_difficulty
-	_create_aka = Settings.aka_dora_enabled
-	_create_kuitan = Settings.kuitan_allowed
+	var cur_mode := Settings.normalize_match_mode(Settings.match_mode)
+	_create_playstyle = "brawl" if RulesConfig.is_brawl_match_mode(cur_mode) else "normal"
 
 	_build_ui()
 	_connect_network_signals()
@@ -336,101 +326,42 @@ func _build_ui() -> void:
 	_style_line_edit(_nick_input, NeonStyle.NEON_CYAN)
 	nk_vb.add_child(_nick_input)
 
-	# Playstyle Row (Standard vs Neon Brawl modes)
+	# Playstyle Row ONLY (Normal vs Fun Brawl; detailed rules configured inside waiting room after creation)
 	var pl := Label.new(); pl.text = I18n.t("lan_playstyle_lbl"); NeonStyle.apply_label(pl, 12, NeonStyle.NEON_MAGENTA); right_vb.add_child(pl)
 	var prow := HBoxContainer.new()
-	prow.add_theme_constant_override("separation", 5)
+	prow.add_theme_constant_override("separation", 10)
 	right_vb.add_child(prow)
 	var pspecs := [
-		["standard", I18n.t("lan_play_standard"), NeonStyle.NEON_CYAN],
-		["brawl_dual_2v2", I18n.t("lan_play_dual"), NeonStyle.NEON_GREEN],
-		["brawl_duel_1v1", I18n.t("lan_play_duel"), NeonStyle.NEON_MAGENTA],
+		["normal", I18n.t("lan_play_normal"), NeonStyle.NEON_CYAN],
+		["brawl", I18n.t("lan_play_brawl"), NeonStyle.NEON_MAGENTA],
 	]
 	for pitem in pspecs:
 		var pid: String = str(pitem[0])
-		var pbtn := NeonStyle.make_button(str(pitem[1]), pitem[2], Vector2(0, 26), 11)
+		var pbtn := NeonStyle.make_button(str(pitem[1]), pitem[2], Vector2(0, 42), 14)
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_p := pid
 		pbtn.pressed.connect(func():
 			SfxManager.play("hover")
 			_create_playstyle = cap_p
-			_create_mode = _create_std_mode if cap_p == "standard" else cap_p
 			_refresh_create_controls()
 		)
 		prow.add_child(pbtn)
 		_playstyle_btns[pid] = pbtn
 
-	# Match Type (4P East / 4P South / 3P East / 3P South)
-	var ml := Label.new(); ml.text = I18n.t("rule_match_type"); NeonStyle.apply_label(ml, 12, NeonStyle.NEON_CYAN); right_vb.add_child(ml)
-	var mrow := HBoxContainer.new()
-	mrow.add_theme_constant_override("separation", 5)
-	right_vb.add_child(mrow)
-	for mid: String in ["4p_east", "4p_south", "3p_east", "3p_south"]:
-		var b := NeonStyle.make_button(I18n.t("mode_" + mid), NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap_m := mid
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			_create_playstyle = "standard"
-			_create_std_mode = cap_m
-			_create_mode = cap_m
-			_refresh_create_controls()
-		)
-		mrow.add_child(b)
-		_mode_btns[mid] = b
-
-	# AI Difficulty
-	var dl := Label.new(); dl.text = I18n.t("lan_ai_diff_lbl"); NeonStyle.apply_label(dl, 12, NeonStyle.NEON_AMBER); right_vb.add_child(dl)
-	var drow := HBoxContainer.new()
-	drow.add_theme_constant_override("separation", 5)
-	right_vb.add_child(drow)
-	for did: String in ["easy", "normal", "hard", "master"]:
-		var b := NeonStyle.make_button(I18n.t("diff_" + did), NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER, Vector2(0, 26), 11)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var cap_d := did
-		b.pressed.connect(func():
-			SfxManager.play("hover")
-			_create_diff = cap_d
-			_refresh_create_controls()
-		)
-		drow.add_child(b)
-		_diff_btns[did] = b
-
-	# Rule Toggles (Aka + Kuitan) & Prefill AI
-	var rrow := HBoxContainer.new()
-	rrow.add_theme_constant_override("separation", 6)
-	right_vb.add_child(rrow)
-	_aka_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(0, 26), 12)
-	_aka_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_aka_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_create_aka = not _create_aka
-		_refresh_create_controls()
-	)
-	rrow.add_child(_aka_btn)
-
-	_kuitan_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 26), 12)
-	_kuitan_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_kuitan_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_create_kuitan = not _create_kuitan
-		_refresh_create_controls()
-	)
-	rrow.add_child(_kuitan_btn)
-
-	_prefill_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
-	_prefill_btn.pressed.connect(func():
-		SfxManager.play("hover")
-		_create_prefill_ai = not _create_prefill_ai
-		_refresh_create_controls()
-	)
-	right_vb.add_child(_prefill_btn)
+	var hint_panel := PanelContainer.new()
+	hint_panel.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#32496e"), Color("#0d172b", 0.9), 1, 8))
+	right_vb.add_child(hint_panel)
+	_create_hint_lbl = Label.new()
+	_create_hint_lbl.text = I18n.t("lan_create_rules_hint")
+	_create_hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	NeonStyle.apply_label(_create_hint_lbl, 12, NeonStyle.TEXT_DIM)
+	hint_panel.add_child(_create_hint_lbl)
 
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right_vb.add_child(sp)
 
-	_create_room_btn = NeonStyle.make_button(I18n.t("lan_create_btn"), NeonStyle.NEON_AMBER, Vector2(0, 36), 12)
+	_create_room_btn = NeonStyle.make_button(I18n.t("lan_create_btn"), NeonStyle.NEON_AMBER, Vector2(0, 38), 12)
 	_create_room_btn.pressed.connect(_on_create_room_pressed)
 	right_vb.add_child(_create_room_btn)
 
@@ -440,27 +371,113 @@ func _build_ui() -> void:
 	_waiting_root = PanelContainer.new()
 	_waiting_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_waiting_root.visible = false
-	_waiting_root.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0c1526", 0.96), 2, 12))
+	_waiting_root.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0c1526", 0.96), 2, 8))
 	outer.add_child(_waiting_root)
 
 	var wvb := VBoxContainer.new()
-	wvb.add_theme_constant_override("separation", 10)
+	wvb.add_theme_constant_override("separation", 5)
 	_waiting_root.add_child(wvb)
 
 	var whead := HBoxContainer.new()
-	whead.add_theme_constant_override("separation", 10)
+	whead.add_theme_constant_override("separation", 8)
 	wvb.add_child(whead)
 	_wait_title_lbl = Label.new()
 	_wait_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	NeonStyle.apply_label(_wait_title_lbl, 24, NeonStyle.NEON_AMBER)
+	NeonStyle.apply_label(_wait_title_lbl, 20, NeonStyle.NEON_AMBER)
 	whead.add_child(_wait_title_lbl)
 	_wait_code_lbl = Label.new()
-	NeonStyle.apply_label(_wait_code_lbl, 24, NeonStyle.NEON_CYAN)
+	NeonStyle.apply_label(_wait_code_lbl, 20, NeonStyle.NEON_CYAN)
 	whead.add_child(_wait_code_lbl)
 
 	_wait_rules_lbl = Label.new()
 	NeonStyle.apply_label(_wait_rules_lbl, 12, NeonStyle.TEXT_DIM)
 	wvb.add_child(_wait_rules_lbl)
+
+	# Host-only live room configuration bar (playstyle, concrete mode, AI difficulty, aka/kuitan)
+	_wait_host_cfg_panel = PanelContainer.new()
+	_wait_host_cfg_panel.add_theme_stylebox_override("panel", NeonStyle.panel(Color("#2a4266"), Color("#0a1222", 0.92), 1, 6))
+	wvb.add_child(_wait_host_cfg_panel)
+	var cfg_vb := VBoxContainer.new()
+	cfg_vb.add_theme_constant_override("separation", 4)
+	_wait_host_cfg_panel.add_child(cfg_vb)
+
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 4)
+	cfg_vb.add_child(r1)
+	for ps_item in [["normal", "lan_play_normal", NeonStyle.NEON_CYAN], ["brawl", "lan_play_brawl", NeonStyle.NEON_MAGENTA]]:
+		var ps_id: String = str(ps_item[0])
+		var pb := NeonStyle.make_button(I18n.t(str(ps_item[1])), ps_item[2], Vector2(56, 22), 11)
+		var cap_ps := ps_id
+		pb.pressed.connect(func():
+			SfxManager.play("hover")
+			LanNetwork.host_update_room_rules({"playstyle": cap_ps})
+		)
+		r1.add_child(pb)
+		_wait_ps_btns[ps_id] = pb
+
+	_wait_mode_row = HBoxContainer.new()
+	_wait_mode_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wait_mode_row.add_theme_constant_override("separation", 4)
+	r1.add_child(_wait_mode_row)
+	for mid: String in ["4p_east", "4p_south", "3p_east", "3p_south"]:
+		var mb := NeonStyle.make_button(I18n.t("mode_" + mid), NeonStyle.NEON_CYAN, Vector2(0, 22), 11)
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_m := mid
+		mb.pressed.connect(func():
+			SfxManager.play("hover")
+			LanNetwork.host_update_room_rules({"mode": cap_m})
+		)
+		_wait_mode_row.add_child(mb)
+		_wait_norm_mode_btns[mid] = mb
+
+	var brawl_specs := [
+		["brawl_dual_2v2", "lan_play_dual", NeonStyle.NEON_CYAN],
+		["brawl_duel_1v1", "lan_play_duel", NeonStyle.NEON_MAGENTA],
+		["brawl_dora_fiesta", "brawl_fiesta_title", NeonStyle.NEON_AMBER],
+		["brawl_blood_battle", "brawl_blood_title", NeonStyle.NEON_CRIMSON],
+		["brawl_washizu", "brawl_washizu_title", Color("#66ffdd")],
+	]
+	for bitem in brawl_specs:
+		var bm: String = str(bitem[0])
+		var bbtn := NeonStyle.make_button(I18n.t(str(bitem[1])), bitem[2], Vector2(0, 22), 10)
+		bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_bm := bm
+		bbtn.pressed.connect(func():
+			SfxManager.play("hover")
+			LanNetwork.host_update_room_rules({"mode": cap_bm})
+		)
+		_wait_mode_row.add_child(bbtn)
+		_wait_brawl_mode_btns[bm] = bbtn
+
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 4)
+	cfg_vb.add_child(r2)
+	for did: String in ["easy", "normal", "hard", "master"]:
+		var db := NeonStyle.make_button(I18n.t("diff_" + did), NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER, Vector2(0, 22), 11)
+		db.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_d := did
+		db.pressed.connect(func():
+			SfxManager.play("hover")
+			LanNetwork.host_update_room_rules({"ai_difficulty": cap_d})
+		)
+		r2.add_child(db)
+		_wait_diff_btns[did] = db
+
+	_wait_aka_btn = NeonStyle.make_button("", NeonStyle.NEON_CRIMSON, Vector2(0, 22), 11)
+	_wait_aka_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wait_aka_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		LanNetwork.host_update_room_rules({"aka_dora": not bool(LanNetwork.room_state.get("aka_dora", true))})
+	)
+	r2.add_child(_wait_aka_btn)
+
+	_wait_kuitan_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 22), 11)
+	_wait_kuitan_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_wait_kuitan_btn.pressed.connect(func():
+		SfxManager.play("hover")
+		LanNetwork.host_update_room_rules({"kuitan": not bool(LanNetwork.room_state.get("kuitan", true))})
+	)
+	r2.add_child(_wait_kuitan_btn)
 
 	_wait_seats_box = HBoxContainer.new()
 	_wait_seats_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -479,7 +496,7 @@ func _build_ui() -> void:
 
 	var char_scroll := ScrollContainer.new()
 	char_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	char_scroll.custom_minimum_size = Vector2(0, 38)
+	char_scroll.custom_minimum_size = Vector2(0, 32)
 	char_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	char_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	char_row.add_child(char_scroll)
@@ -525,21 +542,21 @@ func _build_ui() -> void:
 	wfoot.add_theme_constant_override("separation", 12)
 	wvb.add_child(wfoot)
 
-	_wait_leave_btn = NeonStyle.make_button(I18n.t("lan_leave_room"), NeonStyle.NEON_CRIMSON, Vector2(132, 34), 12)
+	_wait_leave_btn = NeonStyle.make_button(I18n.t("lan_leave_room"), NeonStyle.NEON_CRIMSON, Vector2(132, 28), 12)
 	_wait_leave_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		LanNetwork.leave_room()
 	)
 	wfoot.add_child(_wait_leave_btn)
 
-	_wait_add_ai_btn = NeonStyle.make_button(I18n.t("lan_add_ai"), NeonStyle.NEON_CYAN, Vector2(124, 34), 12)
+	_wait_add_ai_btn = NeonStyle.make_button(I18n.t("lan_add_ai"), NeonStyle.NEON_CYAN, Vector2(124, 28), 12)
 	_wait_add_ai_btn.pressed.connect(func():
 		SfxManager.play("hover")
 		LanNetwork.host_add_ai()
 	)
 	wfoot.add_child(_wait_add_ai_btn)
 
-	_wait_start_btn = NeonStyle.make_button(I18n.t("lan_start_match"), NeonStyle.NEON_AMBER, Vector2(168, 34), 12)
+	_wait_start_btn = NeonStyle.make_button(I18n.t("lan_start_match"), NeonStyle.NEON_AMBER, Vector2(168, 28), 12)
 	_wait_start_btn.pressed.connect(func():
 		SfxManager.play("clack")
 		LanNetwork.host_start_match()
@@ -549,21 +566,8 @@ func _build_ui() -> void:
 func _refresh_create_controls() -> void:
 	for pid in _playstyle_btns.keys():
 		var pid_s: String = str(pid)
-		var p_acc: Color = NeonStyle.NEON_GREEN if pid_s == "brawl_dual_2v2" else (NeonStyle.NEON_MAGENTA if pid_s == "brawl_duel_1v1" else NeonStyle.NEON_CYAN)
-		NeonStyle.apply_button_style(_playstyle_btns[pid], p_acc if pid_s == _create_playstyle else Color("#3a4966"), 11)
-	var is_std: bool = (_create_playstyle == "standard")
-	for mid in _mode_btns.keys():
-		var active: bool = is_std and (str(mid) == _create_mode)
-		NeonStyle.apply_button_style(_mode_btns[mid], NeonStyle.NEON_CYAN if active else (Color("#3a4966") if is_std else Color("#28334a")), 12)
-	for did in _diff_btns.keys():
-		var d_acc := NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER
-		NeonStyle.apply_button_style(_diff_btns[did], d_acc if did == _create_diff else Color("#3a4966"), 11)
-	_aka_btn.text = "%s: %s" % [I18n.t("rule_aka_dora"), "ON" if _create_aka else "OFF"]
-	NeonStyle.apply_button_style(_aka_btn, NeonStyle.NEON_CRIMSON if _create_aka else Color("#3a4966"), 12)
-	_kuitan_btn.text = "%s: %s" % [I18n.t("rule_kuitan"), "ON" if _create_kuitan else "OFF"]
-	NeonStyle.apply_button_style(_kuitan_btn, NeonStyle.NEON_GREEN if _create_kuitan else Color("#3a4966"), 12)
-	_prefill_btn.text = "[%s] %s" % ["✓" if _create_prefill_ai else " ", I18n.t("lan_prefill_ai")]
-	NeonStyle.apply_button_style(_prefill_btn, NeonStyle.NEON_CYAN if _create_prefill_ai else Color("#3a4966"), 12)
+		var p_acc: Color = NeonStyle.NEON_MAGENTA if pid_s == "brawl" else NeonStyle.NEON_CYAN
+		NeonStyle.apply_button_style(_playstyle_btns[pid], p_acc if pid_s == _create_playstyle else Color("#3a4966"), 14)
 
 func _refresh_view_mode() -> void:
 	var in_r := LanNetwork.in_room
@@ -664,6 +668,36 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 		I18n.t("rule_kuitan"), "ON" if bool(state.get("kuitan", true)) else "OFF",
 	]
 
+	var cur_mode := Settings.normalize_match_mode(str(state.get("mode", "4p_east")))
+	var cur_ps := "brawl" if RulesConfig.is_brawl_match_mode(cur_mode) else "normal"
+	var cur_diff := str(state.get("ai_difficulty", "normal"))
+	var cur_aka := bool(state.get("aka_dora", true))
+	var cur_kuitan := bool(state.get("kuitan", true))
+	if _wait_host_cfg_panel != null:
+		_wait_host_cfg_panel.visible = LanNetwork.is_hosting
+		if LanNetwork.is_hosting:
+			for ps_k in _wait_ps_btns.keys():
+				var ps_acc := NeonStyle.NEON_MAGENTA if str(ps_k) == "brawl" else NeonStyle.NEON_CYAN
+				NeonStyle.apply_button_style(_wait_ps_btns[ps_k], ps_acc if str(ps_k) == cur_ps else Color("#3a4966"), 11)
+			for mid in _wait_norm_mode_btns.keys():
+				var nb: Button = _wait_norm_mode_btns[mid]
+				nb.visible = (cur_ps == "normal")
+				if nb.visible:
+					NeonStyle.apply_button_style(nb, NeonStyle.NEON_CYAN if str(mid) == cur_mode else Color("#3a4966"), 11)
+			for bmid in _wait_brawl_mode_btns.keys():
+				var bb: Button = _wait_brawl_mode_btns[bmid]
+				bb.visible = (cur_ps == "brawl")
+				if bb.visible:
+					var b_acc := NeonStyle.NEON_MAGENTA if str(bmid) == cur_mode else Color("#3a4966")
+					NeonStyle.apply_button_style(bb, b_acc, 10)
+			for did in _wait_diff_btns.keys():
+				var d_acc := NeonStyle.NEON_MAGENTA if did == "master" else NeonStyle.NEON_AMBER
+				NeonStyle.apply_button_style(_wait_diff_btns[did], d_acc if did == cur_diff else Color("#3a4966"), 11)
+			_wait_aka_btn.text = "%s: %s" % [I18n.t("rule_aka_dora"), "ON" if cur_aka else "OFF"]
+			NeonStyle.apply_button_style(_wait_aka_btn, NeonStyle.NEON_CRIMSON if cur_aka else Color("#3a4966"), 11)
+			_wait_kuitan_btn.text = "%s: %s" % [I18n.t("rule_kuitan"), "ON" if cur_kuitan else "OFF"]
+			NeonStyle.apply_button_style(_wait_kuitan_btn, NeonStyle.NEON_GREEN if cur_kuitan else Color("#3a4966"), 11)
+
 	for c in _wait_seats_box.get_children():
 		c.queue_free()
 
@@ -679,12 +713,12 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 
 		var scard := PanelContainer.new()
 		scard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		scard.add_theme_stylebox_override("panel", NeonStyle.panel(accent, Color("#101a2e", 0.94), 2 if stype == "human" else 1, 8))
+		scard.add_theme_stylebox_override("panel", NeonStyle.panel(accent, Color("#101a2e", 0.94), 2 if stype == "human" else 1, 6))
 		_wait_seats_box.add_child(scard)
 
 		var svb := VBoxContainer.new()
 		svb.alignment = BoxContainer.ALIGNMENT_CENTER
-		svb.add_theme_constant_override("separation", 6)
+		svb.add_theme_constant_override("separation", 2)
 		scard.add_child(svb)
 
 		var wlbl := Label.new()
@@ -694,7 +728,7 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 		svb.add_child(wlbl)
 
 		var av := TextureRect.new()
-		av.custom_minimum_size = Vector2(72, 72)
+		av.custom_minimum_size = Vector2(44, 44)
 		av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		av.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		av.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -761,11 +795,19 @@ func _refresh_waiting_room(state: Dictionary) -> void:
 	_wait_start_btn.visible = LanNetwork.is_hosting
 
 func _format_mode_name(raw_mode: String) -> String:
-	if raw_mode == "brawl_dual_2v2":
-		return I18n.t("lan_play_dual")
-	if raw_mode == "brawl_duel_1v1":
-		return I18n.t("lan_play_duel")
-	return I18n.t("mode_" + raw_mode)
+	match raw_mode:
+		"brawl_dual_2v2":
+			return I18n.t("lan_play_dual")
+		"brawl_duel_1v1":
+			return I18n.t("lan_play_duel")
+		"brawl_dora_fiesta":
+			return I18n.t("brawl_fiesta_title")
+		"brawl_blood_battle":
+			return I18n.t("brawl_blood_title")
+		"brawl_washizu":
+			return I18n.t("brawl_washizu_title")
+		_:
+			return I18n.t("mode_" + raw_mode)
 
 func _save_nickname() -> void:
 	Settings.player_nickname = _nick_input.text.strip_edges()
@@ -774,15 +816,17 @@ func _save_nickname() -> void:
 func _on_create_room_pressed() -> void:
 	SfxManager.play("clack")
 	_save_nickname()
+	var init_mode := "brawl_dual_2v2" if _create_playstyle == "brawl" else "4p_east"
 	LanNetwork.host_room({
 		"room_name": _room_name_input.text,
 		"nick": _nick_input.text,
 		"char_id": Settings.get_character_spec(),
-		"mode": _create_mode,
-		"ai_difficulty": _create_diff,
-		"aka_dora": _create_aka,
-		"kuitan": _create_kuitan,
-		"prefill_ai": _create_prefill_ai,
+		"playstyle": _create_playstyle,
+		"mode": init_mode,
+		"ai_difficulty": Settings.ai_difficulty,
+		"aka_dora": Settings.aka_dora_enabled,
+		"kuitan": Settings.kuitan_allowed,
+		"prefill_ai": true,
 	})
 
 func _on_direct_connect_pressed() -> void:

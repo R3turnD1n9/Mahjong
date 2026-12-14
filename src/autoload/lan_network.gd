@@ -198,7 +198,14 @@ func host_room(cfg: Dictionary) -> int:
 	_peer_to_seat.clear()
 	_peer_to_seat[1] = 0
 
-	var mode := Settings.normalize_match_mode(str(cfg.get("mode", "4p_east")))
+	var playstyle := str(cfg.get("playstyle", ""))
+	var raw_mode := str(cfg.get("mode", "4p_east"))
+	var mode := Settings.normalize_match_mode(raw_mode)
+	if playstyle == "brawl" and not RulesConfig.is_brawl_match_mode(mode):
+		mode = "brawl_dual_2v2"
+	elif playstyle == "normal" and RulesConfig.is_brawl_match_mode(mode):
+		mode = "4p_east"
+	playstyle = "brawl" if RulesConfig.is_brawl_match_mode(mode) else "normal"
 	var max_p := 2 if mode == "brawl_duel_1v1" else (3 if mode.begins_with("3p_") else 4)
 	var host_nick := str(cfg.get("nick", "")).strip_edges()
 	if host_nick == "":
@@ -245,6 +252,7 @@ func host_room(cfg: Dictionary) -> int:
 	room_state = {
 		"code": code,
 		"name": room_name,
+		"playstyle": playstyle,
 		"mode": mode,
 		"max_players": max_p,
 		"ai_difficulty": str(cfg.get("ai_difficulty", "normal")),
@@ -342,6 +350,67 @@ func change_my_character(char_id: String) -> void:
 			_broadcast_room_state()
 	elif is_client:
 		_rpc_update_character.rpc_id(1, char_id)
+
+func host_update_room_rules(updates: Dictionary) -> void:
+	if not is_hosting or not in_room or match_in_progress:
+		return
+	var cur_mode := Settings.normalize_match_mode(str(room_state.get("mode", "4p_east")))
+	var next_mode := cur_mode
+	if updates.has("playstyle"):
+		var next_ps := str(updates["playstyle"])
+		if next_ps == "brawl" and not RulesConfig.is_brawl_match_mode(next_mode):
+			next_mode = "brawl_dual_2v2"
+		elif next_ps == "normal" and RulesConfig.is_brawl_match_mode(next_mode):
+			next_mode = "4p_east"
+	if updates.has("mode"):
+		next_mode = Settings.normalize_match_mode(str(updates["mode"]))
+	var next_ps := "brawl" if RulesConfig.is_brawl_match_mode(next_mode) else "normal"
+	var new_max_p := 2 if next_mode == "brawl_duel_1v1" else (3 if next_mode.begins_with("3p_") else 4)
+
+	var seats: Array = (room_state.get("seats", []) as Array).duplicate(true)
+	var human_count := 0
+	for s in seats:
+		if str(s.get("type", "")) == "human":
+			human_count += 1
+	if human_count > new_max_p:
+		status_message.emit(I18n.t("lan_err_too_many_humans"), true)
+		return
+
+	if new_max_p < seats.size():
+		# Move any connected humans seated past new_max_p into open AI/empty slots < new_max_p
+		for hi in range(new_max_p, seats.size()):
+			var hseat: Dictionary = seats[hi]
+			if str(hseat.get("type", "")) != "human":
+				continue
+			for dst in range(1, new_max_p):
+				if str(seats[dst].get("type", "")) != "human":
+					seats[dst] = hseat
+					_peer_to_seat[int(hseat.get("peer_id", 0))] = dst
+					break
+		seats.resize(new_max_p)
+	elif new_max_p > seats.size():
+		while seats.size() < new_max_p:
+			var cid := _pick_unused_char_id(seats)
+			var prof := CharacterRegistry.resolve_character(cid)
+			seats.append({
+				"type": "ai",
+				"peer_id": 0,
+				"name": prof.get_display_name() if prof != null else "AI",
+				"char_id": cid,
+				"ready": true,
+			})
+
+	room_state["playstyle"] = next_ps
+	room_state["mode"] = next_mode
+	room_state["max_players"] = new_max_p
+	room_state["seats"] = seats
+	if updates.has("ai_difficulty"):
+		room_state["ai_difficulty"] = str(updates["ai_difficulty"])
+	if updates.has("aka_dora"):
+		room_state["aka_dora"] = bool(updates["aka_dora"])
+	if updates.has("kuitan"):
+		room_state["kuitan"] = bool(updates["kuitan"])
+	_broadcast_room_state()
 
 func host_start_match() -> void:
 	if not is_hosting or not in_room or match_in_progress:
@@ -519,6 +588,15 @@ func _rpc_update_character(char_id: String) -> void:
 @rpc("authority", "call_local", "reliable")
 func _rpc_sync_room(state: Dictionary) -> void:
 	room_state = state
+	if is_client and multiplayer.multiplayer_peer != null:
+		var my_pid := multiplayer.get_unique_id()
+		var s_arr: Array = state.get("seats", [])
+		for si in range(s_arr.size()):
+			var sd: Dictionary = s_arr[si]
+			if str(sd.get("type", "")) == "human" and int(sd.get("peer_id", 0)) == my_pid:
+				_my_seat = si
+				_peer_to_seat[my_pid] = si
+				break
 	room_state_changed.emit(room_state)
 
 @rpc("authority", "call_local", "reliable")
@@ -531,7 +609,7 @@ func _rpc_match_starting(final_room: Dictionary) -> void:
 	var rm_mode := str(final_room.get("mode", "4p_east"))
 	GameSession.is_training_mode = false
 	GameSession.match_mode = rm_mode
-	GameSession.brawl_mode = "dual_2v2" if rm_mode == "brawl_dual_2v2" else ("duel_1v1" if rm_mode == "brawl_duel_1v1" else "")
+	GameSession.brawl_mode = RulesConfig.brawl_key_from_match_mode(rm_mode)
 	GameSession.ai_difficulty = str(final_room.get("ai_difficulty", "normal"))
 	GameSession.aka_dora_enabled = bool(final_room.get("aka_dora", true))
 	GameSession.kuitan_allowed = bool(final_room.get("kuitan", true))

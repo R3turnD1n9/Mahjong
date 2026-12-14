@@ -78,6 +78,24 @@ func _ready() -> void:
 	_init_dynamic_rain()
 	_build_ui()
 	_refresh_texts()
+	call_deferred("_prewarm_assets")
+
+func _prewarm_assets() -> void:
+	if DisplayServer.get_name().to_lower().contains("headless"):
+		return
+	var tier := "master" if Settings.ai_difficulty == "master" else "hard"
+	var mode := Settings.normalize_match_mode(Settings.match_mode)
+	if mode.begins_with("3p_"):
+		NnAi3P.preload_async(tier)
+	else:
+		NnAi4P.preload_async(tier)
+	var style := Settings.table_style
+	if style == "pixel":
+		ResourceLoader.load_threaded_request("res://assets/ui/match/table_felt_pixel.png")
+		ResourceLoader.load_threaded_request("res://assets/ui/match/table_wood_pixel.png")
+	else:
+		ResourceLoader.load_threaded_request("res://assets/ui/match/table_felt_hd.png")
+		ResourceLoader.load_threaded_request("res://assets/ui/match/table_wood_hd.png")
 
 func _exit_tree() -> void:
 	if Settings != null and Settings.tile_back_color_changed.is_connected(_refresh_emblem_tiles):

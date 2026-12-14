@@ -151,6 +151,146 @@ func mark_boot_ok() -> void:
 		state["boot_attempts"] = 0
 		_write_state(state)
 
+static func _is_loopback_url(url: String) -> bool:
+	var s := url.strip_edges().to_lower()
+	var scheme_idx := s.find("://")
+	if scheme_idx != -1:
+		s = s.substr(scheme_idx + 3)
+	var slash_idx := s.find("/")
+	if slash_idx != -1:
+		s = s.substr(0, slash_idx)
+	var at_idx := s.rfind("@")
+	if at_idx != -1:
+		s = s.substr(at_idx + 1)
+	if s.begins_with("["):
+		var close_idx := s.find("]")
+		if close_idx != -1:
+			s = s.substr(1, close_idx - 1)
+	else:
+		var colon_idx := s.rfind(":")
+		if colon_idx != -1:
+			s = s.substr(0, colon_idx)
+	return s == "127.0.0.1" or s == "localhost" or s == "::1" or s == "0.0.0.0"
+
+static func _parse_proxy_endpoint(raw: String, prefer_https: bool = true) -> Dictionary:
+	var txt := raw.strip_edges()
+	if txt == "":
+		return {}
+	var candidate := ""
+	if ";" in txt or "=" in txt:
+		var entries: Dictionary = {}
+		for part in txt.split(";", false):
+			var seg := part.strip_edges()
+			var eq := seg.find("=")
+			if eq != -1:
+				var k := seg.substr(0, eq).strip_edges().to_lower()
+				var v := seg.substr(eq + 1).strip_edges()
+				if k != "" and v != "":
+					entries[k] = v
+			elif not entries.has("default"):
+				entries["default"] = seg
+		var order := ["https", "http", "default"] if prefer_https else ["http", "https", "default"]
+		for k in order:
+			if entries.has(k):
+				candidate = str(entries[k])
+				break
+	else:
+		candidate = txt
+	candidate = candidate.strip_edges()
+	if candidate == "" or candidate.to_lower().begins_with("socks"):
+		return {}
+	var scheme_idx := candidate.find("://")
+	if scheme_idx != -1:
+		var scheme := candidate.substr(0, scheme_idx).to_lower()
+		if scheme.begins_with("socks"):
+			return {}
+		candidate = candidate.substr(scheme_idx + 3)
+	var slash_idx := candidate.find("/")
+	if slash_idx != -1:
+		candidate = candidate.substr(0, slash_idx)
+	var at_idx := candidate.rfind("@")
+	if at_idx != -1:
+		candidate = candidate.substr(at_idx + 1)
+	var colon_idx := candidate.rfind(":")
+	if colon_idx <= 0:
+		return {}
+	var host := candidate.substr(0, colon_idx).strip_edges()
+	if host.begins_with("[") and host.ends_with("]"):
+		host = host.substr(1, host.length() - 2)
+	var port_str := candidate.substr(colon_idx + 1).strip_edges()
+	if host == "" or not port_str.is_valid_int():
+		return {}
+	var port := int(port_str)
+	if port <= 0 or port > 65535:
+		return {}
+	return {"host": host, "port": port}
+
+static func _detect_system_proxy(prefer_https: bool = true) -> Dictionary:
+	var env_keys := (
+		["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"]
+		if prefer_https
+		else ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"]
+	)
+	for k: String in env_keys:
+		var val := OS.get_environment(k).strip_edges()
+		if val != "":
+			var ep := _parse_proxy_endpoint(val, prefer_https)
+			if not ep.is_empty():
+				return ep
+	if OS.get_name() == "Windows":
+		var out: Array = []
+		var rc := OS.execute("reg.exe", [
+			"query",
+			"HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
+		], out, false)
+		if rc == OK and not out.is_empty():
+			var reg_txt := str(out[0])
+			var enabled := false
+			var server_raw := ""
+			for line in reg_txt.split("\n"):
+				var s := line.strip_edges()
+				if s.begins_with("ProxyEnable"):
+					enabled = s.ends_with("0x1") or s.ends_with(" 1") or s.ends_with("\t1")
+				elif s.begins_with("ProxyServer"):
+					var parts := s.split("REG_SZ", false, 1)
+					if parts.size() == 2:
+						server_raw = parts[1].strip_edges()
+			if enabled and server_raw != "":
+				return _parse_proxy_endpoint(server_raw, prefer_https)
+	return {}
+
+static func _format_http_result(result: int) -> String:
+	match result:
+		HTTPRequest.RESULT_TIMEOUT:
+			return "timeout (err 13)"
+		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:
+			return "TLS error (err 5)"
+		HTTPRequest.RESULT_CANT_CONNECT:
+			return "cant connect (err 2)"
+		HTTPRequest.RESULT_CANT_RESOLVE:
+			return "DNS error (err 3)"
+		HTTPRequest.RESULT_CONNECTION_ERROR:
+			return "connection error (err 4)"
+		_:
+			return "network %d" % result
+
+func _apply_proxy_for_url(url: String) -> void:
+	if _http == null:
+		return
+	if _is_loopback_url(url):
+		_http.set_http_proxy("", -1)
+		_http.set_https_proxy("", -1)
+		return
+	var ep := _detect_system_proxy(url.begins_with("https://"))
+	if ep.is_empty():
+		_http.set_http_proxy("", -1)
+		_http.set_https_proxy("", -1)
+	else:
+		var host := str(ep["host"])
+		var port := int(ep["port"])
+		_http.set_http_proxy(host, port)
+		_http.set_https_proxy(host, port)
+
 func check_for_updates() -> void:
 	if status == "checking" or status == "downloading":
 		return
@@ -161,8 +301,9 @@ func check_for_updates() -> void:
 	last_error_kind = ""
 	status_changed.emit()
 
+	_apply_proxy_for_url(_manifest_url)
 	_req_mode = "manifest"
-	_http.timeout = 15.0
+	_http.timeout = 20.0
 	_http.download_file = ""
 	var err := _http.request(_manifest_url, PackedStringArray(["User-Agent: NeonMahjongParlor/" + current_version]))
 	if err != OK:
@@ -194,6 +335,7 @@ func start_update() -> void:
 		last_error_kind = ""
 		status_changed.emit()
 
+		_apply_proxy_for_url(patch_url)
 		_req_mode = "download"
 		_http.timeout = 0.0
 		_http.download_file = _download_tmp
@@ -292,7 +434,7 @@ func _handle_manifest_response(result: int, response_code: int, body: PackedByte
 	if result != HTTPRequest.RESULT_SUCCESS:
 		status = "error"
 		last_error_kind = "check"
-		status_detail = "network %d" % result
+		status_detail = _format_http_result(result)
 		status_changed.emit()
 		return
 	if response_code != 200:
@@ -331,7 +473,7 @@ func _handle_download_response(result: int, response_code: int) -> void:
 		_remove_file(_download_tmp)
 		status = "error"
 		last_error_kind = "download"
-		status_detail = "network %d" % result
+		status_detail = _format_http_result(result)
 		status_changed.emit()
 		return
 	if response_code != 200:

@@ -31,6 +31,31 @@ var _compass_arrows: Array[Label] = []
 var _compass_active_bars: Array[ColorRect] = []
 var _compass_riichi_sticks: Array[MeshInstance3D] = []
 
+const PREBAKED_FELT_TEX: Texture2D = preload("res://assets/ui/match/table_felt_hd.png")
+const PREBAKED_WOOD_TEX: Texture2D = preload("res://assets/ui/match/table_wood_hd.png")
+
+static var _shared_tile_mesh: ArrayMesh = null
+static var _shared_hl_collar_mesh: ArrayMesh = null
+static var _shared_shadow_quad: QuadMesh = null
+static var _shared_shadow_mat: ShaderMaterial = null
+static var _shared_hl_collar_mat: StandardMaterial3D = null
+static var _shared_mat_ivory: StandardMaterial3D = null
+static var _shared_mat_ivory_tsumogiri: StandardMaterial3D = null
+static var _shared_mat_ivory_last: StandardMaterial3D = null
+static var _shared_mat_ivory_last_tsumogiri: StandardMaterial3D = null
+static var _shared_felt_mesh: ArrayMesh = null
+static var _shared_felt_mat: StandardMaterial3D = null
+static var _shared_wood_mesh: ArrayMesh = null
+static var _shared_wood_mat: StandardMaterial3D = null
+static var _shared_neon_mesh: ArrayMesh = null
+static var _shared_floor_mesh: BoxMesh = null
+static var _shared_floor_mat: StandardMaterial3D = null
+static var _shared_side_tex_cache: Dictionary = {}
+static var _shared_face_mat_cache: Dictionary = {}
+static var _shared_face_last_mat_cache: Dictionary = {}
+static var _shared_face_tsumo_mat_cache: Dictionary = {}
+static var _shared_face_last_tsumo_mat_cache: Dictionary = {}
+
 var _river_root: Node3D
 var _meld_root: Node3D
 var _opp_hand_root: Node3D
@@ -84,8 +109,12 @@ func _ready() -> void:
 	_viewport.add_child(_world)
 
 	_init_shared_materials()
-	_tile_mesh = _build_tile_block_mesh(TILE_W, TILE_H, TILE_D)
-	_hl_collar_mesh = _build_highlight_collar_mesh(TILE_W + 0.06, TILE_D + 0.06, 0.042)
+	if _shared_tile_mesh == null:
+		_shared_tile_mesh = _build_tile_block_mesh(TILE_W, TILE_H, TILE_D)
+	if _shared_hl_collar_mesh == null:
+		_shared_hl_collar_mesh = _build_highlight_collar_mesh(TILE_W + 0.06, TILE_D + 0.06, 0.042)
+	_tile_mesh = _shared_tile_mesh
+	_hl_collar_mesh = _shared_hl_collar_mesh
 
 	_build_environment_and_camera()
 	_build_table_geometry()
@@ -112,7 +141,7 @@ func _apply_tile_back_color(color_id: String = "") -> void:
 	if _mat_jade_side != null:
 		var side_c := TileAtlas.get_3d_side_color(color_id)
 		_mat_jade_side.albedo_color = Color.WHITE
-		_mat_jade_side.albedo_texture = _build_side_hd_tex(
+		_mat_jade_side.albedo_texture = _get_side_hd_tex(
 			side_c, side_c.lightened(0.14), side_c.darkened(0.28), false, true
 		)
 	if _mat_jade_back != null:
@@ -143,6 +172,14 @@ func _process(delta: float) -> void:
 		else:
 			var p := 0.96 + 0.08 * sin(_anim_time * 2.0)
 			_neon_tube_mat.albedo_color = Color(p, p, p)
+
+func _get_side_hd_tex(base_col: Color, top_col: Color, bot_col: Color, rim_top: bool, rim_bot: bool) -> ImageTexture:
+	var key := "%s|%s|%s|%s|%s" % [base_col.to_html(false), top_col.to_html(false), bot_col.to_html(false), rim_top, rim_bot]
+	if _shared_side_tex_cache.has(key):
+		return _shared_side_tex_cache[key]
+	var tex := _build_side_hd_tex(base_col, top_col, bot_col, rim_top, rim_bot)
+	_shared_side_tex_cache[key] = tex
+	return tex
 
 func _build_side_hd_tex(base_col: Color, top_col: Color, bot_col: Color, rim_top: bool, rim_bot: bool) -> ImageTexture:
 	# Smooth 256x48 HD sidewall texture with soft dark AO crevices at the 4 rounded corners
@@ -182,23 +219,31 @@ func _build_side_hd_tex(base_col: Color, top_col: Color, bot_col: Color, rim_top
 	return ImageTexture.create_from_image(im)
 
 func _init_shared_materials() -> void:
-	_mat_ivory = StandardMaterial3D.new()
-	_mat_ivory.albedo_color = Color.WHITE
-	_mat_ivory.albedo_texture = _build_side_hd_tex(
-		Color("#e5dcc5"), Color("#f8f2e2"), Color("#cfc2a4"), true, false
-	)
-	_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_mat_ivory.roughness = 0.56
-	_mat_ivory.metallic = 0.02
+	if _shared_mat_ivory == null:
+		_shared_mat_ivory = StandardMaterial3D.new()
+		_shared_mat_ivory.albedo_color = Color.WHITE
+		_shared_mat_ivory.albedo_texture = _get_side_hd_tex(
+			Color("#e5dcc5"), Color("#f8f2e2"), Color("#cfc2a4"), true, false
+		)
+		_shared_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_shared_mat_ivory.roughness = 0.56
+		_shared_mat_ivory.metallic = 0.02
+	_mat_ivory = _shared_mat_ivory
 
-	_mat_ivory_tsumogiri = _make_ivory_variant(Color(0.66, 0.69, 0.74))
-	_mat_ivory_last = _make_ivory_variant(Color(1.0, 0.84, 0.34), Color(0.45, 0.30, 0.03), 0.45)
-	_mat_ivory_last_tsumogiri = _make_ivory_variant(Color(0.74, 0.63, 0.28), Color(0.24, 0.16, 0.02), 0.35)
+	if _shared_mat_ivory_tsumogiri == null:
+		_shared_mat_ivory_tsumogiri = _make_ivory_variant(Color(0.66, 0.69, 0.74))
+	if _shared_mat_ivory_last == null:
+		_shared_mat_ivory_last = _make_ivory_variant(Color(1.0, 0.84, 0.34), Color(0.45, 0.30, 0.03), 0.45)
+	if _shared_mat_ivory_last_tsumogiri == null:
+		_shared_mat_ivory_last_tsumogiri = _make_ivory_variant(Color(0.74, 0.63, 0.28), Color(0.24, 0.16, 0.02), 0.35)
+	_mat_ivory_tsumogiri = _shared_mat_ivory_tsumogiri
+	_mat_ivory_last = _shared_mat_ivory_last
+	_mat_ivory_last_tsumogiri = _shared_mat_ivory_last_tsumogiri
 
 	_mat_jade_side = StandardMaterial3D.new()
 	var side_c := TileAtlas.get_3d_side_color()
 	_mat_jade_side.albedo_color = Color.WHITE
-	_mat_jade_side.albedo_texture = _build_side_hd_tex(
+	_mat_jade_side.albedo_texture = _get_side_hd_tex(
 		side_c, side_c.lightened(0.14), side_c.darkened(0.28), false, true
 	)
 	_mat_jade_side.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -211,8 +256,9 @@ func _init_shared_materials() -> void:
 	_mat_jade_back.roughness = 0.32 if Settings.tile_back_color == "jade_ginkgo" else 0.48
 	_mat_jade_back.metallic = 0.16 if Settings.tile_back_color == "jade_ginkgo" else 0.05
 
-	var sh := Shader.new()
-	sh.code = """
+	if _shared_shadow_mat == null:
+		var sh := Shader.new()
+		sh.code = """
 shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_disabled;
 uniform float blur_w = 0.055;
@@ -235,19 +281,24 @@ void fragment() {
 	ALPHA = falloff * falloff * max_alpha;
 }
 """
-	_mat_shadow = ShaderMaterial.new()
-	_mat_shadow.shader = sh
-	_mat_shadow.render_priority = -1
+		_shared_shadow_mat = ShaderMaterial.new()
+		_shared_shadow_mat.shader = sh
+		_shared_shadow_mat.render_priority = -1
+	_mat_shadow = _shared_shadow_mat
 
-	_shadow_unit_quad = QuadMesh.new()
-	_shadow_unit_quad.size = Vector2(1.0, 1.0)
+	if _shared_shadow_quad == null:
+		_shared_shadow_quad = QuadMesh.new()
+		_shared_shadow_quad.size = Vector2(1.0, 1.0)
+	_shadow_unit_quad = _shared_shadow_quad
 
-	_mat_hl_collar = StandardMaterial3D.new()
-	_mat_hl_collar.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_hl_collar.albedo_color = Color("#ffffff")
-	_mat_hl_collar.emission_enabled = true
-	_mat_hl_collar.emission = Color("#ffffff")
-	_mat_hl_collar.emission_energy_multiplier = 1.15
+	if _shared_hl_collar_mat == null:
+		_shared_hl_collar_mat = StandardMaterial3D.new()
+		_shared_hl_collar_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_shared_hl_collar_mat.albedo_color = Color("#ffffff")
+		_shared_hl_collar_mat.emission_enabled = true
+		_shared_hl_collar_mat.emission = Color("#ffffff")
+		_shared_hl_collar_mat.emission_energy_multiplier = 1.15
+	_mat_hl_collar = _shared_hl_collar_mat
 
 func _make_ivory_variant(albedo: Color, emit_col: Color = Color.BLACK, emit_energy: float = 0.0) -> StandardMaterial3D:
 	var m := _mat_ivory.duplicate() as StandardMaterial3D
@@ -260,13 +311,13 @@ func _make_ivory_variant(albedo: Color, emit_col: Color = Color.BLACK, emit_ener
 	return m
 
 func _get_face_mat(code: String, is_last: bool = false, is_tsumogiri: bool = false) -> StandardMaterial3D:
-	var cache: Dictionary = _face_mat_cache
+	var cache: Dictionary = _shared_face_mat_cache
 	if is_last and is_tsumogiri:
-		cache = _face_last_tsumo_mat_cache
+		cache = _shared_face_last_tsumo_mat_cache
 	elif is_last:
-		cache = _face_last_mat_cache
+		cache = _shared_face_last_mat_cache
 	elif is_tsumogiri:
-		cache = _face_tsumo_mat_cache
+		cache = _shared_face_tsumo_mat_cache
 	if cache.has(code):
 		return cache[code]
 
@@ -487,138 +538,144 @@ func _build_wood_hd_texture() -> ImageTexture:
 	return ImageTexture.create_from_image(im)
 
 func _build_rounded_wood_frame() -> void:
-	var h_in := TABLE_FELT_HALF
-	var c_in := TABLE_FELT_CHAMFER
-	var r_in := TABLE_FELT_RADIUS
-	var c_mid := c_in + WOOD_CREST_OFFSET * (2.0 - 1.41421356)
-	var h_mid := h_in + WOOD_CREST_OFFSET
-	var r_mid := r_in + WOOD_CREST_OFFSET
-	var c_out := c_in + WOOD_OUTER_OFFSET * (2.0 - 1.41421356)
-	var h_out := h_in + WOOD_OUTER_OFFSET
-	var r_out := r_in + WOOD_OUTER_OFFSET
+	if _shared_wood_mesh == null:
+		var h_in := TABLE_FELT_HALF
+		var c_in := TABLE_FELT_CHAMFER
+		var r_in := TABLE_FELT_RADIUS
+		var c_mid := c_in + WOOD_CREST_OFFSET * (2.0 - 1.41421356)
+		var h_mid := h_in + WOOD_CREST_OFFSET
+		var r_mid := r_in + WOOD_CREST_OFFSET
+		var c_out := c_in + WOOD_OUTER_OFFSET * (2.0 - 1.41421356)
+		var h_out := h_in + WOOD_OUTER_OFFSET
+		var r_out := r_in + WOOD_OUTER_OFFSET
 
-	var inner_pts := _build_rounded_octagon_points(h_in, c_in, r_in, 16)
-	var mid_pts := _build_rounded_octagon_points(h_mid, c_mid, r_mid, 16)
-	var outer_pts := _build_rounded_octagon_points(h_out, c_out, r_out, 16)
-	var n := inner_pts.size()
+		var inner_pts := _build_rounded_octagon_points(h_in, c_in, r_in, 16)
+		var mid_pts := _build_rounded_octagon_points(h_mid, c_mid, r_mid, 16)
+		var outer_pts := _build_rounded_octagon_points(h_out, c_out, r_out, 16)
+		var n := inner_pts.size()
 
-	var mesh := ArrayMesh.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mesh := ArrayMesh.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var y_felt := 0.0
-	var y_inner := 0.25
-	var y_crest := 0.34
-	var y_outer := 0.20
-	var y_bot := -0.26
+		var y_felt := 0.0
+		var y_inner := 0.25
+		var y_crest := 0.34
+		var y_outer := 0.20
+		var y_bot := -0.26
 
-	var arc_u := 0.0
-	for i in range(n):
-		var j := (i + 1) % n
-		var pi0 := inner_pts[i]; var pi1 := inner_pts[j]
-		var pm0 := mid_pts[i];   var pm1 := mid_pts[j]
-		var po0 := outer_pts[i]; var po1 := outer_pts[j]
+		var arc_u := 0.0
+		for i in range(n):
+			var j := (i + 1) % n
+			var pi0 := inner_pts[i]; var pi1 := inner_pts[j]
+			var pm0 := mid_pts[i];   var pm1 := mid_pts[j]
+			var po0 := outer_pts[i]; var po1 := outer_pts[j]
 
-		var seg_len := pm0.distance_to(pm1)
-		var u0 := arc_u * 0.12
-		arc_u += seg_len
-		var u1 := arc_u * 0.12
+			var seg_len := pm0.distance_to(pm1)
+			var u0 := arc_u * 0.12
+			arc_u += seg_len
+			var u1 := arc_u * 0.12
 
-		var ci_w0 := _wood_depth_tint(pi0, h_out, true)
-		var ci_w1 := _wood_depth_tint(pi1, h_out, true)
-		var ci0 := _wood_depth_tint(pi0, h_out, false)
-		var ci1 := _wood_depth_tint(pi1, h_out, false)
-		var cm0 := _wood_depth_tint(pm0, h_out, false)
-		var cm1 := _wood_depth_tint(pm1, h_out, false)
-		var co0 := _wood_depth_tint(po0, h_out, false)
-		var co1 := _wood_depth_tint(po1, h_out, false)
+			var ci_w0 := _wood_depth_tint(pi0, h_out, true)
+			var ci_w1 := _wood_depth_tint(pi1, h_out, true)
+			var ci0 := _wood_depth_tint(pi0, h_out, false)
+			var ci1 := _wood_depth_tint(pi1, h_out, false)
+			var cm0 := _wood_depth_tint(pm0, h_out, false)
+			var cm1 := _wood_depth_tint(pm1, h_out, false)
+			var co0 := _wood_depth_tint(po0, h_out, false)
+			var co1 := _wood_depth_tint(po1, h_out, false)
 
-		_add_uv_color_quad(
-			st,
-			Vector3(pi0.x, y_felt, pi0.y), Vector3(pi1.x, y_felt, pi1.y),
-			Vector3(pi1.x, y_inner, pi1.y), Vector3(pi0.x, y_inner, pi0.y),
-			Vector2(u0, 0.02), Vector2(u1, 0.02), Vector2(u1, 0.21), Vector2(u0, 0.21),
-			ci_w0, ci_w1, ci_w1, ci_w0
-		)
-		_add_uv_color_quad(
-			st,
-			Vector3(pi0.x, y_inner, pi0.y), Vector3(pi1.x, y_inner, pi1.y),
-			Vector3(pm1.x, y_crest, pm1.y), Vector3(pm0.x, y_crest, pm0.y),
-			Vector2(u0, 0.21), Vector2(u1, 0.21), Vector2(u1, 0.36), Vector2(u0, 0.36),
-			ci0, ci1, cm1, cm0
-		)
-		_add_uv_color_quad(
-			st,
-			Vector3(pm0.x, y_crest, pm0.y), Vector3(pm1.x, y_crest, pm1.y),
-			Vector3(po1.x, y_outer, po1.y), Vector3(po0.x, y_outer, po0.y),
-			Vector2(u0, 0.36), Vector2(u1, 0.36), Vector2(u1, 0.78), Vector2(u0, 0.78),
-			cm0, cm1, co1, co0
-		)
-		_add_uv_color_quad(
-			st,
-			Vector3(po0.x, y_outer, po0.y), Vector3(po1.x, y_outer, po1.y),
-			Vector3(po1.x, y_bot, po1.y), Vector3(po0.x, y_bot, po0.y),
-			Vector2(u0, 0.78), Vector2(u1, 0.78), Vector2(u1, 1.0), Vector2(u0, 1.0),
-			co0, co1, co1, co0
-		)
+			_add_uv_color_quad(
+				st,
+				Vector3(pi0.x, y_felt, pi0.y), Vector3(pi1.x, y_felt, pi1.y),
+				Vector3(pi1.x, y_inner, pi1.y), Vector3(pi0.x, y_inner, pi0.y),
+				Vector2(u0, 0.02), Vector2(u1, 0.02), Vector2(u1, 0.21), Vector2(u0, 0.21),
+				ci_w0, ci_w1, ci_w1, ci_w0
+			)
+			_add_uv_color_quad(
+				st,
+				Vector3(pi0.x, y_inner, pi0.y), Vector3(pi1.x, y_inner, pi1.y),
+				Vector3(pm1.x, y_crest, pm1.y), Vector3(pm0.x, y_crest, pm0.y),
+				Vector2(u0, 0.21), Vector2(u1, 0.21), Vector2(u1, 0.36), Vector2(u0, 0.36),
+				ci0, ci1, cm1, cm0
+			)
+			_add_uv_color_quad(
+				st,
+				Vector3(pm0.x, y_crest, pm0.y), Vector3(pm1.x, y_crest, pm1.y),
+				Vector3(po1.x, y_outer, po1.y), Vector3(po0.x, y_outer, po0.y),
+				Vector2(u0, 0.36), Vector2(u1, 0.36), Vector2(u1, 0.78), Vector2(u0, 0.78),
+				cm0, cm1, co1, co0
+			)
+			_add_uv_color_quad(
+				st,
+				Vector3(po0.x, y_outer, po0.y), Vector3(po1.x, y_outer, po1.y),
+				Vector3(po1.x, y_bot, po1.y), Vector3(po0.x, y_bot, po0.y),
+				Vector2(u0, 0.78), Vector2(u1, 0.78), Vector2(u1, 1.0), Vector2(u0, 1.0),
+				co0, co1, co1, co0
+			)
 
-	st.generate_normals()
-	st.commit(mesh)
+		st.generate_normals()
+		st.commit(mesh)
+		_shared_wood_mesh = mesh
 
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = _build_wood_hd_texture()
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _shared_wood_mat == null:
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = PREBAKED_WOOD_TEX
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		mat.vertex_color_use_as_albedo = true
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_shared_wood_mat = mat
 
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
+	mi.mesh = _shared_wood_mesh
+	mi.material_override = _shared_wood_mat
 	_world.add_child(mi)
 
 func _build_rounded_neon_tube() -> void:
-	var h_in := TABLE_FELT_HALF - 0.022
-	var c_in := TABLE_FELT_CHAMFER - 0.022 * (2.0 - 1.41421356)
-	var r_in := TABLE_FELT_RADIUS - 0.022
-	var h_out := TABLE_FELT_HALF + 0.016
-	var c_out := TABLE_FELT_CHAMFER + 0.016 * (2.0 - 1.41421356)
-	var r_out := TABLE_FELT_RADIUS + 0.016
+	if _shared_neon_mesh == null:
+		var h_in := TABLE_FELT_HALF - 0.022
+		var c_in := TABLE_FELT_CHAMFER - 0.022 * (2.0 - 1.41421356)
+		var r_in := TABLE_FELT_RADIUS - 0.022
+		var h_out := TABLE_FELT_HALF + 0.016
+		var c_out := TABLE_FELT_CHAMFER + 0.016 * (2.0 - 1.41421356)
+		var r_out := TABLE_FELT_RADIUS + 0.016
 
-	var p_in := _build_rounded_octagon_points(h_in, c_in, r_in, 16)
-	var p_out := _build_rounded_octagon_points(h_out, c_out, r_out, 16)
-	var n := p_in.size()
+		var p_in := _build_rounded_octagon_points(h_in, c_in, r_in, 16)
+		var p_out := _build_rounded_octagon_points(h_out, c_out, r_out, 16)
+		var n := p_in.size()
 
-	var mesh := ArrayMesh.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var mesh := ArrayMesh.new()
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	var y0 := 0.015
-	var y1 := 0.045
+		var y0 := 0.015
+		var y1 := 0.045
 
-	for i in range(n):
-		var j := (i + 1) % n
-		var pi0 := p_in[i]; var pi1 := p_in[j]
-		if pi0.y > 5.05 and pi1.y > 5.05:
-			continue
-		var po0 := p_out[i]; var po1 := p_out[j]
-		var c0 := _neon_gradient_color(pi0, h_out)
-		var c1 := _neon_gradient_color(pi1, h_out)
+		for i in range(n):
+			var j := (i + 1) % n
+			var pi0 := p_in[i]; var pi1 := p_in[j]
+			if pi0.y > 5.05 and pi1.y > 5.05:
+				continue
+			var po0 := p_out[i]; var po1 := p_out[j]
+			var c0 := _neon_gradient_color(pi0, h_out)
+			var c1 := _neon_gradient_color(pi1, h_out)
 
-		var pm0 := pi0.lerp(po0, 0.5)
-		var pm1 := pi1.lerp(po1, 0.5)
-		var core := Color("#d6ffff")
-		_add_colored_quad(st, Vector3(pi0.x, y1, pi0.y), Vector3(pi1.x, y1, pi1.y), Vector3(pm1.x, y1, pm1.y), Vector3(pm0.x, y1, pm0.y), c0, c1, core, core)
-		_add_colored_quad(st, Vector3(pm0.x, y1, pm0.y), Vector3(pm1.x, y1, pm1.y), Vector3(po1.x, y1, po1.y), Vector3(po0.x, y1, po0.y), core, core, c1, c0)
-		_add_colored_quad(
-			st,
-			Vector3(pi0.x, y0, pi0.y), Vector3(pi1.x, y0, pi1.y),
-			Vector3(pi1.x, y1, pi1.y), Vector3(pi0.x, y1, pi0.y),
-			c0 * 0.85, c1 * 0.85, c1, c0
-		)
+			var pm0 := pi0.lerp(po0, 0.5)
+			var pm1 := pi1.lerp(po1, 0.5)
+			var core := Color("#d6ffff")
+			_add_colored_quad(st, Vector3(pi0.x, y1, pi0.y), Vector3(pi1.x, y1, pi1.y), Vector3(pm1.x, y1, pm1.y), Vector3(pm0.x, y1, pm0.y), c0, c1, core, core)
+			_add_colored_quad(st, Vector3(pm0.x, y1, pm0.y), Vector3(pm1.x, y1, pm1.y), Vector3(po1.x, y1, po1.y), Vector3(po0.x, y1, po0.y), core, core, c1, c0)
+			_add_colored_quad(
+				st,
+				Vector3(pi0.x, y0, pi0.y), Vector3(pi1.x, y0, pi1.y),
+				Vector3(pi1.x, y1, pi1.y), Vector3(pi0.x, y1, pi0.y),
+				c0 * 0.85, c1 * 0.85, c1, c0
+			)
 
-	st.generate_normals()
-	st.commit(mesh)
+		st.generate_normals()
+		st.commit(mesh)
+		_shared_neon_mesh = mesh
 
 	_neon_tube_mat = StandardMaterial3D.new()
 	_neon_tube_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -627,7 +684,7 @@ func _build_rounded_neon_tube() -> void:
 	_neon_tube_mat.albedo_color = Color(1.0, 1.0, 1.0)
 
 	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
+	mi.mesh = _shared_neon_mesh
 	mi.material_override = _neon_tube_mat
 	_world.add_child(mi)
 
@@ -657,117 +714,38 @@ func _add_uv_color_quad(
 	st.set_color(c2); st.set_uv(uv2); st.add_vertex(v2)
 
 func _build_table_geometry() -> void:
-	# 1. Smooth 768x768 HD Art Deco octagonal emerald felt with etched seams & corner motifs.
-	var h_felt := TABLE_FELT_HALF + WOOD_CREST_OFFSET
-	var c_felt := TABLE_FELT_CHAMFER + WOOD_CREST_OFFSET * (2.0 - 1.41421356)
-	var r_felt := TABLE_FELT_RADIUS + WOOD_CREST_OFFSET
+	# 1. Pre-baked 768x768 HD Art Deco octagonal emerald felt + cached 3D felt mesh
+	if _shared_felt_mesh == null:
+		var h_felt := TABLE_FELT_HALF + WOOD_CREST_OFFSET
+		var c_felt := TABLE_FELT_CHAMFER + WOOD_CREST_OFFSET * (2.0 - 1.41421356)
+		var r_felt := TABLE_FELT_RADIUS + WOOD_CREST_OFFSET
+		var felt_pts := _build_rounded_octagon_points(h_felt, c_felt, r_felt, 16)
+		var fn := felt_pts.size()
+		var felt_mesh := ArrayMesh.new()
+		var st_f := SurfaceTool.new()
+		st_f.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st_f.set_normal(Vector3.UP)
+		var span := h_felt * 2.0
+		for i in range(fn):
+			var j := (i + 1) % fn
+			var p0 := felt_pts[i]
+			var p1 := felt_pts[j]
+			st_f.set_uv(Vector2(0.5, 0.5)); st_f.add_vertex(Vector3(0.0, 0.0, 0.0))
+			st_f.set_uv(Vector2(p0.x / span + 0.5, p0.y / span + 0.5)); st_f.add_vertex(Vector3(p0.x, 0.0, p0.y))
+			st_f.set_uv(Vector2(p1.x / span + 0.5, p1.y / span + 0.5)); st_f.add_vertex(Vector3(p1.x, 0.0, p1.y))
+		st_f.commit(felt_mesh)
+		_shared_felt_mesh = felt_mesh
 
-	var sz := 768
-	var felt_img := Image.create(sz, sz, false, Image.FORMAT_RGB8)
-	var felt_pal: Array[Color] = [
-		Color("#042e29"), # 0: contact shadow emerald
-		Color("#064839"), # 1: deep outer emerald
-		Color("#075642"), # 2: dark jade
-		Color("#086449"), # 3: mid jade
-		Color("#107455"), # 4: lit jade
-		Color("#177b59"), # 5: center parlor highlight
-	]
-	var texel_w := (h_felt * 2.0) / float(sz)
-	var lift_span := 2.68
-	var lift_in := 3.54
-	var lift_out := 4.08
-	var lift_rects: Array[Rect2] = [
-		Rect2(-lift_span, -lift_out, lift_span * 2.0, lift_out - lift_in),
-		Rect2(-lift_span, lift_in, lift_span * 2.0, lift_out - lift_in),
-		Rect2(-lift_out, -lift_span, lift_out - lift_in, lift_span * 2.0),
-		Rect2(lift_in, -lift_span, lift_out - lift_in, lift_span * 2.0),
-	]
+	if _shared_felt_mat == null:
+		var felt_mat := StandardMaterial3D.new()
+		felt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		felt_mat.albedo_texture = PREBAKED_FELT_TEX
+		felt_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_shared_felt_mat = felt_mat
 
-	for py in range(sz):
-		var wz := ((float(py) + 0.5) / float(sz) * 2.0 - 1.0) * h_felt
-		for px in range(sz):
-			var wx := ((float(px) + 0.5) / float(sz) * 2.0 - 1.0) * h_felt
-			var rad := sqrt(wx * wx + wz * wz) / TABLE_FELT_HALF
-			var weave := 0.025 if (((px + py) & 1) == 0) else -0.025
-
-			var d_wall := _octagon_sdf(wx, wz, TABLE_FELT_HALF, TABLE_FELT_CHAMFER, TABLE_FELT_RADIUS)
-			var shade_val := (1.0 - clampf(rad / 1.08, 0.0, 1.0)) * 3.5 + 1.0 + weave
-			if d_wall > -0.34:
-				var rim_t := clampf((-d_wall) / 0.34, 0.0, 1.0)
-				shade_val -= (1.0 - rim_t) * 1.85
-			var tone := clampf(shade_val, 0.0, 5.0)
-			var idx := int(floorf(tone))
-			var col: Color = felt_pal[idx].lerp(felt_pal[mini(idx + 1, 5)], tone - float(idx))
-
-			var d_inlay := _octagon_sdf(wx, wz, 4.86, 0.48, 0.28)
-			var is_seam := absf(d_inlay) <= texel_w * 0.70
-			if not is_seam:
-				for lr: Rect2 in lift_rects:
-					var in_x := (wx >= lr.position.x - texel_w * 0.7) and (wx <= lr.end.x + texel_w * 0.7)
-					var in_z := (wz >= lr.position.y - texel_w * 0.7) and (wz <= lr.end.y + texel_w * 0.7)
-					if in_x and in_z:
-						if absf(wx - lr.position.x) <= texel_w * 0.70 or absf(wx - lr.end.x) <= texel_w * 0.70 or absf(wz - lr.position.y) <= texel_w * 0.70 or absf(wz - lr.end.y) <= texel_w * 0.70:
-							is_seam = true
-							break
-			if not is_seam:
-				var ax := absf(wx)
-				var az := absf(wz)
-				if ax >= 1.15 and ax <= 4.78 and absf(ax - az) <= texel_w * 0.60:
-					col = col.lerp(Color("#92b89b"), 0.085)
-
-			if is_seam:
-				col = col.lerp(Color("#81b58b"), 0.28)
-			var ax2 := absf(wx)
-			var az2 := absf(wz)
-			var corner_line := (absf(ax2 - 4.45) < texel_w * 0.75 and az2 >= 3.95 and az2 <= 4.45) or (absf(az2 - 4.45) < texel_w * 0.75 and ax2 >= 3.95 and ax2 <= 4.45)
-			var inner_corner := (absf(ax2 - 4.32) < texel_w * 0.75 and az2 >= 4.12 and az2 <= 4.32) or (absf(az2 - 4.32) < texel_w * 0.75 and ax2 >= 4.12 and ax2 <= 4.32)
-			if corner_line or inner_corner:
-				col = col.lerp(Color("#9ad5a0"), 0.48)
-			var mx := absf(ax2 - 4.10)
-			var mz := absf(az2 - 4.10)
-			var petal := (absf(mx - 0.075) + mz <= 0.055) or (absf(mz - 0.075) + mx <= 0.055)
-			if petal:
-				col = col.lerp(Color("#a4d8a5"), 0.48)
-
-			if wz <= 5.15 and d_wall <= 0.025 and d_wall > -0.48:
-				var glow_t := clampf(1.0 + d_wall / 0.48, 0.0, 1.0)
-				var neon_c := _neon_gradient_color(Vector2(wx, wz), TABLE_FELT_HALF)
-				col = col.lerp(neon_c, glow_t * glow_t * 0.28)
-
-			var front_gap := wz - COMPASS_HALF
-			if front_gap >= 0.0 and front_gap < 0.34 and absf(wx) < 0.76:
-				var halo := 1.0 - front_gap / 0.34
-				var side_fade := 1.0 - smoothstep(0.38, 0.76, absf(wx))
-				col = col.lerp(Color("#28e7d3"), halo * halo * side_fade * 0.17)
-			felt_img.set_pixel(px, py, col)
-
-	felt_img.generate_mipmaps()
-	var felt_tex := ImageTexture.create_from_image(felt_img)
-
-	# 2. Smooth 16-segment octagonal 3D felt mesh
-	var felt_pts := _build_rounded_octagon_points(h_felt, c_felt, r_felt, 16)
-	var fn := felt_pts.size()
-	var felt_mesh := ArrayMesh.new()
-	var st_f := SurfaceTool.new()
-	st_f.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st_f.set_normal(Vector3.UP)
-	var span := h_felt * 2.0
-	for i in range(fn):
-		var j := (i + 1) % fn
-		var p0 := felt_pts[i]
-		var p1 := felt_pts[j]
-		st_f.set_uv(Vector2(0.5, 0.5)); st_f.add_vertex(Vector3(0.0, 0.0, 0.0))
-		st_f.set_uv(Vector2(p0.x / span + 0.5, p0.y / span + 0.5)); st_f.add_vertex(Vector3(p0.x, 0.0, p0.y))
-		st_f.set_uv(Vector2(p1.x / span + 0.5, p1.y / span + 0.5)); st_f.add_vertex(Vector3(p1.x, 0.0, p1.y))
-	st_f.commit(felt_mesh)
-
-	var felt_mat := StandardMaterial3D.new()
-	felt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	felt_mat.albedo_texture = felt_tex
-	felt_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var felt_inst := MeshInstance3D.new()
-	felt_inst.mesh = felt_mesh
-	felt_inst.material_override = felt_mat
+	felt_inst.mesh = _shared_felt_mesh
+	felt_inst.material_override = _shared_felt_mat
 	felt_inst.position = Vector3.ZERO
 	_world.add_child(felt_inst)
 
@@ -775,15 +753,19 @@ func _build_table_geometry() -> void:
 	_build_rounded_neon_tube()
 
 	# 3. Parlor floor outside the octagonal table matching Art Deco backdrop
-	var floor_m := BoxMesh.new()
-	floor_m.size = Vector3(32.0, 0.1, 32.0)
-	var floor_mat := StandardMaterial3D.new()
-	floor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	floor_mat.albedo_color = Color("#1b1424")
-	floor_mat.roughness = 0.96
+	if _shared_floor_mesh == null:
+		var fm := BoxMesh.new()
+		fm.size = Vector3(32.0, 0.1, 32.0)
+		_shared_floor_mesh = fm
+	if _shared_floor_mat == null:
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = Color("#1b1424")
+		fmat.roughness = 0.96
+		_shared_floor_mat = fmat
 	var floor_mi := MeshInstance3D.new()
-	floor_mi.mesh = floor_m
-	floor_mi.material_override = floor_mat
+	floor_mi.mesh = _shared_floor_mesh
+	floor_mi.material_override = _shared_floor_mat
 	floor_mi.position = Vector3(0.0, -0.45, 0.0)
 	_world.add_child(floor_mi)
 
@@ -1286,16 +1268,23 @@ func _rebuild_opponent_hands(counts: Array, pcount: int, opp_hands: Array = [], 
 		var open_ids: Array = opp_hands[vs] if vs < opp_hands.size() and typeof(opp_hands[vs]) == TYPE_ARRAY else []
 		if not open_ids.is_empty():
 			var ordered: Array[int] = []
-			var has_drawn: bool = drawn_vs == vs and drawn_tid >= 0 and open_ids.has(drawn_tid)
+			var has_drawn: bool = false
 			var skipped_d := false
-			for tid in open_ids:
-				var ti := int(tid)
-				if has_drawn and ti == drawn_tid and not skipped_d:
-					skipped_d = true
-					continue
-				ordered.append(ti)
-			if has_drawn and skipped_d:
-				ordered.append(drawn_tid)
+			if drawn_vs == vs and drawn_tid == -2 and not open_ids.is_empty():
+				for tid in open_ids:
+					ordered.append(int(tid))
+				has_drawn = true
+				skipped_d = true
+			else:
+				has_drawn = drawn_vs == vs and drawn_tid >= 0 and open_ids.has(drawn_tid)
+				for tid in open_ids:
+					var ti := int(tid)
+					if has_drawn and ti == drawn_tid and not skipped_d:
+						skipped_d = true
+						continue
+					ordered.append(ti)
+				if has_drawn and skipped_d:
+					ordered.append(drawn_tid)
 			var total_w := float(ordered.size() - 1) * open_step + (open_gap if (has_drawn and skipped_d and ordered.size() > 1) else 0.0)
 			var half_span := total_w * 0.5
 			var sh_w := total_w + TILE_W * 0.90 * 1.04
@@ -1320,17 +1309,21 @@ func _rebuild_opponent_hands(counts: Array, pcount: int, opp_hands: Array = [], 
 				else:
 					pos = Vector3(4.66, open_y, -along)
 					rot = Vector3(0.0, 90.0, 0.0)
-				var code := MahjongTile.code_of(tid, aka)
+				var is_concealed := (tid < 0)
+				if is_concealed:
+					rot.z = 180.0
+				var code := "back" if is_concealed else MahjongTile.code_of(tid, aka)
 				var mi := _spawn_tile_3d(_opp_hand_root, code, pos, rot, false, false, open_scale)
-				_highlightable_tiles.append({
-					"mesh": mi,
-					"tile_type": tid >> 2,
-					"code": code,
-					"base_y": open_y,
-					"rot_y": rot.y,
-					"scale": open_scale,
-					"is_last": false,
-				})
+				if not is_concealed:
+					_highlightable_tiles.append({
+						"mesh": mi,
+						"tile_type": tid >> 2,
+						"code": code,
+						"base_y": open_y,
+						"rot_y": rot.y,
+						"scale": open_scale,
+						"is_last": false,
+					})
 			continue
 
 		var cnt: int = int(counts[vs]) if vs < counts.size() else 0

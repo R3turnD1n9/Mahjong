@@ -68,7 +68,7 @@ func sync_from_settings_for_brawl(mode_key: String, ally_cid: String = "", foe_c
 	brawl_mode = mode_key
 	brawl_ally_char_id = ally_cid
 	brawl_foe_char_id = foe_cid
-	match_mode = "brawl_dual_2v2" if mode_key == "dual_2v2" else "brawl_duel_1v1"
+	match_mode = RulesConfig.match_mode_from_brawl_key(mode_key)
 
 func build_rules_config() -> RulesConfig:
 	var cfg := RulesConfig.from_mode(match_mode)
@@ -79,7 +79,7 @@ func build_rules_config() -> RulesConfig:
 func get_player_count() -> int:
 	if brawl_mode == "duel_1v1":
 		return 2
-	if brawl_mode == "dual_2v2":
+	if not brawl_mode.is_empty():
 		return 4
 	return 3 if match_mode.begins_with("3p_") else 4
 

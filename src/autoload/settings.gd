@@ -11,10 +11,12 @@ signal color_contrast_changed(value: float)
 const CFG_PATH := "user://settings.cfg"
 const TILE_BACK_COLORS: Array[String] = ["green", "blue", "yellow", "pink", "purple", "red", "jade_ginkgo"]
 const TABLE_STYLES: Array[String] = ["pixel", "hd"]
+const FPS_LIMITS: Array[int] = [30, 60, 120, 0]
 const MJAI_SEAT_MODES: Array[String] = ["all", "top", "right"]
 
 var fullscreen: bool = false
 var was_maximized: bool = true
+var fps_limit: int = 0
 var locale: String = "zh_CN"
 var helper_enabled: bool = true
 var sound_enabled: bool = true
@@ -58,10 +60,15 @@ var mjai_timeout_sec: float = 5.0
 func _ready() -> void:
 	load_settings()
 	I18n.set_locale(locale)
+	apply_fps_limit()
 	if not DisplayServer.get_name().to_lower().contains("headless"):
 		apply_display()
 		_ensure_contrast_overlay()
 		_apply_contrast_shader()
+
+func _exit_tree() -> void:
+	NnAi4P.shutdown_async()
+	NnAi3P.shutdown_async()
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -69,6 +76,8 @@ func load_settings() -> void:
 		return
 	fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 	was_maximized = bool(cfg.get_value("display", "was_maximized", true))
+	var raw_fps: int = int(cfg.get_value("display", "fps_limit", 0))
+	fps_limit = raw_fps if raw_fps in FPS_LIMITS else 0
 	locale = str(cfg.get_value("general", "locale", "zh_CN"))
 	helper_enabled = bool(cfg.get_value("gameplay", "helper_enabled", true))
 	sound_enabled = bool(cfg.get_value("audio", "sound_enabled", true))
@@ -115,6 +124,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "was_maximized", was_maximized)
+	cfg.set_value("display", "fps_limit", fps_limit)
 	cfg.set_value("general", "locale", I18n.current_locale)
 	cfg.set_value("gameplay", "helper_enabled", helper_enabled)
 	cfg.set_value("audio", "sound_enabled", sound_enabled)
@@ -163,9 +173,23 @@ static func normalize_match_mode(raw: String) -> String:
 		"3p_single": return "3p_single"
 		"brawl_dual_2v2": return "brawl_dual_2v2"
 		"brawl_duel_1v1": return "brawl_duel_1v1"
+		"brawl_dora_fiesta": return "brawl_dora_fiesta"
+		"brawl_blood_battle": return "brawl_blood_battle"
+		"brawl_washizu": return "brawl_washizu"
 		_: return "4p_east"
 
+func apply_fps_limit() -> void:
+	Engine.max_fps = fps_limit if fps_limit in FPS_LIMITS else 0
+
+func set_fps_limit(limit: int) -> void:
+	if limit not in FPS_LIMITS:
+		return
+	fps_limit = limit
+	apply_fps_limit()
+	save_settings()
+
 func apply_display() -> void:
+	apply_fps_limit()
 	var root_win := get_tree().root
 	if root_win == null:
 		return

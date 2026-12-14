@@ -32,6 +32,7 @@ var _client_furiten: bool = false
 var _client_riichi_furiten: bool = false
 var _client_visible_counts34: Array[int] = []
 var _client_final_standings: Array[Dictionary] = []
+var _client_washizu_turn_drawn_tid: int = -1
 
 # Interaction state
 var _riichi_arm_mode: bool = false
@@ -334,7 +335,6 @@ func _build_scene_tree() -> void:
 	_result_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_AMBER, Color("#0e1526", 0.98), 2, 12))
 	_result_overlay.add_child(_result_panel)
 
-	_build_settings_overlay()
 	_mjai_bridge = MjaiBridge.new()
 	add_child(_mjai_bridge)
 
@@ -535,7 +535,12 @@ func _build_settings_overlay() -> void:
 	)
 	add_child(_settings_overlay)
 
+func _ensure_settings_overlay() -> void:
+	if _settings_overlay == null or not is_instance_valid(_settings_overlay):
+		_build_settings_overlay()
+
 func _open_settings_overlay() -> void:
+	_ensure_settings_overlay()
 	_settings_overlay.open_modal()
 
 func _process(delta: float) -> void:
@@ -715,6 +720,11 @@ func _step_game_loop() -> void:
 					_refresh_all()
 					return
 
+		if _handle_blood_win_if_any():
+			_refresh_all()
+			_schedule_next_step(1.05)
+			return
+
 		if engine.phase == MatchEngine.Phase.ROUND_OVER and str(engine.last_round_result.get("type", "")) == "ron":
 			var winners: Array = engine.last_round_result.get("winners", [])
 			if not winners.is_empty():
@@ -726,11 +736,30 @@ func _step_game_loop() -> void:
 		_refresh_all()
 		_schedule_next_step(0.32)
 
+func _handle_blood_win_if_any() -> bool:
+	var bw := engine.consume_blood_win()
+	if bw.is_empty():
+		return false
+	var wtype := str(bw.get("win_type", "ron"))
+	var seats_won: Array = bw.get("seats", [int(bw.get("seat", 0))])
+	if not seats_won.is_empty():
+		_announce_win_fx(int(seats_won[0]), wtype)
+	for ws_v in seats_won:
+		var ws := int(ws_v)
+		var w_order := 1
+		for bi in range(engine.brawl_round_wins.size()):
+			if int(engine.brawl_round_wins[bi].get("seat", -1)) == ws:
+				w_order = bi + 1
+				break
+		_show_bubble(ws, I18n.t("brawl_blood_won_banner", {"idx": w_order}))
+	return true
+
 func _perform_ai_self_action(seat: int, act: Dictionary) -> void:
 	match act["action"]:
 		"tsumo":
 			engine.do_tsumo(seat)
-			_announce_win_fx(seat, "tsumo")
+			if not _handle_blood_win_if_any():
+				_announce_win_fx(seat, "tsumo")
 			_refresh_all()
 			_schedule_next_step(1.05)
 		"ankan":
@@ -847,7 +876,8 @@ func _announce_win_fx(seat: int, wtype: String) -> void:
 	var rank_badge := ""
 	var is_grand := false
 	var is_yakuman := false
-	for w in rres.get("winners", []):
+	var winners_list: Array = rres.get("winners", []) if not rres.is_empty() else engine.brawl_round_wins
+	for w in winners_list:
 		if int(w["seat"]) == seat:
 			var lk := str(w["eval"].get("limit_key", ""))
 			if lk != "":
@@ -967,12 +997,15 @@ func _sync_table_3d() -> void:
 	var melds_v: Array = [[], [], [], []]
 
 	var pcount := engine.player_count
+	var washizu_drawn_vs := -1
+	var washizu_drawn_tid := -1
 	for s in range(pcount):
 		var vs := _logical_to_visual_seat(s)
 		scores_v[vs] = engine.team_scores[engine.rules.team_of(s)] if engine.rules.is_dual_2v2() else engine.scores[s]
 		riichi_v[vs] = engine.is_riichi[s]
 		counts_v[vs] = engine.hands[s].size()
 		var reveal_this := (_is_training_mode and _training_reveal_hands and s != _local_seat) or (engine.rules.is_teammate(s, _local_seat))
+		var blood_won := engine.rules.is_blood_battle() and s < engine.brawl_won_seats.size() and engine.brawl_won_seats[s] and s != _local_seat
 		if reveal_this:
 			var oh: Array[int] = []
 			for htid in engine.hands[s]:
@@ -985,6 +1018,48 @@ func _sync_table_3d() -> void:
 			else:
 				MahjongTile.sort_ids(oh)
 			opp_hands_v[vs] = oh
+		elif blood_won:
+			var won_hand: Array[int] = []
+			for rw in engine.brawl_round_wins:
+				if int(rw.get("seat", -1)) == s:
+					for htid in rw.get("hand", []):
+						won_hand.append(int(htid))
+					break
+			if won_hand.is_empty():
+				for htid in engine.hands[s]:
+					won_hand.append(int(htid))
+			MahjongTile.sort_ids(won_hand)
+			counts_v[vs] = won_hand.size()
+			opp_hands_v[vs] = won_hand
+		elif engine.rules.is_washizu() and s != _local_seat:
+			if _is_lan_client:
+				var wh_c: Array[int] = []
+				for htid in engine.hands[s]:
+					wh_c.append(int(htid))
+				opp_hands_v[vs] = wh_c
+				if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == s:
+					washizu_drawn_vs = vs
+					washizu_drawn_tid = _client_washizu_turn_drawn_tid
+			else:
+				var dt_w := engine.drawn_tile_id if (engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == s) else -1
+				var wpool: Array[int] = []
+				var skipped_w := false
+				for htid in engine.hands[s]:
+					var ti := int(htid)
+					if dt_w >= 0 and ti == dt_w and not skipped_w:
+						skipped_w = true
+						continue
+					wpool.append(ti)
+				MahjongTile.sort_ids(wpool)
+				var wh: Array[int] = []
+				for ti in wpool:
+					wh.append(ti if RulesConfig.is_glass_tile(ti) else -1)
+				if dt_w >= 0 and skipped_w:
+					var w_is_glass := RulesConfig.is_glass_tile(dt_w)
+					wh.append(dt_w if w_is_glass else -1)
+					washizu_drawn_vs = vs
+					washizu_drawn_tid = dt_w if w_is_glass else -2
+				opp_hands_v[vs] = wh
 		discards_v[vs] = engine.discards[s]
 		var formatted_melds: Array = []
 		for m in engine.melds[s]:
@@ -1005,6 +1080,9 @@ func _sync_table_3d() -> void:
 	if reveal_drawn and engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat != _local_seat:
 		drawn_vs = _logical_to_visual_seat(engine.turn_seat)
 		drawn_tid_3d = engine.drawn_tile_id
+	elif washizu_drawn_vs >= 0:
+		drawn_vs = washizu_drawn_vs
+		drawn_tid_3d = washizu_drawn_tid
 	var last_vs := _logical_to_visual_seat(engine.last_discard_seat) if engine.last_discard_seat >= 0 else -1
 	_table_3d.sync_from_state({
 		"player_count": pcount,
@@ -1160,7 +1238,10 @@ func _refresh_player_hand() -> void:
 		var btn := TextureButton.new()
 		btn.texture_normal = TileAtlas.get_hand_tex(tid, engine.rules.aka_dora_enabled)
 		btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		btn.modulate = Color(1.06, 1.055, 1.045)
+		if engine.rules.is_washizu():
+			btn.modulate = Color(0.84, 0.98, 1.08) if RulesConfig.is_glass_tile(tid) else Color(1.08, 1.05, 0.98)
+		else:
+			btn.modulate = Color(1.06, 1.055, 1.045)
 		btn.position = Vector2(x, base_y)
 		btn.size = Vector2(44, 62)
 		btn.focus_mode = Control.FOCUS_NONE
@@ -1171,7 +1252,10 @@ func _refresh_player_hand() -> void:
 		mat.set_shader_parameter("is_dora", is_dora)
 
 		var clickable := false
-		if is_my_turn:
+		var local_won := engine.rules.is_blood_battle() and _local_seat < engine.brawl_won_seats.size() and engine.brawl_won_seats[_local_seat]
+		if local_won:
+			mat.set_shader_parameter("is_dimmed", true)
+		elif is_my_turn:
 			if _riichi_arm_mode:
 				clickable = tid in riichi_list
 				mat.set_shader_parameter("is_riichi_choice", clickable)
@@ -2041,7 +2125,8 @@ func _apply_authoritative_self_action(seat: int, act: Dictionary) -> void:
 	match kind:
 		"tsumo":
 			if engine.do_tsumo(seat):
-				_announce_win_fx(seat, "tsumo")
+				if not _handle_blood_win_if_any():
+					_announce_win_fx(seat, "tsumo")
 				_refresh_all()
 				_schedule_next_step(1.05)
 		"ankan":
@@ -2071,6 +2156,10 @@ func _apply_authoritative_claim(seat: int, claim: Dictionary) -> void:
 		_push_undo_snapshot()
 	var ctype := str(claim.get("type", "skip"))
 	if not engine.submit_claim(seat, claim):
+		return
+	if _handle_blood_win_if_any():
+		_refresh_all()
+		_schedule_next_step(1.05)
 		return
 	if ctype == "ron" and engine.phase == MatchEngine.Phase.ROUND_OVER:
 		_announce_win_fx(seat, "ron")
@@ -2118,6 +2207,31 @@ func _build_sanitized_snapshot_for_seat(seat: int) -> Dictionary:
 	var my_turn := (engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == seat)
 	var has_claim := (engine.phase == MatchEngine.Phase.WAIT_CLAIMS and (seat in engine.pending_claim_seats) and not engine.submitted_claims.has(seat))
 	var reveal_res := (engine.phase == MatchEngine.Phase.ROUND_OVER or engine.phase == MatchEngine.Phase.MATCH_OVER)
+	var washizu_hands: Array = []
+	var washizu_turn_drawn_tid := -1
+	if engine.rules.is_washizu():
+		for ws in range(engine.player_count):
+			if ws == seat:
+				washizu_hands.append([])
+				continue
+			var dt_ws := engine.drawn_tile_id if (engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == ws) else -1
+			var pool_w: Array[int] = []
+			var skipped_w := false
+			for htid in engine.hands[ws]:
+				var ti := int(htid)
+				if dt_ws >= 0 and ti == dt_ws and not skipped_w:
+					skipped_w = true
+					continue
+				pool_w.append(ti)
+			MahjongTile.sort_ids(pool_w)
+			var masked: Array[int] = []
+			for ti in pool_w:
+				masked.append(ti if RulesConfig.is_glass_tile(ti) else -1)
+			if dt_ws >= 0 and skipped_w:
+				var dt_glass := RulesConfig.is_glass_tile(dt_ws)
+				masked.append(dt_ws if dt_glass else -1)
+				washizu_turn_drawn_tid = dt_ws if dt_glass else -2
+			washizu_hands.append(masked)
 	return {
 		"player_count": engine.player_count,
 		"match_mode": engine.rules.match_mode,
@@ -2153,6 +2267,10 @@ func _build_sanitized_snapshot_for_seat(seat: int) -> Dictionary:
 		"final_standings": engine.get_final_standings() if engine.phase == MatchEngine.Phase.MATCH_OVER else [],
 		"brawl_mode": engine.rules.brawl_mode,
 		"brawl_pot": engine.brawl_pot,
+		"brawl_won_seats": engine.brawl_won_seats.duplicate(),
+		"brawl_round_wins": engine.brawl_round_wins.duplicate(true),
+		"washizu_hands": washizu_hands,
+		"washizu_turn_drawn_tid": washizu_turn_drawn_tid,
 		"team_scores": engine.team_scores.duplicate(),
 		"dual_swap_used": engine.dual_swap_used.duplicate(),
 		"duel_stage": engine.duel_stage,
@@ -2220,6 +2338,13 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	engine.kitas = snap.get("kitas", [])
 
 	engine.brawl_pot = int(snap.get("brawl_pot", 100000))
+	engine.brawl_won_seats.clear()
+	for bws in snap.get("brawl_won_seats", []):
+		engine.brawl_won_seats.append(bool(bws))
+	while engine.brawl_won_seats.size() < pcount:
+		engine.brawl_won_seats.append(false)
+	engine.brawl_round_wins = (snap.get("brawl_round_wins", []) as Array).duplicate(true)
+	_client_washizu_turn_drawn_tid = int(snap.get("washizu_turn_drawn_tid", -1))
 	engine.team_scores.clear()
 	for ts in snap.get("team_scores", [50000, 50000]):
 		engine.team_scores.append(int(ts))
@@ -2244,6 +2369,7 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 	# Populate own real hand, ally hand in 2v2, & opaque placeholder counts for opponents
 	var ally_s: int = int(snap.get("ally_seat", -1))
 	var ally_h: Array = snap.get("ally_hand", [])
+	var washizu_h: Array = snap.get("washizu_hands", [])
 	var hcounts: Array = snap.get("hand_counts", [])
 	engine.hands = []
 	for s in range(pcount):
@@ -2257,6 +2383,11 @@ func _on_net_snapshot_received(snap: Dictionary) -> void:
 			for tid in ally_h:
 				ah.append(int(tid))
 			engine.hands.append(ah)
+		elif engine.rules.is_washizu() and s < washizu_h.size() and typeof(washizu_h[s]) == TYPE_ARRAY and not (washizu_h[s] as Array).is_empty():
+			var wh_arr: Array[int] = []
+			for tid in washizu_h[s]:
+				wh_arr.append(int(tid))
+			engine.hands.append(wh_arr)
 		else:
 			var dummy: Array[int] = []
 			dummy.resize(int(hcounts[s]) if s < hcounts.size() else 13)
@@ -3234,7 +3365,15 @@ func _build_brawl_ui() -> void:
 func _refresh_brawl_hud() -> void:
 	if _brawl_hud == null or not is_instance_valid(_brawl_hud):
 		return
-	var hud_border := NeonStyle.NEON_CYAN if engine.rules.is_dual_2v2() else NeonStyle.NEON_MAGENTA
+	var hud_border := NeonStyle.NEON_CYAN
+	if engine.rules.is_duel_1v1():
+		hud_border = NeonStyle.NEON_MAGENTA
+	elif engine.rules.is_dora_fiesta():
+		hud_border = NeonStyle.NEON_AMBER
+	elif engine.rules.is_blood_battle():
+		hud_border = NeonStyle.NEON_CRIMSON
+	elif engine.rules.is_washizu():
+		hud_border = Color("#66ffdd")
 	_brawl_hud.add_theme_stylebox_override("panel", NeonStyle.panel(hud_border, Color("#0a1224", 0.92), 2, 6))
 	if engine.rules.is_dual_2v2():
 		var my_team := engine.rules.team_of(_local_seat)
@@ -3265,6 +3404,21 @@ func _refresh_brawl_hud() -> void:
 		else:
 			_brawl_status_lbl.text = I18n.t("brawl_stage_a")
 			_brawl_action_btn.visible = false
+	elif engine.rules.is_dora_fiesta():
+		_brawl_blue_lbl.visible = false
+		_brawl_red_lbl.visible = false
+		_brawl_status_lbl.text = I18n.t("brawl_hud_fiesta")
+		_brawl_action_btn.visible = false
+	elif engine.rules.is_blood_battle():
+		_brawl_blue_lbl.visible = false
+		_brawl_red_lbl.visible = false
+		_brawl_status_lbl.text = I18n.t("brawl_hud_blood", {"n": engine._active_seat_count()})
+		_brawl_action_btn.visible = false
+	elif engine.rules.is_washizu():
+		_brawl_blue_lbl.visible = false
+		_brawl_red_lbl.visible = false
+		_brawl_status_lbl.text = I18n.t("brawl_hud_washizu")
+		_brawl_action_btn.visible = false
 
 func _open_dual_swap_modal() -> void:
 	if not engine.can_dual_swap(_local_seat) or _brawl_modal_overlay == null:

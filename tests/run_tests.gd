@@ -962,6 +962,80 @@ func _test_brawl_and_shouminkan_fixes() -> void:
 	eng1.phase = MatchEngine.Phase.ROUND_OVER
 	_assert_true(not eng1.advance_next_round(), "1v1 duel ends once 100,000 pot reaches 0")
 
+	# 4. Dora Fiesta: 5 open Dora at start & 2x Dora/Ura han multiplier
+	var eng_f := MatchEngine.new()
+	eng_f.start_match(RulesConfig.from_mode("brawl_dora_fiesta"), 8080)
+	_assert_true(eng_f.rules.is_dora_fiesta(), "Dora Fiesta rule flag active")
+	_assert_eq(eng_f.dora_count, 5, "Dora Fiesta starts round with 5 open Dora")
+	_assert_eq(eng_f.get_dora_indicators().size(), 5, "Dora Fiesta exposes 5 dora indicators")
+	var hand_dora := MahjongTile.parse_hand_notation("123m456p789s111z22z")
+	var wt_dora := hand_dora[13]
+	var eval_1x := HandEval.evaluate(hand_dora, [], wt_dora, {
+		"is_tsumo": true, "is_riichi": false, "round_wind": 0, "seat_wind": 0,
+		"dora_indicators": [30 * 4], "ura_dora_indicators": [], "dora_multiplier": 1,
+		"aka_dora_enabled": true, "kuitan_allowed": true,
+	}) # Indicator 30 (North 4z) -> Dora 27 (East 1z), giving 3 Dora in 111z
+	var eval_2x := HandEval.evaluate(hand_dora, [], wt_dora, {
+		"is_tsumo": true, "is_riichi": false, "round_wind": 0, "seat_wind": 0,
+		"dora_indicators": [30 * 4], "ura_dora_indicators": [], "dora_multiplier": 2,
+		"aka_dora_enabled": true, "kuitan_allowed": true,
+	})
+	_assert_eq(int(eval_2x["han"]) - int(eval_1x["han"]), 3, "Dora Fiesta 2x multiplier doubles 3 Ton Dora to 6 han (+3 net)")
+
+	# 5. Blood Battle: mid-round wins continue until <= 1 active player; won players exempt from payments
+	var eng_b := MatchEngine.new()
+	eng_b.start_match(RulesConfig.from_mode("brawl_blood_battle"), 8181)
+	eng_b.hands[0] = MahjongTile.parse_hand_notation("123m456p789s11122z")
+	eng_b.melds[0] = []
+	var draw_2z_0 := int(eng_b.hands[0][13])
+	eng_b.turn_seat = 0
+	eng_b.drawn_tile_id = draw_2z_0
+	eng_b.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng_b.do_tsumo(0), "Blood Battle 1st winner Tsumo succeeds")
+	_assert_true(eng_b.brawl_won_seats[0], "Seat 0 marked won in Blood Battle")
+	_assert_eq(eng_b._active_seat_count(), 3, "3 active players remain after 1st win")
+	_assert_eq(eng_b.phase, MatchEngine.Phase.WAIT_SELF_ACTION, "Blood Battle round continues after 1st win")
+	_assert_true(eng_b.turn_seat != 0, "Won player skipped cleanly on next turn")
+	var score0_after_w1 := eng_b.scores[0]
+	var bw1 := eng_b.consume_blood_win()
+	_assert_eq(int(bw1.get("seat", -1)), 0, "consume_blood_win returns Seat 0 event")
+
+	eng_b.hands[1] = MahjongTile.parse_hand_notation("123m456p789s11133z")
+	eng_b.melds[1] = []
+	var draw_3z_1 := int(eng_b.hands[1][13])
+	eng_b.turn_seat = 1
+	eng_b.drawn_tile_id = draw_3z_1
+	eng_b.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng_b.do_tsumo(1), "Blood Battle 2nd winner Tsumo succeeds")
+	_assert_eq(eng_b.scores[0], score0_after_w1, "Already-won Seat 0 pays 0 on Seat 1 Tsumo")
+	_assert_eq(eng_b._active_seat_count(), 2, "2 active players remain after 2nd win")
+	_assert_eq(eng_b.phase, MatchEngine.Phase.WAIT_SELF_ACTION, "Round continues with 2 active players left")
+
+	eng_b.hands[2] = MahjongTile.parse_hand_notation("123m456p789s11144z")
+	eng_b.melds[2] = []
+	var draw_4z_2 := int(eng_b.hands[2][13])
+	eng_b.turn_seat = 2
+	eng_b.drawn_tile_id = draw_4z_2
+	eng_b.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	_assert_true(eng_b.do_tsumo(2), "Blood Battle 3rd winner Tsumo succeeds")
+	_assert_eq(eng_b._active_seat_count(), 1, "1 active player remains after 3rd win")
+	_assert_eq(eng_b.phase, MatchEngine.Phase.ROUND_OVER, "Blood Battle round ends when <= 1 active player remains")
+	_assert_true(bool(eng_b.last_round_result.get("blood_battle", false)), "Blood Battle result carries blood_battle flag")
+	_assert_eq((eng_b.last_round_result.get("winners", []) as Array).size(), 3, "Blood Battle aggregates all 3 round winners")
+
+	# 6. Washizu Glass: 3/4 transparent glass tiles & 1/4 opaque tiles
+	var cfg_w := RulesConfig.from_mode("brawl_washizu")
+	_assert_true(cfg_w.is_washizu() and cfg_w.player_count == 4, "Washizu rule config initializes 4P Washizu mode")
+	var glass_cnt := 0
+	var opaque_cnt := 0
+	for tid_i in range(136):
+		if RulesConfig.is_glass_tile(tid_i):
+			glass_cnt += 1
+		else:
+			opaque_cnt += 1
+	_assert_eq(glass_cnt, 102, "Washizu glass count == 102 (3/4 of 136)")
+	_assert_eq(opaque_cnt, 34, "Washizu opaque count == 34 (1/4 of 136)")
+
 func _test_global_mistakes_and_frontier_and_calls() -> void:
 	# 1. Cross-round global mistake navigation (forward, backward, wrapping, skipping clean rounds)
 	var hand0_bad := MahjongTile.parse_hand_notation("123m456p78s11124z")

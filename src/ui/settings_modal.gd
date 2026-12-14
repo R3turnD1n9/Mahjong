@@ -1,36 +1,34 @@
 class_name SettingsModal
 extends ColorRect
 ## Unified Tabbed Settings Modal used by both Title Screen and In-Game Gear Settings.
-## Organizes settings cleanly into 5 uncluttered pages:
-##   1. General    ("general"):    Language, Display Mode (Windowed/Fullscreen), Discard Shake
-##   2. Audio      ("audio"):      BGM, Character Voice, Mahjong SFX (Mute toggles + sliders)
-##   3. Appearance ("appearance"): 3D Table Style (Pixel Art default / HD Classic), Tile Back Color (7 styles)
-##   4. Gameplay   ("gameplay"):   In-Match Assist, Solo Match Rules (Title only), External AI (MJAI)
-##   5. Version    ("version"):    Current version, In-game hot-update check/download/restart, Credits
+## Organizes settings cleanly into 4 uncluttered pages:
+##   1. Display  ("display"):  Language, Display Mode (Windowed/Fullscreen), Discard Shake, FPS Limit, 3D Table Style, Tile Back, Contrast
+##   2. Audio    ("audio"):    BGM, Character Voice, Mahjong SFX (Mute toggles + sliders)
+##   3. Gameplay ("gameplay"): In-Match Assist, Solo Match Rules (Title only), External AI (MJAI)
+##   4. Version  ("version"):  Current version, In-game hot-update check/download/restart, Credits
 
 signal settings_updated
 signal assist_option_changed(option_id: String)
 signal exit_match_requested
 signal modal_closed
 
-const TAB_ORDER: Array[String] = ["general", "audio", "appearance", "gameplay", "version"]
+const TAB_ORDER: Array[String] = ["display", "audio", "gameplay", "version"]
 const TAB_ACCENTS := {
-	"general": NeonStyle.NEON_GREEN,
+	"display": NeonStyle.NEON_GREEN,
 	"audio": NeonStyle.NEON_MAGENTA,
-	"appearance": NeonStyle.NEON_AMBER,
 	"gameplay": NeonStyle.NEON_CYAN,
 	"version": Color("#8fa8ff"),
 }
 
 var in_match_mode: bool = false
-var _active_tab: String = "general"
+var _active_tab: String = "display"
 
 var _panel: PanelContainer
 var _title_lbl: Label
 var _tab_buttons: Dictionary = {}
 var _pages: Dictionary = {}
 
-# Page 1: General
+# Page 1: Display (merged General + Appearance + FPS Limit)
 var _lang_lbl: Label
 var _lang_ctrl: Dictionary = {}
 var _lang_buttons: Dictionary = {}
@@ -38,17 +36,8 @@ var _display_sec_lbl: Label
 var _win_btn: Button
 var _fs_btn: Button
 var _shake_btn: Button
-
-# Page 2: Audio
-var _audio_lbl: Label
-var _bgm_ctrl: Dictionary = {}
-var _voice_ctrl: Dictionary = {}
-var _sound_ctrl: Dictionary = {}
-var _bgm_btn: Button
-var _voice_btn: Button
-var _sound_btn: Button
-
-# Page 3: Appearance
+var _fps_lbl: Label
+var _fps_buttons: Dictionary = {}
 var _style_lbl: Label
 var _table_style_buttons: Dictionary = {}
 var _style_desc_lbl: Label
@@ -59,6 +48,15 @@ var _contrast_lbl: Label
 var _contrast_min_lbl: Label
 var _contrast_slider: HSlider
 var _contrast_val_lbl: Label
+
+# Page 2: Audio
+var _audio_lbl: Label
+var _bgm_ctrl: Dictionary = {}
+var _voice_ctrl: Dictionary = {}
+var _sound_ctrl: Dictionary = {}
+var _bgm_btn: Button
+var _voice_btn: Button
+var _sound_btn: Button
 
 # Page 4: Gameplay
 var _assist_lbl: Label
@@ -124,9 +122,15 @@ func _process(_delta: float) -> void:
 func _updater() -> Node:
 	return get_node_or_null("/root/Updater")
 
+static func _normalize_tab_id(raw: String) -> String:
+	if raw == "general" or raw == "appearance":
+		return "display"
+	return raw
+
 func open_modal(initial_tab: String = "") -> void:
-	if initial_tab != "" and initial_tab in TAB_ORDER:
-		_active_tab = initial_tab
+	var norm := _normalize_tab_id(initial_tab)
+	if norm != "" and norm in TAB_ORDER:
+		_active_tab = norm
 	visible = true
 	refresh()
 
@@ -140,9 +144,10 @@ func close_modal() -> void:
 	modal_closed.emit()
 
 func select_tab(tab_id: String) -> void:
-	if tab_id not in TAB_ORDER:
+	var norm := _normalize_tab_id(tab_id)
+	if norm not in TAB_ORDER:
 		return
-	_active_tab = tab_id
+	_active_tab = norm
 	_sync_tab_visibility()
 
 func get_active_tab() -> String:
@@ -157,7 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_ui() -> void:
 	var border_col := Color("#7c8aa3") if in_match_mode else NeonStyle.NEON_GREEN
-	var panel_h := 484.0 if not in_match_mode else 468.0
+	var panel_h := 496.0
 	var panel_y := (540.0 - panel_h) * 0.5
 	_panel = PanelContainer.new()
 	_panel.name = "SettingsPanel"
@@ -167,7 +172,7 @@ func _build_ui() -> void:
 	add_child(_panel)
 
 	var root_vb := VBoxContainer.new()
-	root_vb.add_theme_constant_override("separation", 10)
+	root_vb.add_theme_constant_override("separation", 7)
 	_panel.add_child(root_vb)
 
 	# Title
@@ -203,9 +208,8 @@ func _build_ui() -> void:
 	page_host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root_vb.add_child(page_host)
 
-	_build_page_general(page_host)
+	_build_page_display(page_host)
 	_build_page_audio(page_host)
-	_build_page_appearance(page_host)
 	_build_page_gameplay(page_host)
 	_build_page_version(page_host)
 
@@ -245,33 +249,29 @@ func _make_page(host: Control, tid: String, sep: int = 12) -> VBoxContainer:
 	_pages[tid] = vb
 	return vb
 
-func _build_page_general(host: Control) -> void:
-	var vb := _make_page(host, "general", 12)
+func _build_page_display(host: Control) -> void:
+	var vb := _make_page(host, "display", 3)
 
 	_lang_lbl = Label.new()
 	NeonStyle.apply_label(_lang_lbl, 12, NeonStyle.NEON_GREEN)
 	vb.add_child(_lang_lbl)
 
-	_lang_ctrl = NeonStyle.make_language_row(false, 34, func():
+	_lang_ctrl = NeonStyle.make_language_row(false, 24, func():
 		refresh()
 		settings_updated.emit()
 	)
 	_lang_buttons = _lang_ctrl["buttons"]
 	vb.add_child(_lang_ctrl["row"])
 
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 4)
-	vb.add_child(gap)
-
 	_display_sec_lbl = Label.new()
 	NeonStyle.apply_label(_display_sec_lbl, 12, NeonStyle.NEON_CYAN)
 	vb.add_child(_display_sec_lbl)
 
 	var disp_row := HBoxContainer.new()
-	disp_row.add_theme_constant_override("separation", 10)
+	disp_row.add_theme_constant_override("separation", 8)
 	vb.add_child(disp_row)
 
-	_win_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 34), 12)
+	_win_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
 	_win_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_win_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -281,7 +281,7 @@ func _build_page_general(host: Control) -> void:
 	)
 	disp_row.add_child(_win_btn)
 
-	_fs_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 34), 12)
+	_fs_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 26), 12)
 	_fs_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_fs_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -291,7 +291,7 @@ func _build_page_general(host: Control) -> void:
 	)
 	disp_row.add_child(_fs_btn)
 
-	_shake_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 34), 12)
+	_shake_btn = NeonStyle.make_button("", NeonStyle.NEON_GREEN, Vector2(0, 26), 12)
 	_shake_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_shake_btn.pressed.connect(func():
 		SfxManager.play("hover")
@@ -300,40 +300,39 @@ func _build_page_general(host: Control) -> void:
 		refresh()
 		settings_updated.emit()
 	)
-	vb.add_child(_shake_btn)
+	disp_row.add_child(_shake_btn)
 
-func _build_page_audio(host: Control) -> void:
-	var vb := _make_page(host, "audio", 16)
+	_fps_lbl = Label.new()
+	NeonStyle.apply_label(_fps_lbl, 12, NeonStyle.NEON_CYAN)
+	vb.add_child(_fps_lbl)
 
-	_audio_lbl = Label.new()
-	NeonStyle.apply_label(_audio_lbl, 12, NeonStyle.NEON_MAGENTA)
-	vb.add_child(_audio_lbl)
-
-	_bgm_ctrl = NeonStyle.make_setting_audio_row("bgm", func(): settings_updated.emit())
-	_bgm_btn = _bgm_ctrl["mute_btn"]
-	vb.add_child(_bgm_ctrl["row"])
-
-	_voice_ctrl = NeonStyle.make_setting_audio_row("voice", func(): settings_updated.emit())
-	_voice_btn = _voice_ctrl["mute_btn"]
-	vb.add_child(_voice_ctrl["row"])
-
-	_sound_ctrl = NeonStyle.make_setting_audio_row("sound", func(): settings_updated.emit())
-	_sound_btn = _sound_ctrl["mute_btn"]
-	vb.add_child(_sound_ctrl["row"])
-
-func _build_page_appearance(host: Control) -> void:
-	var vb := _make_page(host, "appearance", 6)
+	var fps_row := HBoxContainer.new()
+	fps_row.add_theme_constant_override("separation", 6)
+	vb.add_child(fps_row)
+	_fps_buttons.clear()
+	for lim: int in Settings.FPS_LIMITS:
+		var fb := NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(0, 24), 12)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cap_lim: int = lim
+		fb.pressed.connect(func():
+			SfxManager.play("hover")
+			Settings.set_fps_limit(cap_lim)
+			refresh()
+			settings_updated.emit()
+		)
+		fps_row.add_child(fb)
+		_fps_buttons[lim] = fb
 
 	_style_lbl = Label.new()
-	NeonStyle.apply_label(_style_lbl, 12, NeonStyle.NEON_CYAN)
+	NeonStyle.apply_label(_style_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_style_lbl)
 
 	var style_row := HBoxContainer.new()
-	style_row.add_theme_constant_override("separation", 10)
+	style_row.add_theme_constant_override("separation", 8)
 	vb.add_child(style_row)
 	for sid: String in Settings.TABLE_STYLES:
 		var acc := NeonStyle.NEON_CYAN if sid == "hd" else NeonStyle.NEON_AMBER
-		var b := NeonStyle.make_button("", acc, Vector2(0, 30), 12)
+		var b := NeonStyle.make_button("", acc, Vector2(0, 26), 12)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var cap_s := sid
 		b.pressed.connect(func():
@@ -346,7 +345,8 @@ func _build_page_appearance(host: Control) -> void:
 		_table_style_buttons[sid] = b
 
 	_style_desc_lbl = Label.new()
-	_style_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_desc_lbl.clip_text = true
+	_style_desc_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	NeonStyle.apply_label(_style_desc_lbl, 12, Color("#9bb0cc"))
 	vb.add_child(_style_desc_lbl)
 
@@ -354,7 +354,7 @@ func _build_page_appearance(host: Control) -> void:
 	NeonStyle.apply_label(_tile_color_lbl, 12, NeonStyle.NEON_AMBER)
 	vb.add_child(_tile_color_lbl)
 
-	_tc_ctrl = NeonStyle.make_tile_color_row(26, func():
+	_tc_ctrl = NeonStyle.make_tile_color_row(24, func():
 		settings_updated.emit()
 	)
 	_tile_color_buttons = _tc_ctrl["buttons"]
@@ -380,7 +380,7 @@ func _build_page_appearance(host: Control) -> void:
 	_contrast_slider.value = Settings.color_contrast
 	_contrast_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_contrast_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_contrast_slider.custom_minimum_size = Vector2(180, 20)
+	_contrast_slider.custom_minimum_size = Vector2(180, 18)
 	_contrast_slider.focus_mode = Control.FOCUS_NONE
 	_contrast_slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
@@ -417,6 +417,25 @@ func _build_page_appearance(host: Control) -> void:
 	_contrast_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	NeonStyle.apply_label(_contrast_val_lbl, 12, NeonStyle.TEXT_MAIN)
 	c_row.add_child(_contrast_val_lbl)
+
+func _build_page_audio(host: Control) -> void:
+	var vb := _make_page(host, "audio", 16)
+
+	_audio_lbl = Label.new()
+	NeonStyle.apply_label(_audio_lbl, 12, NeonStyle.NEON_MAGENTA)
+	vb.add_child(_audio_lbl)
+
+	_bgm_ctrl = NeonStyle.make_setting_audio_row("bgm", func(): settings_updated.emit())
+	_bgm_btn = _bgm_ctrl["mute_btn"]
+	vb.add_child(_bgm_ctrl["row"])
+
+	_voice_ctrl = NeonStyle.make_setting_audio_row("voice", func(): settings_updated.emit())
+	_voice_btn = _voice_ctrl["mute_btn"]
+	vb.add_child(_voice_ctrl["row"])
+
+	_sound_ctrl = NeonStyle.make_setting_audio_row("sound", func(): settings_updated.emit())
+	_sound_btn = _sound_ctrl["mute_btn"]
+	vb.add_child(_sound_ctrl["row"])
 
 func _sync_contrast_label() -> void:
 	if _contrast_val_lbl == null:
@@ -816,7 +835,7 @@ func refresh() -> void:
 		(_tab_buttons[tid] as Button).text = I18n.t("tab_" + tid)
 	_sync_tab_visibility()
 
-	# Page 1: General
+	# Page 1: Display
 	_lang_lbl.text = I18n.t("menu_language")
 	(_lang_ctrl["sync"] as Callable).call()
 	_display_sec_lbl.text = I18n.t("sec_display")
@@ -827,16 +846,12 @@ func refresh() -> void:
 	_shake_btn.text = "%s: %s" % [I18n.t("opt_shake"), "ON" if Settings.discard_shake_enabled else "OFF"]
 	NeonStyle.apply_button_style(_shake_btn, NeonStyle.NEON_GREEN if Settings.discard_shake_enabled else Color("#3a4966"), 12)
 
-	# Page 2: Audio
-	_audio_lbl.text = I18n.t("sec_audio")
-	(_bgm_ctrl["name_lbl"] as Label).text = I18n.t("opt_bgm")
-	_bgm_ctrl["sync"].call(Settings.bgm_enabled, Settings.bgm_volume)
-	(_voice_ctrl["name_lbl"] as Label).text = I18n.t("opt_voice")
-	_voice_ctrl["sync"].call(Settings.voice_enabled, Settings.voice_volume)
-	(_sound_ctrl["name_lbl"] as Label).text = I18n.t("opt_sound")
-	_sound_ctrl["sync"].call(Settings.sound_enabled, Settings.sound_volume)
+	_fps_lbl.text = I18n.t("opt_fps_limit")
+	for lim: int in Settings.FPS_LIMITS:
+		var fb: Button = _fps_buttons[lim]
+		fb.text = I18n.t("fps_unlimited") if lim == 0 else ("%d FPS" % lim)
+		NeonStyle.apply_button_style(fb, NeonStyle.NEON_CYAN if Settings.fps_limit == lim else Color("#3a4966"), 12)
 
-	# Page 3: Appearance
 	_style_lbl.text = I18n.t("opt_table_style")
 	for sid: String in Settings.TABLE_STYLES:
 		var b: Button = _table_style_buttons[sid]
@@ -851,7 +866,16 @@ func refresh() -> void:
 	_contrast_slider.set_value_no_signal(Settings.color_contrast)
 	_sync_contrast_label()
 
-	# Page 4: Gameplay
+	# Page 2: Audio
+	_audio_lbl.text = I18n.t("sec_audio")
+	(_bgm_ctrl["name_lbl"] as Label).text = I18n.t("opt_bgm")
+	_bgm_ctrl["sync"].call(Settings.bgm_enabled, Settings.bgm_volume)
+	(_voice_ctrl["name_lbl"] as Label).text = I18n.t("opt_voice")
+	_voice_ctrl["sync"].call(Settings.voice_enabled, Settings.voice_volume)
+	(_sound_ctrl["name_lbl"] as Label).text = I18n.t("opt_sound")
+	_sound_ctrl["sync"].call(Settings.sound_enabled, Settings.sound_volume)
+
+	# Page 3: Gameplay
 	_assist_lbl.text = I18n.t("sec_assist")
 	var assist_entries := [
 		["auto_sort", "%s: %s" % [I18n.t("opt_auto_sort"), "ON" if Settings.auto_sort_enabled else "OFF"], NeonStyle.NEON_GREEN, Settings.auto_sort_enabled],

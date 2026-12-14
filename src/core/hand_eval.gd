@@ -579,9 +579,11 @@ static func _add_dora_yaku(yaku: Array, all_ids: Array[int], ctx: Dictionary) ->
 		for tid in dora_pool:
 			if MahjongTile.type_of(tid) == dt:
 				dora_cnt += 1
+	var dora_mult: int = int(ctx.get("dora_multiplier", 1))
 	if dora_cnt > 0:
-		yaku.append({"key": "yaku_dora", "han": dora_cnt, "is_yakuman": false})
-		total += dora_cnt
+		var effective_dora := dora_cnt * dora_mult
+		yaku.append({"key": "yaku_dora", "han": effective_dora, "is_yakuman": false})
+		total += effective_dora
 
 	if bool(ctx.get("aka_dora_enabled", true)):
 		var aka_cnt := 0
@@ -601,8 +603,9 @@ static func _add_dora_yaku(yaku: Array, all_ids: Array[int], ctx: Dictionary) ->
 				if MahjongTile.type_of(tid) == dt:
 					ura_cnt += 1
 		if ura_cnt > 0:
-			yaku.append({"key": "yaku_ura_dora", "han": ura_cnt, "is_yakuman": false})
-			total += ura_cnt
+			var effective_ura := ura_cnt * dora_mult
+			yaku.append({"key": "yaku_ura_dora", "han": effective_ura, "is_yakuman": false})
+			total += effective_ura
 
 	if not kita_ids.is_empty():
 		yaku.append({"key": "yaku_kita", "han": kita_ids.size(), "is_yakuman": false})

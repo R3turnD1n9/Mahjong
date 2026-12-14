@@ -25,6 +25,9 @@ static var tier_temperatures: Dictionary = {
 static var _models: Dictionary = {}
 static var _load_attempted: Dictionary = {}
 static var _buf_max_H: int = 0
+static var _async_mutex := Mutex.new()
+static var _async_threads: Dictionary = {}
+static var _async_pending: Dictionary = {}
 
 static var _x_a := PackedFloat32Array()
 static var _x_b := PackedFloat32Array()
@@ -38,9 +41,91 @@ static var _g_ctx := PackedFloat32Array()
 static var _tf_v4 := PackedVector4Array()
 static var _gf_v4 := PackedVector4Array()
 
+static func _ensure_scratch_buffers(max_H: int) -> void:
+	if max_H > _buf_max_H:
+		_buf_max_H = max_H
+		_x_a.resize(27 * max_H); _x_b.resize(27 * max_H)
+		_x_v4.resize(27 * (max_H / 4)); _h_v4.resize(27 * (max_H / 4))
+		_h_tmp.resize(max_H); _gm.resize(max_H); _gx.resize(max_H)
+		_g_cat_v4.resize((2 * max_H) / 4); _g_ctx.resize(max_H)
+		_tf_v4.resize(27 * 14); _gf_v4.resize(12)
+
+static func _commit_decoded(tier: String, decoded: Dictionary) -> bool:
+	_load_attempted[tier] = true
+	if not bool(decoded.get("ok", false)):
+		return false
+	_models[tier] = {"disc": decoded["disc"], "disc_cfg": decoded["disc_cfg"], "claim": decoded["claim"], "claim_cfg": decoded["claim_cfg"]}
+	_ensure_scratch_buffers(int(decoded.get("max_H", 0)))
+	return true
+
+static func _worker_load(bin_path: String, tier: String) -> void:
+	var res := _decode_weights_pure(bin_path)
+	_async_mutex.lock()
+	_async_pending[tier] = res
+	_async_mutex.unlock()
+
+static func preload_async(tier: String = "master") -> void:
+	if _models.has(tier) or _load_attempted.has(tier):
+		return
+	var path: String = str(TIER_WEIGHTS_PATHS.get(tier, DEFAULT_WEIGHTS_PATH))
+	_async_mutex.lock()
+	if _async_threads.has(tier) or _async_pending.has(tier):
+		_async_mutex.unlock()
+		return
+	var thr := Thread.new()
+	_async_threads[tier] = thr
+	_async_mutex.unlock()
+	if thr.start(_worker_load.bind(path, tier)) != OK:
+		_async_mutex.lock()
+		_async_threads.erase(tier)
+		_async_mutex.unlock()
+		load_weights(path, tier)
+
+static func poll_async(tier: String = "master") -> bool:
+	_async_mutex.lock()
+	var has_res := _async_pending.has(tier)
+	var res: Dictionary = _async_pending.get(tier, {}) if has_res else {}
+	var thr: Thread = null
+	if has_res:
+		_async_pending.erase(tier)
+		if _async_threads.has(tier):
+			thr = _async_threads[tier]
+			_async_threads.erase(tier)
+	_async_mutex.unlock()
+	if has_res:
+		if thr != null:
+			thr.wait_to_finish()
+		return _commit_decoded(tier, res)
+	return _models.has(tier)
+
+static func shutdown_async() -> void:
+	_async_mutex.lock()
+	var threads: Array = _async_threads.values()
+	_async_threads.clear()
+	_async_pending.clear()
+	_async_mutex.unlock()
+	for thr in threads:
+		if thr is Thread:
+			(thr as Thread).wait_to_finish()
+
 static func is_ready(tier: String = "master") -> bool:
 	if _models.has(tier):
 		return true
+	poll_async(tier)
+	if _models.has(tier):
+		return true
+	_async_mutex.lock()
+	var thr: Thread = _async_threads.get(tier, null)
+	if thr != null:
+		_async_threads.erase(tier)
+	_async_mutex.unlock()
+	if thr != null:
+		thr.wait_to_finish()
+		_async_mutex.lock()
+		var res: Dictionary = _async_pending.get(tier, {})
+		_async_pending.erase(tier)
+		_async_mutex.unlock()
+		return _commit_decoded(tier, res)
 	if not _load_attempted.has(tier):
 		var path: String = str(TIER_WEIGHTS_PATHS.get(tier, DEFAULT_WEIGHTS_PATH))
 		load_weights(path, tier)
@@ -85,16 +170,13 @@ static func _load_backbone(buf: PackedByteArray, off: Array, H: int, n_blocks: i
 	d["blocks"] = blocks
 	return d
 
-static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH, tier: String = "master", force_reload: bool = false) -> bool:
-	if _models.has(tier) and not force_reload:
-		return true
-	_load_attempted[tier] = true
+static func _decode_weights_pure(bin_path: String) -> Dictionary:
 	var f := FileAccess.open(bin_path, FileAccess.READ)
 	if f == null:
-		printerr("NnAi3P: Cannot open ", bin_path); return false
+		printerr("NnAi3P: Cannot open ", bin_path); return {"ok": false}
 	var buf := f.get_buffer(f.get_length()); f.close()
 	if buf.size() < 48 or buf.slice(0, 4).get_string_from_ascii() != "MJNN" or buf.decode_u32(4) != 3:
-		printerr("NnAi3P: Invalid MJNN v3 header"); return false
+		printerr("NnAi3P: Invalid MJNN v3 header"); return {"ok": false}
 
 	var dH := buf.decode_u32(8); var dB := buf.decode_u32(12); var dG := buf.decode_u32(16); var dC := buf.decode_u32(20); var dFC := buf.decode_u32(24)
 	var cH := buf.decode_u32(28); var cB := buf.decode_u32(32); var cG := buf.decode_u32(36); var cC := buf.decode_u32(40); var cFC := buf.decode_u32(44)
@@ -123,17 +205,13 @@ static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH, tier: String =
 	claim["out_w"] = _read_f16_f32(buf, off, cFC)
 	claim["out_b"] = _read_f16_f32(buf, off, 1)
 
-	_models[tier] = {"disc": disc, "disc_cfg": disc_cfg, "claim": claim, "claim_cfg": claim_cfg}
+	return {"ok": true, "disc": disc, "disc_cfg": disc_cfg, "claim": claim, "claim_cfg": claim_cfg, "max_H": maxi(dH, cH)}
 
-	var max_H := maxi(dH, cH)
-	if max_H > _buf_max_H:
-		_buf_max_H = max_H
-		_x_a.resize(27 * max_H); _x_b.resize(27 * max_H)
-		_x_v4.resize(27 * (max_H / 4)); _h_v4.resize(27 * (max_H / 4))
-		_h_tmp.resize(max_H); _gm.resize(max_H); _gx.resize(max_H)
-		_g_cat_v4.resize((2 * max_H) / 4); _g_ctx.resize(max_H)
-		_tf_v4.resize(27 * 14); _gf_v4.resize(12)
-	return true
+static func load_weights(bin_path: String = DEFAULT_WEIGHTS_PATH, tier: String = "master", force_reload: bool = false) -> bool:
+	if _models.has(tier) and not force_reload:
+		return true
+	_load_attempted[tier] = true
+	return _commit_decoded(tier, _decode_weights_pure(bin_path))
 
 static func _dot_v4(a: PackedVector4Array, a_off: int, b: PackedVector4Array, b_off: int, n4: int) -> float:
 	var acc := 0.0
