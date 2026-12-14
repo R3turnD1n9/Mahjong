@@ -116,18 +116,28 @@ func _ready() -> void:
 			errs += 1
 		else:
 			title_node._brawl_btn.emit_signal("pressed")
-			if not title_node._brawl_modal.visible or title_node._brawl_modal._dual_help_btn == null or title_node._brawl_modal._vslider == null:
-				printerr("[FAIL] BrawlLobbyModal did not open or missing wide bar help/? & pixel vslider")
+			var no_parens := true
+			var locales := ["zh_CN", "zh_TW", "en", "ja"]
+			for loc_i in locales:
+				I18n.set_locale(loc_i)
+				for bk in ["brawl_dual_title", "brawl_duel_title", "brawl_fiesta_title", "brawl_blood_title", "brawl_washizu_title", "brawl_dual_sub", "brawl_duel_sub", "brawl_fiesta_sub", "brawl_blood_sub", "brawl_washizu_sub"]:
+					var bv := I18n.t(bk)
+					if "(" in bv or "（" in bv:
+						no_parens = false
+			I18n.set_locale("zh_CN")
+			var bm_ref: BrawlLobbyModal = title_node._brawl_modal
+			if not bm_ref.visible or bm_ref._mode_cards.size() != 5 or ("_ally_row" in bm_ref) or ("_foe_row" in bm_ref) or bm_ref._vslider == null or not no_parens:
+				printerr("[FAIL] BrawlLobbyModal 5-mode/no-parens/no-random-row check failed (cards=%d, no_parens=%s)" % [bm_ref._mode_cards.size(), str(no_parens)])
 				errs += 1
 			else:
-				title_node._brawl_modal._duel_help_btn.emit_signal("pressed")
-				var help_opened: bool = title_node._brawl_modal._help_overlay.visible
-				title_node._brawl_modal._help_close_btn.emit_signal("pressed")
-				if not help_opened or title_node._brawl_modal._help_overlay.visible or I18n.t("home_brawl_sub") != "趣味模式":
+				(bm_ref._mode_cards["washizu"]["help_btn"] as Button).emit_signal("pressed")
+				var help_opened: bool = bm_ref._help_overlay.visible
+				bm_ref._help_close_btn.emit_signal("pressed")
+				if not help_opened or bm_ref._help_overlay.visible or I18n.t("home_brawl_sub") != "趣味模式":
 					printerr("[FAIL] BrawlLobbyModal help popup or home_brawl_sub check failed")
 					errs += 1
 				else:
-					print("  [OK] TitleScreen + BrawlLobbyModal wide bars, ? help popup & pixel slider verified")
+					print("  [OK] TitleScreen + BrawlLobbyModal 5 modes, clean titles & ? help verified")
 		title_node.queue_free()
 
 	# 4. Instantiate TableScene (Solo & Training Mode) and verify Training AI/Hands/Wall/Undo
@@ -141,10 +151,18 @@ func _ready() -> void:
 		add_child(table_node)
 		I18n.set_locale("ja")
 		I18n.set_locale("zh_CN")
-		print("  [OK] TableScene instantiated cleanly (wall left=%d, seat0 hand=%d)" % [
-			table_node.engine.get_wall_remaining(),
-			table_node.engine.hands[0].size(),
-		])
+		var lazy_ok := (table_node._settings_overlay == null)
+		table_node._open_settings_overlay()
+		lazy_ok = lazy_ok and (table_node._settings_overlay != null)
+		table_node._settings_overlay.close_modal()
+		if not lazy_ok:
+			printerr("[FAIL] TableScene lazy settings overlay check failed")
+			errs += 1
+		else:
+			print("  [OK] TableScene instantiated cleanly with lazy Settings (wall=%d, seat0=%d)" % [
+				table_node.engine.get_wall_remaining(),
+				table_node.engine.hands[0].size(),
+			])
 		table_node.queue_free()
 
 		var prev_ai := Settings.training_ai_enabled
@@ -222,23 +240,51 @@ func _ready() -> void:
 		else:
 			print("  [OK] 1v1 Ten-Harada Duel 2-player HUD & Stage B 2-tile guess modal verified")
 		b1_node.queue_free()
+
+		for extra_bm in ["dora_fiesta", "blood_battle", "washizu"]:
+			GameSession.sync_from_settings_for_brawl(extra_bm)
+			var bm_node := table_packed.instantiate()
+			add_child(bm_node)
+			var bm_ok: bool = (bm_node.engine.rules.brawl_mode == extra_bm and bm_node._brawl_hud != null)
+			if extra_bm == "dora_fiesta":
+				bm_ok = bm_ok and bm_node.engine.dora_count == 5
+			if not bm_ok:
+				printerr("[FAIL] TableScene Brawl mode %s smoke failed" % extra_bm)
+				errs += 1
+			else:
+				print("  [OK] TableScene Brawl mode %s verified" % extra_bm)
+			bm_node.queue_free()
 		GameSession.sync_from_settings_for_solo()
 
-		# 4c. LAN Lobby Brawl Playstyle row verification
+		# 4c. LAN Lobby Simplified Playstyle + Waiting Room Live Config verification
 		var lan_packed := load("res://src/scenes/lan_lobby.tscn") as PackedScene
 		if lan_packed != null:
 			var lan_node := lan_packed.instantiate()
 			add_child(lan_node)
-			if not lan_node._playstyle_btns.has("brawl_duel_1v1") or not lan_node._playstyle_btns.has("brawl_dual_2v2"):
-				printerr("[FAIL] LanLobby missing Brawl playstyle buttons")
+			if lan_node._playstyle_btns.size() != 2 or not lan_node._playstyle_btns.has("normal") or not lan_node._playstyle_btns.has("brawl"):
+				printerr("[FAIL] LanLobby expected exactly 2 playstyle buttons (normal/brawl)")
 				errs += 1
 			else:
-				(lan_node._playstyle_btns["brawl_duel_1v1"] as Button).emit_signal("pressed")
-				if lan_node._create_mode != "brawl_duel_1v1" or Settings.normalize_match_mode("brawl_duel_1v1") != "brawl_duel_1v1":
-					printerr("[FAIL] LanLobby playstyle selection failed (%s)" % str(lan_node._create_mode))
+				(lan_node._playstyle_btns["brawl"] as Button).emit_signal("pressed")
+				var ps_ok: bool = (lan_node._create_playstyle == "brawl")
+				LanNetwork.host_room({"playstyle": "brawl", "prefill_ai": true})
+				await get_tree().process_frame
+				var s4 := (LanNetwork.room_state.get("seats", []) as Array).size()
+				LanNetwork.host_update_room_rules({"mode": "brawl_duel_1v1"})
+				await get_tree().process_frame
+				var s2 := (LanNetwork.room_state.get("seats", []) as Array).size()
+				LanNetwork.host_update_room_rules({"playstyle": "normal", "mode": "3p_east"})
+				await get_tree().process_frame
+				var s3 := (LanNetwork.room_state.get("seats", []) as Array).size()
+				LanNetwork.host_update_room_rules({"mode": "brawl_washizu"})
+				await get_tree().process_frame
+				var s_w := (LanNetwork.room_state.get("seats", []) as Array).size()
+				LanNetwork.leave_room()
+				if not ps_ok or s4 != 4 or s2 != 2 or s3 != 3 or s_w != 4:
+					printerr("[FAIL] LanLobby Waiting Room live rule resize failed (ps=%s s4=%d s2=%d s3=%d sw=%d)" % [str(ps_ok), s4, s2, s3, s_w])
 					errs += 1
 				else:
-					print("  [OK] LanLobby Brawl playstyle row (2v2 / 1v1) verified")
+					print("  [OK] LanLobby 2-playstyle Browse & Waiting Room live rule resizing (4->2->3->4) verified")
 			lan_node.queue_free()
 
 	# 5. Instantiate ReplayModal with JSON-parsed TYPE_FLOAT hands & multi-round global AI UI checks
@@ -824,11 +870,20 @@ func _ready() -> void:
 			for entry in http_peers:
 				(entry["peer"] as StreamPeerTCP).disconnect_from_host()
 			usrv.stop()
-			if not (avail_ok and ready_ok and mounted_ok and sha_rejected):
-				printerr("[FAIL] Updater loopback failed: avail=%s ready=%s mounted=%s sha_rejected=%s status=%s detail=%s" % [str(avail_ok), str(ready_ok), str(mounted_ok), str(sha_rejected), str(upd.status), str(upd.status_detail)])
+			var proxy_ok: bool = (
+				upd._is_loopback_url("http://127.0.0.1:8080/update.json")
+				and upd._is_loopback_url("http://localhost/test")
+				and not upd._is_loopback_url("https://github.com/xuda-ye-math/Mahjong")
+				and upd._parse_proxy_endpoint("127.0.0.1:7897") == {"host": "127.0.0.1", "port": 7897}
+				and upd._parse_proxy_endpoint("http=127.0.0.1:8000;https=127.0.0.1:7897", true) == {"host": "127.0.0.1", "port": 7897}
+				and upd._format_http_result(13) == "timeout (err 13)"
+				and str(upd.current_version) == "0.3.8"
+			)
+			if not (avail_ok and ready_ok and mounted_ok and sha_rejected and proxy_ok):
+				printerr("[FAIL] Updater loopback/proxy/version failed: avail=%s ready=%s mounted=%s sha_rejected=%s proxy_ok=%s ver=%s status=%s detail=%s" % [str(avail_ok), str(ready_ok), str(mounted_ok), str(sha_rejected), str(proxy_ok), str(upd.current_version), str(upd.status), str(upd.status_detail)])
 				errs += 1
 			else:
-				print("  [OK] Updater manifest check, local download, sha256 verify & pack mount verified")
+				print("  [OK] Updater manifest check, proxy parser, v0.3.8, download, sha256 & mount verified")
 
 		upd.clear_test_overrides()
 		_rm_tree_recursive(ProjectSettings.globalize_path(test_root))
@@ -842,22 +897,33 @@ func _ready() -> void:
 			var t2_node := tp2.instantiate()
 			add_child(t2_node)
 			await get_tree().process_frame
-			t2_node._settings_modal.open_modal("version")
-			await get_tree().process_frame
 			var sm: SettingsModal = t2_node._settings_modal
+			sm.open_modal("display")
+			await get_tree().process_frame
+			var prev_fps := Settings.fps_limit
+			if sm._fps_buttons.has(60):
+				(sm._fps_buttons[60] as Button).emit_signal("pressed")
+			var fps_60_ok := (Settings.fps_limit == 60 and Engine.max_fps == 60)
+			if sm._fps_buttons.has(0):
+				(sm._fps_buttons[0] as Button).emit_signal("pressed")
+			Settings.set_fps_limit(prev_fps)
+			sm.open_modal("version")
+			await get_tree().process_frame
 			var ui_ok: bool = (
-				sm._tab_buttons.size() == 5
+				sm._tab_buttons.size() == 4
+				and sm._pages.has("display")
 				and sm._pages.has("version")
 				and (sm._pages["version"] as Control).visible
+				and fps_60_ok
 				and (str(upd.current_version) in str(sm._ver_cur_lbl.text))
 				and sm._ver_credits_lbl.text == I18n.t("credits_authors")
 				and not ("_credits_lbl" in t2_node)
 			)
 			if not ui_ok:
-				printerr("[FAIL] Version tab UI or credits migration failed: tabs=%s cur=%s credits=%s" % [str(sm._tab_buttons.size()), str(sm._ver_cur_lbl.text), str(sm._ver_credits_lbl.text)])
+				printerr("[FAIL] Settings 4-tab Display/FPS/Version verification failed: tabs=%s fps60=%s cur=%s credits=%s" % [str(sm._tab_buttons.size()), str(fps_60_ok), str(sm._ver_cur_lbl.text), str(sm._ver_credits_lbl.text)])
 				errs += 1
 			else:
-				print("  [OK] Settings Version tab (5 tabs) & author credits migration verified")
+				print("  [OK] Settings 4-tab Display + FPS Limit + Version & author credits verified")
 			t2_node.queue_free()
 
 	print("=== Smoke Test Complete (errors=%d) ===" % errs)

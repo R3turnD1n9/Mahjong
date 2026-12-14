@@ -90,7 +90,7 @@ func is_seat_enabled(engine: MatchEngine, seat: int, local_seat: int) -> bool:
 		return false
 	if engine == null or engine.player_count != 4:
 		return false
-	if engine.rules.is_dual_2v2() or engine.rules.is_duel_1v1():
+	if engine.rules.is_brawl():
 		return false
 	if seat == local_seat:
 		return false

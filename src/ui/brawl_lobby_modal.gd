@@ -3,6 +3,49 @@ class_name BrawlLobbyModal
 
 signal mode_started(brawl_mode: String)
 
+const BRAWL_MODES_META: Array = [
+	{
+		"id": "dual_2v2", "icon": "◆", "badge": "2v2",
+		"accent": Color("#3cf2ff"), "bg": Color("#0d1d34", 0.94),
+		"idle_border": Color("#2b4266"), "idle_bg": Color("#0d182d", 0.90),
+		"sel_bg": Color("#112b49", 0.95), "hover_bg": Color("#15365c", 0.96), "press_bg": Color("#183e69", 0.98),
+		"help_bg": Color("#0b1224", 0.98),
+		"title_key": "brawl_dual_title", "sub_key": "brawl_dual_sub", "desc_key": "brawl_dual_desc",
+	},
+	{
+		"id": "duel_1v1", "icon": "★", "badge": "1v1",
+		"accent": Color("#ff3ea5"), "bg": Color("#1f0f2e", 0.94),
+		"idle_border": Color("#4a2d61"), "idle_bg": Color("#180d29", 0.90),
+		"sel_bg": Color("#2c1242", 0.95), "hover_bg": Color("#371754", 0.96), "press_bg": Color("#411b63", 0.98),
+		"help_bg": Color("#140d24", 0.98),
+		"title_key": "brawl_duel_title", "sub_key": "brawl_duel_sub", "desc_key": "brawl_duel_desc",
+	},
+	{
+		"id": "dora_fiesta", "icon": "❖", "badge": "DORA×2",
+		"accent": Color("#ffb833"), "bg": Color("#261a0b", 0.94),
+		"idle_border": Color("#5c441e"), "idle_bg": Color("#1c1308", 0.90),
+		"sel_bg": Color("#36230a", 0.95), "hover_bg": Color("#452d0d", 0.96), "press_bg": Color("#523610", 0.98),
+		"help_bg": Color("#1a1308", 0.98),
+		"title_key": "brawl_fiesta_title", "sub_key": "brawl_fiesta_sub", "desc_key": "brawl_fiesta_desc",
+	},
+	{
+		"id": "blood_battle", "icon": "⚔", "badge": "MULTI",
+		"accent": Color("#ff4769"), "bg": Color("#290e17", 0.94),
+		"idle_border": Color("#5e2436"), "idle_bg": Color("#1d0a10", 0.90),
+		"sel_bg": Color("#38111e", 0.95), "hover_bg": Color("#471626", 0.96), "press_bg": Color("#541a2d", 0.98),
+		"help_bg": Color("#1c0a11", 0.98),
+		"title_key": "brawl_blood_title", "sub_key": "brawl_blood_sub", "desc_key": "brawl_blood_desc",
+	},
+	{
+		"id": "washizu", "icon": "◈", "badge": "3/4 GLASS",
+		"accent": Color("#66ffdd"), "bg": Color("#0a2324", 0.94),
+		"idle_border": Color("#215759"), "idle_bg": Color("#08191a", 0.90),
+		"sel_bg": Color("#0e3335", 0.95), "hover_bg": Color("#124144", 0.96), "press_bg": Color("#164e52", 0.98),
+		"help_bg": Color("#081819", 0.98),
+		"title_key": "brawl_washizu_title", "sub_key": "brawl_washizu_sub", "desc_key": "brawl_washizu_desc",
+	},
+]
+
 var _panel: PanelContainer
 var _title_lbl: Label
 var _sub_lbl: Label
@@ -12,22 +55,9 @@ var _vslider: VSlider
 var _syncing_slider: bool = false
 var _scroll_y: float = 0.0
 
-var _dual_card: Button
-var _dual_title_lbl: Label
-var _dual_sub_lbl: Label
+var _mode_cards: Dictionary = {}
 var _dual_help_btn: Button
-
-var _duel_card: Button
-var _duel_title_lbl: Label
-var _duel_sub_lbl: Label
 var _duel_help_btn: Button
-
-var _ally_row: HBoxContainer
-var _ally_lbl: Label
-var _ally_btn: Button
-var _foe_row: HBoxContainer
-var _foe_lbl: Label
-var _foe_btn: Button
 
 var _start_btn: Button
 var _close_btn: Button
@@ -39,8 +69,6 @@ var _help_body_lbl: Label
 var _help_close_btn: Button
 
 var _selected_mode: String = "dual_2v2"
-var _ally_char_id: String = ""
-var _foe_char_id: String = ""
 
 func _ready() -> void:
 	visible = false
@@ -93,13 +121,13 @@ func _build_ui() -> void:
 
 	# Horizontal mode bars (TitleScreen style) + right vertical octagonal pixel slider
 	var list_hb := HBoxContainer.new()
-	list_hb.custom_minimum_size = Vector2(0, 206)
+	list_hb.custom_minimum_size = Vector2(0, 252)
 	list_hb.add_theme_constant_override("separation", 10)
 	vb.add_child(list_hb)
 
 	_list_viewport = Control.new()
 	_list_viewport.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_viewport.custom_minimum_size = Vector2(0, 206)
+	_list_viewport.custom_minimum_size = Vector2(0, 252)
 	_list_viewport.clip_contents = true
 	_list_viewport.resized.connect(_sync_slider_range)
 	_list_viewport.gui_input.connect(_on_viewport_gui_input)
@@ -108,67 +136,21 @@ func _build_ui() -> void:
 	_bars_box = VBoxContainer.new()
 	_bars_box.position = Vector2.ZERO
 	_bars_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bars_box.add_theme_constant_override("separation", 12)
+	_bars_box.add_theme_constant_override("separation", 10)
 	_bars_box.resized.connect(_sync_slider_range)
 	_list_viewport.add_child(_bars_box)
 
-	var dual_bar := _make_mode_wide_bar("dual_2v2", NeonStyle.NEON_CYAN, Color("#0d1d34", 0.94), "◆", "2v2")
-	_dual_card = dual_bar["card"]
-	_dual_title_lbl = dual_bar["title"]
-	_dual_sub_lbl = dual_bar["sub"]
-	_dual_help_btn = dual_bar["help_btn"]
-	_bars_box.add_child(dual_bar["row"])
-
-	var duel_bar := _make_mode_wide_bar("duel_1v1", NeonStyle.NEON_MAGENTA, Color("#1f0f2e", 0.94), "★", "1v1")
-	_duel_card = duel_bar["card"]
-	_duel_title_lbl = duel_bar["title"]
-	_duel_sub_lbl = duel_bar["sub"]
-	_duel_help_btn = duel_bar["help_btn"]
-	_bars_box.add_child(duel_bar["row"])
+	for mdef in BRAWL_MODES_META:
+		var mid: String = str(mdef["id"])
+		var bar := _make_mode_wide_bar(mid, mdef["accent"], mdef["bg"], str(mdef["icon"]), str(mdef["badge"]))
+		bar["meta"] = mdef
+		_mode_cards[mid] = bar
+		_bars_box.add_child(bar["row"])
+	_dual_help_btn = _mode_cards["dual_2v2"]["help_btn"]
+	_duel_help_btn = _mode_cards["duel_1v1"]["help_btn"]
 
 	_vslider = _build_vertical_slider()
 	list_hb.add_child(_vslider)
-
-	# Partner / Rival character selection row
-	var cfg_wrap := Control.new()
-	cfg_wrap.custom_minimum_size = Vector2(0, 34)
-	vb.add_child(cfg_wrap)
-
-	_ally_row = HBoxContainer.new()
-	_ally_row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_ally_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_ally_row.add_theme_constant_override("separation", 10)
-	cfg_wrap.add_child(_ally_row)
-
-	_ally_lbl = Label.new()
-	NeonStyle.apply_label(_ally_lbl, 12, NeonStyle.NEON_GREEN)
-	_ally_row.add_child(_ally_lbl)
-
-	_ally_btn = NeonStyle.make_button("", NeonStyle.NEON_CYAN, Vector2(210, 30), 12)
-	_ally_btn.pressed.connect(func():
-		SfxManager.play("clack")
-		_ally_char_id = _cycle_char_id(_ally_char_id)
-		refresh()
-	)
-	_ally_row.add_child(_ally_btn)
-
-	_foe_row = HBoxContainer.new()
-	_foe_row.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_foe_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_foe_row.add_theme_constant_override("separation", 10)
-	cfg_wrap.add_child(_foe_row)
-
-	_foe_lbl = Label.new()
-	NeonStyle.apply_label(_foe_lbl, 12, NeonStyle.NEON_AMBER)
-	_foe_row.add_child(_foe_lbl)
-
-	_foe_btn = NeonStyle.make_button("", NeonStyle.NEON_MAGENTA, Vector2(210, 30), 12)
-	_foe_btn.pressed.connect(func():
-		SfxManager.play("clack")
-		_foe_char_id = _cycle_char_id(_foe_char_id)
-		refresh()
-	)
-	_foe_row.add_child(_foe_btn)
 
 	# Bottom start / close actions
 	var foot := HBoxContainer.new()
@@ -229,7 +211,7 @@ func _build_ui() -> void:
 
 func _make_mode_wide_bar(mode_id: String, accent: Color, bg_fill: Color, icon_txt: String, badge_txt: String) -> Dictionary:
 	var row := Control.new()
-	row.custom_minimum_size = Vector2(0, 96)
+	row.custom_minimum_size = Vector2(0, 78)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var card := Button.new()
@@ -407,46 +389,25 @@ func _sync_slider_range() -> void:
 	_apply_scroll_y(_scroll_y if _vslider.editable else 0.0)
 
 func _open_help_for_mode(mode_id: String) -> void:
-	if mode_id == "dual_2v2":
-		_help_title_lbl.text = "%s · %s" % [I18n.t("brawl_dual_title"), I18n.t("brawl_help_title")]
-		_help_body_lbl.text = I18n.t("brawl_dual_desc")
-		_help_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#0b1224", 0.98), 2, 14))
-	else:
-		_help_title_lbl.text = "%s · %s" % [I18n.t("brawl_duel_title"), I18n.t("brawl_help_title")]
-		_help_body_lbl.text = I18n.t("brawl_duel_desc")
-		_help_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#140d24", 0.98), 2, 14))
+	var bar: Dictionary = _mode_cards.get(mode_id, _mode_cards.get("dual_2v2", {}))
+	if bar.is_empty():
+		return
+	var meta: Dictionary = bar["meta"]
+	_help_title_lbl.text = "%s · %s" % [I18n.t(str(meta["title_key"])), I18n.t("brawl_help_title")]
+	_help_body_lbl.text = I18n.t(str(meta["desc_key"]))
+	_help_panel.add_theme_stylebox_override("panel", NeonStyle.panel(meta["accent"], meta["help_bg"], 2, 14))
 	_help_close_btn.text = I18n.t("menu_close")
 	_help_overlay.visible = true
-
-func _cycle_char_id(cur: String) -> String:
-	var ids: Array[String] = [""]
-	for p in CharacterRegistry.all():
-		if p.id != Settings.selected_character_id:
-			ids.append(p.id)
-	var idx := ids.find(cur)
-	return ids[(idx + 1) % ids.size()]
-
-func _char_label(cid: String) -> String:
-	if cid == "":
-		return I18n.t("brawl_random")
-	var p := CharacterRegistry.resolve_character(cid, Settings.get_character_skin(cid))
-	return p.get_display_name()
 
 func refresh() -> void:
 	_title_lbl.text = I18n.t("brawl_title")
 	_sub_lbl.text = I18n.t("brawl_subtitle")
 
-	_dual_title_lbl.text = I18n.t("brawl_dual_title")
-	_dual_sub_lbl.text = I18n.t("brawl_dual_sub")
-	_duel_title_lbl.text = I18n.t("brawl_duel_title")
-	_duel_sub_lbl.text = I18n.t("brawl_duel_sub")
-
-	_ally_lbl.text = I18n.t("brawl_ally_lbl") + ":"
-	_foe_lbl.text = I18n.t("brawl_foe_lbl") + ":"
-	_ally_btn.text = _char_label(_ally_char_id)
-	_foe_btn.text = _char_label(_foe_char_id)
-	_ally_row.visible = (_selected_mode == "dual_2v2")
-	_foe_row.visible = (_selected_mode == "duel_1v1")
+	for mid in _mode_cards.keys():
+		var bar: Dictionary = _mode_cards[mid]
+		var meta: Dictionary = bar["meta"]
+		(bar["title"] as Label).text = I18n.t(str(meta["title_key"]))
+		(bar["sub"] as Label).text = I18n.t(str(meta["sub_key"]))
 
 	_start_btn.text = I18n.t("brawl_start")
 	_close_btn.text = I18n.t("menu_close")
@@ -454,22 +415,20 @@ func refresh() -> void:
 	_update_card_styles()
 
 func _update_card_styles() -> void:
-	var dual_sel := (_selected_mode == "dual_2v2")
-	var duel_sel := (_selected_mode == "duel_1v1")
-
-	_dual_card.add_theme_stylebox_override("normal", NeonStyle.panel(NeonStyle.NEON_CYAN if dual_sel else Color("#2b4266"), Color("#112b49", 0.95) if dual_sel else Color("#0d182d", 0.90), 3 if dual_sel else 1, 6))
-	_dual_card.add_theme_stylebox_override("hover", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#15365c", 0.96), 2, 6))
-	_dual_card.add_theme_stylebox_override("pressed", NeonStyle.panel(NeonStyle.NEON_CYAN, Color("#183e69", 0.98), 3, 6))
-
-	_duel_card.add_theme_stylebox_override("normal", NeonStyle.panel(NeonStyle.NEON_MAGENTA if duel_sel else Color("#4a2d61"), Color("#2c1242", 0.95) if duel_sel else Color("#180d29", 0.90), 3 if duel_sel else 1, 6))
-	_duel_card.add_theme_stylebox_override("hover", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#371754", 0.96), 2, 6))
-	_duel_card.add_theme_stylebox_override("pressed", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#411b63", 0.98), 3, 6))
+	for mid in _mode_cards.keys():
+		var bar: Dictionary = _mode_cards[mid]
+		var meta: Dictionary = bar["meta"]
+		var is_sel: bool = (_selected_mode == str(mid))
+		var card: Button = bar["card"]
+		card.add_theme_stylebox_override("normal", NeonStyle.panel(meta["accent"] if is_sel else meta["idle_border"], meta["sel_bg"] if is_sel else meta["idle_bg"], 3 if is_sel else 1, 6))
+		card.add_theme_stylebox_override("hover", NeonStyle.panel(meta["accent"], meta["hover_bg"], 2, 6))
+		card.add_theme_stylebox_override("pressed", NeonStyle.panel(meta["accent"], meta["press_bg"], 3, 6))
 
 func _on_start_pressed() -> void:
 	SfxManager.play("riichi")
-	var chosen := _ally_char_id if _selected_mode == "dual_2v2" else _foe_char_id
-	var accent := NeonStyle.NEON_CYAN if _selected_mode == "dual_2v2" else NeonStyle.NEON_MAGENTA
-	GameSession.sync_from_settings_for_brawl(_selected_mode, chosen)
+	var bar: Dictionary = _mode_cards.get(_selected_mode, {})
+	var accent: Color = bar["meta"]["accent"] if not bar.is_empty() else NeonStyle.NEON_CYAN
+	GameSession.sync_from_settings_for_brawl(_selected_mode, "")
 	close_modal()
 	mode_started.emit(_selected_mode)
 	SceneTransition.transition_to("res://src/scenes/table_scene.tscn", accent)

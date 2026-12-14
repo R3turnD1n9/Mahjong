@@ -68,6 +68,10 @@ var replay_log: Array[Dictionary] = []
 var team_scores: Array[int] = [50000, 50000]
 var dual_swap_used: Array[bool] = [false, false]
 var brawl_pot: int = 100000
+var brawl_won_seats: Array[bool] = [false, false, false, false]
+var brawl_round_wins: Array = []
+var brawl_round_deltas: Array[int] = [0, 0, 0, 0]
+var last_blood_win: Dictionary = {}
 var duel_stage: String = "A"             # "A" = racing to Tenpai, "B" = guess 2 / draw 5
 var duel_attacker: int = -1
 var duel_defender: int = -1
@@ -100,7 +104,7 @@ func start_match(cfg: RulesConfig = null, seed_val: int = 0) -> void:
 func start_round() -> void:
 	wall.clear()
 	dead_wall.clear()
-	dora_count = 1
+	dora_count = 5 if rules.is_dora_fiesta() else 1
 	total_kans = 0
 	kan_owners.clear()
 	hands = []
@@ -147,6 +151,14 @@ func start_round() -> void:
 	duel_b_drawn.clear()
 	duel_b_history.clear()
 	duel_b_outcome = ""
+	brawl_won_seats.clear()
+	brawl_won_seats.resize(player_count)
+	brawl_won_seats.fill(false)
+	brawl_round_wins.clear()
+	brawl_round_deltas.clear()
+	brawl_round_deltas.resize(player_count)
+	brawl_round_deltas.fill(0)
+	last_blood_win.clear()
 
 	# Build & Fisher-Yates shuffle deck: 136 tiles (4P) or 108 tiles (3P Sanma: 2m..8m removed)
 	var deck: Array[int] = []
@@ -300,6 +312,7 @@ func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false) ->
 		"is_chiihou": is_chiihou,
 		"dora_indicators": get_dora_indicators(),
 		"ura_dora_indicators": get_ura_dora_indicators(),
+		"dora_multiplier": 2 if rules.is_dora_fiesta() else 1,
 		"kuitan_allowed": rules.kuitan_allowed,
 		"aka_dora_enabled": rules.aka_dora_enabled,
 		"is_sanma": rules.is_sanma(),
@@ -529,7 +542,7 @@ func do_discard(seat: int, tile_id: int, declare_riichi: bool = false) -> bool:
 			break
 	if all_took_one:
 		# Check Four Winds abortive draw (4P only) BEFORE turning off first_turn_intact
-		if rules.abortive_draws_enabled and player_count == 4 and first_turn_intact and _check_four_winds_abort():
+		if not rules.is_blood_battle() and rules.abortive_draws_enabled and player_count == 4 and first_turn_intact and _check_four_winds_abort():
 			first_turn_intact = false
 			_finish_abortive_draw("res_abort_4w")
 			return true
@@ -579,9 +592,11 @@ func do_tsumo(seat: int) -> bool:
 		total_gain += taken
 		deltas[seat] += total_gain
 	else:
-		# Standard Tsumo payments (in 3P Sanma, looping over the 2 opponents naturally implements Tsumo-zon)
+		# Standard Tsumo payments (in 3P Sanma & Blood Battle, loop only over active opponents)
 		for other in range(player_count):
 			if other == seat:
+				continue
+			if rules.is_blood_battle() and brawl_won_seats[other]:
 				continue
 			var pay: int = eval["tsumo_non_dealer"]
 			if not is_dealer and other == dealer_seat:
@@ -593,9 +608,61 @@ func do_tsumo(seat: int) -> bool:
 
 	for s in range(player_count):
 		scores[s] += deltas[s]
+		if rules.is_blood_battle():
+			brawl_round_deltas[s] += deltas[s]
 	if rules.is_dual_2v2():
 		_sync_dual_team_scores(true)
 	riichi_sticks = 0
+
+	var win_entry := {
+		"seat": seat,
+		"eval": eval,
+		"hand": hands[seat].duplicate(),
+		"melds": melds[seat].duplicate(true),
+		"kitas": kitas[seat].duplicate(),
+		"win_tile": drawn_tile_id,
+		"is_riichi": is_riichi[seat],
+		"win_type": "tsumo",
+		"loser_seat": -1,
+		"deltas": deltas.duplicate(),
+	}
+
+	if rules.is_blood_battle():
+		var win_tid := drawn_tile_id
+		brawl_won_seats[seat] = true
+		hands[seat].erase(win_tid)
+		MahjongTile.sort_ids(hands[seat])
+		drawn_tile_id = -1
+		rinshan_pending = false
+		forbidden_discard_types.clear()
+		first_turn_intact = false
+		for s in range(player_count):
+			ippatsu_active[s] = false
+		brawl_round_wins.append(win_entry)
+		last_blood_win = win_entry.duplicate(true)
+		replay_log.append({
+			"event": "blood_win", "win_type": "tsumo", "seat": seat,
+			"deltas": deltas, "scores": scores.duplicate(),
+		})
+		var round_done := (rules.bust_ends_match and _any_score_negative()) or (_active_seat_count() <= 1) or wall.is_empty()
+		if not round_done:
+			_draw_for_turn(_next_active_seat(seat), false)
+			return true
+		last_round_result = {
+			"type": "tsumo",
+			"winners": brawl_round_wins.duplicate(true),
+			"deltas": brawl_round_deltas.duplicate(),
+			"dealer_repeats": brawl_won_seats[dealer_seat],
+			"dora_indicators": get_dora_indicators(),
+			"ura_dora_indicators": get_ura_dora_indicators(),
+			"blood_battle": true,
+		}
+		phase = Phase.ROUND_OVER
+		replay_log.append({
+			"event": "tsumo", "winner": seat, "deltas": brawl_round_deltas.duplicate(),
+			"scores": scores.duplicate(), "result": last_round_result.duplicate(true),
+		})
+		return true
 
 	last_round_result = {
 		"type": "tsumo",
@@ -705,7 +772,7 @@ func _after_kan_declared(seat: int, _is_open_kan: bool, _tile_id: int, kan_kind:
 	})
 
 	# Check Four Kans abortive draw (if 4 kans split across >= 2 players)
-	if rules.abortive_draws_enabled and total_kans == 4 and kan_owners.size() >= 2:
+	if not rules.is_blood_battle() and rules.abortive_draws_enabled and total_kans == 4 and kan_owners.size() >= 2:
 		_finish_abortive_draw("res_abort_4k")
 		return
 	_draw_for_turn(seat, true)
@@ -727,6 +794,8 @@ func _open_claim_window(source_seat: int, tile_id: int, is_chankan: bool, is_kit
 
 	for offset in range(1, player_count):
 		var s: int = (source_seat + offset) % player_count
+		if rules.is_blood_battle() and brawl_won_seats[s]:
+			continue
 		var opts := _compute_claim_options(s, source_seat, tile_id, is_chankan)
 		if opts["has_any"]:
 			pending_claim_seats.append(s)
@@ -831,8 +900,9 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 		opts["daiminkan_tiles"] = same_tiles.duplicate()
 		opts["has_any"] = true
 
-	# 3. Chi (4P & 2v2! Allowed from Kamicha OR from teammate in 2v2 Dual Resonance)
-	var can_chi_src := ((source_seat + 1) % player_count == seat) or (rules.is_dual_2v2() and rules.is_teammate(seat, source_seat))
+	# 3. Chi (4P & 2v2! Allowed from Kamicha/next-active-seat OR from teammate in 2v2 Dual Resonance)
+	var next_chi_seat := _next_active_seat(source_seat) if rules.is_blood_battle() else ((source_seat + 1) % player_count)
+	var can_chi_src := (next_chi_seat == seat) or (rules.is_dual_2v2() and rules.is_teammate(seat, source_seat))
 	if (not rules.is_sanma()) and not rules.is_duel_1v1() and can_chi_src and t < 27:
 		var num := t % 9
 		var chi_pairs: Array = []
@@ -921,11 +991,12 @@ func _resolve_claims() -> void:
 				_execute_open_meld(s, src_seat, tid, "pon", ptiles)
 				return
 
-	# Priority 3: Chi (4P / 2v2: Shimocha OR teammate across table in Dual Resonance)
+	# Priority 3: Chi (4P / 2v2: Shimocha/next-active OR teammate across table in Dual Resonance)
 	if (not rules.is_sanma()) and not rules.is_duel_1v1():
+		var next_chi := _next_active_seat(src_seat) if rules.is_blood_battle() else ((src_seat + 1) % player_count)
 		for offset in range(1, player_count):
 			var cs: int = (src_seat + offset) % player_count
-			if offset != 1 and not rules.is_teammate(cs, src_seat):
+			if cs != next_chi and not rules.is_teammate(cs, src_seat):
 				continue
 			if submitted_claims.has(cs) and str(submitted_claims[cs].get("type", "skip")) == "chi":
 				var ctiles: Array = submitted_claims[cs].get("tiles", [])
@@ -938,10 +1009,13 @@ func _resolve_claims() -> void:
 
 func _resolve_no_claims(source_seat: int) -> void:
 	# Check Four Riichi abortive draw (4P only, after last discard's Ron check passed!)
-	if rules.abortive_draws_enabled and player_count == 4 and is_riichi[0] and is_riichi[1] and is_riichi[2] and is_riichi[3]:
+	if not rules.is_blood_battle() and rules.abortive_draws_enabled and player_count == 4 and is_riichi[0] and is_riichi[1] and is_riichi[2] and is_riichi[3]:
 		_finish_abortive_draw("res_abort_4r")
 		return
-	var next_seat := (source_seat + 1) % player_count
+	if rules.is_blood_battle() and _active_seat_count() <= 1:
+		_finish_exhaustive_draw()
+		return
+	var next_seat := _next_active_seat(source_seat) if rules.is_blood_battle() else ((source_seat + 1) % player_count)
 	_draw_for_turn(next_seat, false)
 
 static func _compute_kuikae_forbidden_types(mtype: String, called_tid: int, hand_tiles: Array) -> Array[int]:
@@ -1054,13 +1128,64 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 			"kitas": kitas[wseat].duplicate(),
 			"win_tile": win_tid,
 			"is_riichi": is_riichi[wseat],
+			"win_type": "ron",
+			"loser_seat": loser_seat,
+			"deltas": deltas.duplicate(),
 		})
 
 	for s in range(player_count):
 		scores[s] += deltas[s]
+		if rules.is_blood_battle():
+			brawl_round_deltas[s] += deltas[s]
 	if rules.is_dual_2v2():
 		_sync_dual_team_scores(true)
 	riichi_sticks = 0
+
+	if rules.is_blood_battle():
+		drawn_tile_id = -1
+		rinshan_pending = false
+		forbidden_discard_types.clear()
+		first_turn_intact = false
+		for s in range(player_count):
+			ippatsu_active[s] = false
+		for w_entry in winners:
+			var ws := int(w_entry["seat"])
+			brawl_won_seats[ws] = true
+			brawl_round_wins.append(w_entry)
+		last_blood_win = {
+			"seat": ron_seats[0],
+			"seats": ron_seats.duplicate(),
+			"eval": winners[0]["eval"],
+			"win_tile": win_tid,
+			"win_type": "ron",
+			"loser_seat": loser_seat,
+			"deltas": deltas.duplicate(),
+		}
+		replay_log.append({
+			"event": "blood_win", "win_type": "ron", "winners": ron_seats,
+			"loser": loser_seat, "deltas": deltas, "scores": scores.duplicate(),
+		})
+		var round_done := (rules.bust_ends_match and _any_score_negative()) or (_active_seat_count() <= 1) or wall.is_empty()
+		if not round_done:
+			_draw_for_turn(_next_active_seat(loser_seat), false)
+			return
+		last_round_result = {
+			"type": "ron",
+			"winners": brawl_round_wins.duplicate(true),
+			"loser_seat": loser_seat,
+			"deltas": brawl_round_deltas.duplicate(),
+			"dealer_repeats": brawl_won_seats[dealer_seat],
+			"dora_indicators": get_dora_indicators(),
+			"ura_dora_indicators": get_ura_dora_indicators(),
+			"blood_battle": true,
+		}
+		phase = Phase.ROUND_OVER
+		replay_log.append({
+			"event": "ron", "winners": ron_seats, "loser": loser_seat,
+			"deltas": brawl_round_deltas.duplicate(), "scores": scores.duplicate(),
+			"result": last_round_result.duplicate(true),
+		})
+		return
 
 	last_round_result = {
 		"type": "ron",
@@ -1098,8 +1223,12 @@ func _finish_exhaustive_draw() -> void:
 	tenpai.resize(player_count)
 	tenpai.fill(false)
 	var tenpai_count := 0
+	var active_count := 0
 	var revealed_hands: Array = []
 	for s in range(player_count):
+		if rules.is_blood_battle() and brawl_won_seats[s]:
+			continue
+		active_count += 1
 		var c := MahjongTile.counts34_from_ids(hands[s])
 		var waits := ShantenCalc.get_tenpai_waits(c, melds[s].size())
 		if not waits.is_empty():
@@ -1119,12 +1248,16 @@ func _finish_exhaustive_draw() -> void:
 	deltas.resize(player_count)
 	deltas.fill(0)
 	var noten_pool := 2000 if rules.is_sanma() else 3000
-	if not rules.is_duel_1v1() and tenpai_count > 0 and tenpai_count < player_count:
+	if not rules.is_duel_1v1() and tenpai_count > 0 and tenpai_count < active_count:
 		var gain := noten_pool / tenpai_count
-		var loss := noten_pool / (player_count - tenpai_count)
+		var loss := noten_pool / (active_count - tenpai_count)
 		for s in range(player_count):
+			if rules.is_blood_battle() and brawl_won_seats[s]:
+				continue
 			deltas[s] = gain if tenpai[s] else -loss
 			scores[s] += deltas[s]
+			if rules.is_blood_battle():
+				brawl_round_deltas[s] += deltas[s]
 
 	if rules.is_dual_2v2():
 		_sync_dual_team_scores(true)
@@ -1134,11 +1267,15 @@ func _finish_exhaustive_draw() -> void:
 		"draw_reason_key": "res_draw",
 		"tenpai": tenpai,
 		"revealed_hands": revealed_hands,
-		"deltas": deltas,
-		"dealer_repeats": tenpai[dealer_seat],
+		"deltas": brawl_round_deltas.duplicate() if rules.is_blood_battle() else deltas,
+		"dealer_repeats": (brawl_won_seats[dealer_seat] or tenpai[dealer_seat]) if rules.is_blood_battle() else tenpai[dealer_seat],
 		"dora_indicators": get_dora_indicators(),
 		"ura_dora_indicators": [],
 	}
+	if rules.is_blood_battle():
+		last_round_result["blood_battle"] = true
+		if not brawl_round_wins.is_empty():
+			last_round_result["winners"] = brawl_round_wins.duplicate(true)
 	phase = Phase.ROUND_OVER
 	replay_log.append({
 		"event": "round_draw", "tenpai": tenpai, "deltas": deltas,
@@ -1297,6 +1434,10 @@ func export_snapshot() -> Dictionary:
 		"team_scores": team_scores.duplicate(),
 		"dual_swap_used": dual_swap_used.duplicate(),
 		"brawl_pot": brawl_pot,
+		"brawl_won_seats": brawl_won_seats.duplicate(),
+		"brawl_round_wins": brawl_round_wins.duplicate(true),
+		"brawl_round_deltas": brawl_round_deltas.duplicate(),
+		"last_blood_win": last_blood_win.duplicate(true),
 		"duel_stage": duel_stage,
 		"duel_attacker": duel_attacker,
 		"duel_defender": duel_defender,
@@ -1395,11 +1536,48 @@ func restore_snapshot(snap: Dictionary) -> void:
 		duel_b_drawn.clear()
 		for v in snap.get("duel_b_drawn", []): duel_b_drawn.append(int(v))
 		duel_b_history = (snap.get("duel_b_history", []) as Array).duplicate(true)
+	brawl_won_seats.clear()
+	for v in snap.get("brawl_won_seats", []): brawl_won_seats.append(bool(v))
+	while brawl_won_seats.size() < player_count:
+		brawl_won_seats.append(false)
+	brawl_round_wins = (snap.get("brawl_round_wins", []) as Array).duplicate(true)
+	brawl_round_deltas.clear()
+	for v in snap.get("brawl_round_deltas", []): brawl_round_deltas.append(int(v))
+	while brawl_round_deltas.size() < player_count:
+		brawl_round_deltas.append(0)
+	last_blood_win = (snap.get("last_blood_win", {}) as Dictionary).duplicate(true)
 	var target_len := int(snap.get("replay_log_len", replay_log.size()))
 	if target_len >= 0 and target_len <= replay_log.size():
 		replay_log.resize(target_len)
 
-# ==================== BRAWL MODES (2V2 DUAL RESONANCE & 1V1 DUEL) ====================
+# ==================== BRAWL MODES ====================
+
+func _active_seat_count() -> int:
+	var n := 0
+	for s in range(player_count):
+		if s >= brawl_won_seats.size() or not brawl_won_seats[s]:
+			n += 1
+	return n
+
+func _next_active_seat(from_seat: int) -> int:
+	for offset in range(1, player_count + 1):
+		var s := (from_seat + offset) % player_count
+		if s >= brawl_won_seats.size() or not brawl_won_seats[s]:
+			return s
+	return (from_seat + 1) % player_count
+
+func _any_score_negative() -> bool:
+	for s in range(player_count):
+		if scores[s] < 0:
+			return true
+	return false
+
+func consume_blood_win() -> Dictionary:
+	if last_blood_win.is_empty():
+		return {}
+	var out := last_blood_win.duplicate(true)
+	last_blood_win.clear()
+	return out
 
 func _sync_dual_team_scores(rebalance_seats: bool = false) -> void:
 	if not rules.is_dual_2v2() or scores.size() < 4:
