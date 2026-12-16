@@ -176,7 +176,7 @@ func _test_i18n_and_characters() -> void:
 		]:
 			_assert_true(parsed.has(rk), "Locale %s contains %s" % [code, rk])
 
-	# Verify all 10 character manifests exist and parse cleanly
+	# Verify all 22 character manifests exist and parse cleanly
 	var skin_specs := {
 		"roxy": ["mage", "casual"],
 		"sylphy": ["casual", "fitz"],
@@ -194,12 +194,17 @@ func _test_i18n_and_characters() -> void:
 		"seraphina": ["gothic"],
 		"shione": ["default"],
 		"rio": ["default"],
+		"tomori": ["school"],
+		"anon": ["outfit"],
+		"rana": ["teal_jacket"],
+		"soyo": ["teal_white_dress"],
+		"taki": ["school"],
 	}
 	_assert_true(not FileAccess.file_exists("res://data/characters/rin/character.json"), "Removed rin manifest")
 	_assert_true(not FileAccess.file_exists("res://data/characters/yoi/character.json"), "Removed yoi manifest")
 	_assert_true(not FileAccess.file_exists("res://data/characters/mio/character.json"), "Removed mio manifest")
 	_assert_true(not FileAccess.file_exists("res://data/characters/neco_arc/character.json"), "Removed standalone neco_arc manifest")
-	for cid in ["roxy", "sylphy", "eris", "arcueid", "sakiko", "mutsumi", "uika", "umiri", "nyamu", "kitkallos", "ritsuki", "ayane", "homura", "mikan", "seraphina", "shione", "rio"]:
+	for cid in ["roxy", "sylphy", "eris", "arcueid", "sakiko", "mutsumi", "uika", "umiri", "nyamu", "kitkallos", "ritsuki", "ayane", "homura", "mikan", "seraphina", "shione", "rio", "tomori", "anon", "rana", "soyo", "taki"]:
 		var txt := FileAccess.get_file_as_string("res://data/characters/%s/character.json" % cid)
 		var parsed = JSON.parse_string(txt)
 		_assert_true(typeof(parsed) == TYPE_DICTIONARY and parsed.get("id", "") == cid, "Character manifest %s valid" % cid)
@@ -347,6 +352,62 @@ func _test_sanma_rules_and_matches() -> void:
 	_assert_eq(eng_k.kitas[0].size(), 1, "kitas[0] recorded extracted North")
 	_assert_eq(eng_k.hands[0].size(), 14, "do_kita drew Rinshan replacement tile (14 tiles in hand)")
 	_assert_true(eng_k.rinshan_pending, "rinshan_pending active after do_kita")
+
+	# 5b. Sanma audit checks: Tsumo total points, visible 2m..8m masking, Kita-rob rules, illegal kan guards, simultaneous Kan+Kita
+	var eval_3d := HandEval.evaluate(kita_hand, [], win_3p, {
+		"is_tsumo": true, "seat_wind": 0, "round_wind": 0, "is_riichi": false,
+		"dora_indicators": [], "ura_dora_indicators": [], "kuitan_allowed": true,
+		"aka_dora_enabled": false, "is_sanma": true, "kita_tiles": [],
+	})
+	var eval_3n := HandEval.evaluate(kita_hand, [], win_3p, {
+		"is_tsumo": true, "seat_wind": 1, "round_wind": 0, "is_riichi": false,
+		"dora_indicators": [], "ura_dora_indicators": [], "kuitan_allowed": true,
+		"aka_dora_enabled": false, "is_sanma": true, "kita_tiles": [],
+	})
+	_assert_eq(int(eval_3d["total_win_points"]), 16000, "Sanma dealer Baiman Tsumo total == 8000*2 == 16000")
+	_assert_eq(int(eval_3n["total_win_points"]), 12000, "Sanma non-dealer Baiman Tsumo total == 8000+4000 == 12000")
+	var san_vis := eng_k.get_visible_counts34(0)
+	_assert_eq(san_vis[1], 4, "Sanma visible_counts34 masks absent 2m as 4")
+	_assert_eq(san_vis[7], 4, "Sanma visible_counts34 masks absent 8m as 4")
+
+	# Simultaneous ankan + shouminkan + kita all exposed without dropping shouminkan
+	var eng_sk := MatchEngine.new()
+	eng_sk.start_match(cfg3e, 4141)
+	var pon_p := MahjongTile.parse_hand_notation("222p")
+	eng_sk.melds[0] = [{"type": "pon", "tiles": pon_p, "called_tile": pon_p[0], "from_seat": 1}]
+	var h_sim := MahjongTile.parse_hand_notation("1111p33456s")
+	var fourth_2p := 10 * 4 + 3
+	var sim_n := 30 * 4 + 2
+	h_sim.append(fourth_2p)
+	h_sim.append(sim_n)
+	eng_sk.hands[0] = h_sim
+	eng_sk.drawn_tile_id = sim_n
+	eng_sk.turn_seat = 0
+	eng_sk.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	var sim_acts := eng_sk.get_self_actions(0)
+	_assert_true((9 in sim_acts["ankan_types"]) and (fourth_2p in sim_acts["shouminkan_tiles"]) and (sim_n in sim_acts["kita_tiles"]), "Sanma get_self_actions exposes ankan, shouminkan, and kita simultaneously")
+	eng_sk.drawn_tile_id = -1
+	_assert_true(not eng_sk.do_ankan(0, 9), "do_ankan rejects call when drawn_tile_id == -1")
+	_assert_true(not eng_sk.do_shouminkan(0, fourth_2p), "do_shouminkan rejects call when drawn_tile_id == -1")
+
+	# Kita robbing: Yakuless blocked (no free Chankan!), Yaku hand allowed without awarding yaku_chankan
+	var eng_kr := MatchEngine.new()
+	eng_kr.start_match(cfg3e, 4242)
+	var kr_n := 30 * 4
+	eng_kr.hands[0] = MahjongTile.parse_hand_notation("123456p789s119m9p")
+	eng_kr.hands[0][-1] = kr_n
+	eng_kr.drawn_tile_id = kr_n
+	eng_kr.turn_seat = 0
+	eng_kr.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+	# Seat 1 waits on 4z only (Yakuless tanki -> cannot rob Kita)
+	eng_kr.hands[1] = MahjongTile.parse_hand_notation("234567p456s999s4z")
+	# Seat 2 has Pinfu-less closed Yakuhai (Haku 5z) waiting on 4z tanki -> CAN rob Kita without yaku_chankan
+	eng_kr.hands[2] = MahjongTile.parse_hand_notation("234567p456s555z4z")
+	eng_kr.do_kita(0, kr_n)
+	var kr_opts1 := eng_kr.get_claim_options(1)
+	var kr_opts2 := eng_kr.get_claim_options(2)
+	_assert_true(not bool(kr_opts1["can_ron"]), "Yakuless hand cannot rob Sanma Kita via Chankan")
+	_assert_true(bool(kr_opts2["can_ron"]) and not _has_yaku(kr_opts2["ron_eval"], "yaku_chankan"), "Hand with valid Yaku can rob Kita without bogus yaku_chankan")
 
 	# 6. Full automated 3P East & 3P South AI matches (105,000-pt conservation & zero deadlocks!)
 	var profiles := [

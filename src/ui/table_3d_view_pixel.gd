@@ -52,6 +52,7 @@ static var _shared_neon_mesh: ArrayMesh = null
 static var _shared_floor_mesh: BoxMesh = null
 static var _shared_floor_mat: StandardMaterial3D = null
 static var _shared_side_tex_cache: Dictionary = {}
+static var _shared_back_pixel_tex_cache: Dictionary = {}
 static var _shared_face_mat_cache: Dictionary = {}
 static var _shared_face_last_mat_cache: Dictionary = {}
 static var _shared_face_tsumo_mat_cache: Dictionary = {}
@@ -98,7 +99,7 @@ func _ready() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = _compute_native_vp_size()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_viewport.msaa_3d = Viewport.MSAA_2X
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED
 	_viewport.anisotropic_filtering_level = Viewport.ANISOTROPY_16X
 	_viewport.use_debanding = true
 	_viewport.own_world_3d = true
@@ -145,14 +146,19 @@ func _apply_tile_back_color(color_id: String = "") -> void:
 			side_c, side_c.lightened(0.18), side_c.darkened(0.28), false, true
 		)
 	if _mat_jade_back != null:
-		_mat_jade_back.albedo_texture = TileAtlas.get_hd_back_tex(color_id)
+		_mat_jade_back.albedo_texture = _get_back_pixel_tex(color_id)
 		var is_ginkgo := (Settings.tile_back_color if color_id == "" else color_id) == "jade_ginkgo"
-		_mat_jade_back.roughness = 0.32 if is_ginkgo else 0.48
-		_mat_jade_back.metallic = 0.16 if is_ginkgo else 0.05
+		_mat_jade_back.roughness = 0.78 if is_ginkgo else 0.88
+		_mat_jade_back.metallic = 0.06 if is_ginkgo else 0.0
 
 func _compute_native_vp_size() -> Vector2i:
-	# Fixed 1.5x internal resolution (1440x810): crisp readable river tiles + subtle pixel aesthetic
-	return Vector2i(1440, 810)
+	var win_sz := get_tree().root.size if get_tree() != null and get_tree().root != null else Vector2i(1920, 1080)
+	if win_sz.x < 960 or win_sz.y < 540:
+		return Vector2i(1920, 1080)
+	# Match exact 16:9 aspect inside the native window pixel resolution so faces stay crisp while pixel textures remain NEAREST.
+	var target_w := mini(win_sz.x, int(roundf(float(win_sz.y) * 16.0 / 9.0)))
+	var target_h := mini(win_sz.y, int(roundf(float(win_sz.x) * 9.0 / 16.0)))
+	return Vector2i(maxi(1920, target_w), maxi(1080, target_h))
 
 func _on_root_size_changed() -> void:
 	if _viewport != null:
@@ -175,6 +181,80 @@ func _get_side_pixel_tex(base_col: Color, top_col: Color, bot_col: Color, rim_to
 	var tex := _build_side_pixel_tex(base_col, top_col, bot_col, rim_top, rim_bot)
 	_shared_side_tex_cache[key] = tex
 	return tex
+
+func _get_back_pixel_tex(color_id: String = "") -> Texture2D:
+	var cid := Settings.tile_back_color if color_id == "" else color_id
+	if cid == "":
+		cid = "green"
+	if _shared_back_pixel_tex_cache.has(cid):
+		return _shared_back_pixel_tex_cache[cid]
+	var tex := _build_back_pixel_tex(cid)
+	_shared_back_pixel_tex_cache[cid] = tex
+	return tex
+
+func _build_back_pixel_tex(cid: String) -> ImageTexture:
+	if cid == "jade_ginkgo":
+		var gtex := TileAtlas.get_hd_back_tex("jade_ginkgo")
+		if gtex != null and gtex.get_image() != null:
+			var gim := gtex.get_image().duplicate() as Image
+			var gw := gim.get_width()
+			var gh := gim.get_height()
+			var inset_x := maxi(0, int(roundf(float(gw) * 0.03)))
+			var inset_y := maxi(0, int(roundf(float(gh) * 0.025)))
+			if gw > inset_x * 2 + 8 and gh > inset_y * 2 + 8:
+				gim = gim.get_region(Rect2i(inset_x, inset_y, gw - inset_x * 2, gh - inset_y * 2))
+			gim.resize(26, 36, Image.INTERPOLATE_NEAREST)
+			var g_outline := Color("#0a231b")
+			for y in range(36):
+				gim.set_pixel(0, y, g_outline)
+				gim.set_pixel(25, y, g_outline)
+			for x in range(26):
+				gim.set_pixel(x, 0, g_outline)
+				gim.set_pixel(x, 35, g_outline)
+			return ImageTexture.create_from_image(gim)
+
+	# 18x25 crisp Hi-Bit Bayer-dithered pixel-art tile back matched to felt/wood texel scale
+	var w := 18
+	var h := 25
+	var base := TileAtlas.get_3d_side_color(cid)
+	var accent := TileAtlas.get_color_accent(cid)
+	var pal: Array[Color] = [
+		Color("#0f1722"),                         # 0: crisp outer dark pixel rim
+		base.darkened(0.46),                      # 1: deep shadow & recessed frame
+		base.darkened(0.22),                      # 2: shaded dither tone
+		base.lightened(0.06),                     # 3: main body fill
+		base.lerp(accent, 0.42).lightened(0.16),  # 4: pixel bevel highlight & center motif
+		accent.lightened(0.28),                   # 5: bright specular corner pixel
+	]
+	var im := Image.create(w, h, false, Image.FORMAT_RGB8)
+	for y in range(h):
+		for x in range(w):
+			var idx := 3
+			if x == 0 or x == w - 1 or y == 0 or y == h - 1:
+				idx = 0
+			elif y == 1 or x == 1:
+				idx = 5 if (x <= 2 and y <= 2) else 4
+			elif y == h - 2 or x == w - 2:
+				idx = 1
+			elif x == 2 or x == w - 3 or y == 2 or y == h - 3:
+				idx = 3 if (x + y) % 2 == 0 else 2
+			elif (x == 3 or x == w - 4) and y >= 3 and y <= h - 4:
+				idx = 1 if (y > 3 and y < h - 4) else 4
+			elif (y == 3 or y == h - 4) and x >= 3 and x <= w - 4:
+				idx = 1
+			else:
+				var nx := (float(x) - float(w - 1) * 0.5) / float(w - 8)
+				var ny := (float(y) - float(h - 1) * 0.5) / float(h - 8)
+				var lum := 3.35 - (nx * 0.55 + ny * 0.75) - (nx * nx + ny * ny) * 0.55
+				var d := _bayer4(x, y) * 0.95
+				idx = clampi(int(roundf(lum + d)), 2, 4)
+				# Subtle 2x2 pixel center diamond sheen
+				var dx := absf(float(x) - float(w - 1) * 0.5)
+				var dy := absf(float(y) - float(h - 1) * 0.5)
+				if dx <= 1.2 and dy <= 1.2 and (dx + dy) <= 1.6:
+					idx = 4
+			im.set_pixel(x, y, pal[idx])
+	return ImageTexture.create_from_image(im)
 
 func _build_side_pixel_tex(base_col: Color, top_col: Color, bot_col: Color, rim_top: bool, rim_bot: bool) -> ImageTexture:
 	# 56x16 Hi-Bit pixel sidewall texture with crisp corner seam lines & top/bottom pixel outlines
@@ -203,8 +283,10 @@ func _init_shared_materials() -> void:
 			Color("#e5dcc5"), Color("#f8f2e2"), Color("#cfc2a4"), true, false
 		)
 		_shared_mat_ivory.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		_shared_mat_ivory.roughness = 0.65
-		_shared_mat_ivory.metallic = 0.02
+		_shared_mat_ivory.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		_shared_mat_ivory.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_shared_mat_ivory.roughness = 0.85
+		_shared_mat_ivory.metallic = 0.0
 	_mat_ivory = _shared_mat_ivory
 
 	if _shared_mat_ivory_tsumogiri == null:
@@ -223,14 +305,18 @@ func _init_shared_materials() -> void:
 		side_c, side_c.lightened(0.18), side_c.darkened(0.28), false, true
 	)
 	_mat_jade_side.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	_mat_jade_side.roughness = 0.50
-	_mat_jade_side.metallic = 0.04
+	_mat_jade_side.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	_mat_jade_side.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_mat_jade_side.roughness = 0.85
+	_mat_jade_side.metallic = 0.0
 
 	_mat_jade_back = StandardMaterial3D.new()
-	_mat_jade_back.albedo_texture = TileAtlas.get_hd_back_tex()
-	_mat_jade_back.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-	_mat_jade_back.roughness = 0.32 if Settings.tile_back_color == "jade_ginkgo" else 0.48
-	_mat_jade_back.metallic = 0.16 if Settings.tile_back_color == "jade_ginkgo" else 0.05
+	_mat_jade_back.albedo_texture = _get_back_pixel_tex()
+	_mat_jade_back.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_mat_jade_back.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	_mat_jade_back.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	_mat_jade_back.roughness = 0.78 if Settings.tile_back_color == "jade_ginkgo" else 0.88
+	_mat_jade_back.metallic = 0.06 if Settings.tile_back_color == "jade_ginkgo" else 0.0
 
 	if _shared_shadow_mat == null:
 		var sh := Shader.new()
@@ -300,8 +386,8 @@ func _get_face_mat(code: String, is_last: bool = false, is_tsumogiri: bool = fal
 	var mat := StandardMaterial3D.new()
 	var tex := TileAtlas.get_hd_tex_by_code(code)
 	mat.albedo_texture = tex
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
-	mat.roughness = 0.60
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 0.72
 	if is_last and is_tsumogiri:
 		mat.albedo_color = Color(0.72, 0.60, 0.22)
 		mat.emission_enabled = true

@@ -20,8 +20,8 @@ func _ready() -> void:
 
 	# 2. Verify CharacterRegistry discovery & extensibility API
 	var chars := CharacterRegistry.get_all_characters()
-	if chars.size() != 17 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null or CharacterRegistry.get_character("mio") != null or CharacterRegistry.get_character("neco_arc") != null:
-		printerr("[FAIL] Expected 17 built-in characters without rin/yoi/mio/standalone neco_arc, got %d" % chars.size())
+	if chars.size() != 22 or CharacterRegistry.get_character("rin") != null or CharacterRegistry.get_character("yoi") != null or CharacterRegistry.get_character("mio") != null or CharacterRegistry.get_character("neco_arc") != null:
+		printerr("[FAIL] Expected 22 built-in characters without rin/yoi/mio/standalone neco_arc, got %d" % chars.size())
 		errs += 1
 	else:
 		print("  [OK] CharacterRegistry loaded %d characters: %s" % [chars.size(), str(CharacterRegistry.get_character_ids())])
@@ -85,6 +85,15 @@ func _ready() -> void:
 		errs += 1
 	else:
 		print("  [OK] Mutsumi 3-skin & 12/8-frame animations verified")
+
+	# Verify all 5 newly imported MyGO!!!!! characters resolve cleanly with animations & voices
+	for mygo_id: String in ["tomori", "anon", "rana", "soyo", "taki"]:
+		var mp := CharacterRegistry.resolve_character(mygo_id)
+		if mp == null or mp.id != mygo_id or mp.portrait_half == null or mp.avatars.size() != 3 or mp.half_blink_frames.size() != 2 or mp.half_action_frames.size() != 12 or mp.avatar_action_frames.size() != 8 or mp.avatar_expr_alts.size() != 2 or mp.avatar_blink_tex == null or mp.avatar_blink_half_tex == null or mp.voices.size() != 7 or mp.get_line("riichi") == "":
+			printerr("[FAIL] MyGO character %s resolution / animation / voice check failed" % mygo_id)
+			errs += 1
+		else:
+			print("  [OK] MyGO character %s (%s) resolved cleanly" % [mygo_id, mp.get_display_name()])
 
 	# Dynamically register a 5th custom character to verify future extensibility
 	var custom := CharacterProfile.new()
@@ -212,6 +221,69 @@ func _ready() -> void:
 		Settings.save_settings()
 		GameSession.sync_from_settings_for_solo()
 
+		# 4a2. Verify Sanma Kita vs Kan button separation & multi-kan picker
+		GameSession.match_mode = "3p_east"
+		var sanma_node := table_packed.instantiate()
+		add_child(sanma_node)
+		var pon_tiles_s := MahjongTile.parse_hand_notation("222p")
+		sanma_node.engine.melds[0] = [{"type": "pon", "tiles": pon_tiles_s, "called_tile": pon_tiles_s[0], "from_seat": 1}]
+		var h_san_ui := MahjongTile.parse_hand_notation("1111p33456s")
+		var fourth_2p_ui := 10 * 4 + 3
+		var north_ui := 30 * 4 + 1
+		h_san_ui.append(fourth_2p_ui)
+		h_san_ui.append(north_ui)
+		sanma_node.engine.hands[0] = h_san_ui
+		sanma_node.engine.drawn_tile_id = north_ui
+		sanma_node.engine.turn_seat = 0
+		sanma_node.engine.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+		sanma_node._refresh_all()
+		var kan_btn_ref: Button = null
+		var kita_btn_ref: Button = null
+		for b_raw in sanma_node._action_bar.get_children():
+			if b_raw is Button:
+				var bt: String = (b_raw as Button).text
+				if bt == I18n.t("act_kan"):
+					kan_btn_ref = b_raw
+				elif bt == I18n.t("act_kita"):
+					kita_btn_ref = b_raw
+		if kan_btn_ref == null or kita_btn_ref == null or sanma_node.engine.kitas[0].size() != 0:
+			printerr("[FAIL] Sanma action bar missing separate Kan and Kita buttons (kan=%s kita=%s)" % [str(kan_btn_ref != null), str(kita_btn_ref != null)])
+			errs += 1
+		else:
+			kita_btn_ref.emit_signal("pressed")
+			await get_tree().process_frame
+			if sanma_node.engine.kitas[0].size() != 1 or sanma_node.engine.total_kans != 0:
+				printerr("[FAIL] Clicking Kita button did not execute Kita exclusively (kitas=%d kans=%d)" % [sanma_node.engine.kitas[0].size(), sanma_node.engine.total_kans])
+				errs += 1
+			else:
+				sanma_node.engine.hands[0] = h_san_ui.duplicate()
+				sanma_node.engine.hands[0].erase(north_ui)
+				var extra_s := MahjongTile.parse_hand_notation("1s")[0]
+				sanma_node.engine.hands[0].append(extra_s)
+				sanma_node.engine.drawn_tile_id = extra_s
+				sanma_node.engine.turn_seat = 0
+				sanma_node.engine.phase = MatchEngine.Phase.WAIT_SELF_ACTION
+				sanma_node._refresh_all()
+				var kan_btn2: Button = null
+				for b_raw in sanma_node._action_bar.get_children():
+					if b_raw is Button and (b_raw as Button).text == I18n.t("act_kan"):
+						kan_btn2 = b_raw
+						break
+				if kan_btn2 != null:
+					kan_btn2.emit_signal("pressed")
+				if not sanma_node._chi_picker_panel.visible or sanma_node._chi_picker_box.get_child_count() != 2:
+					printerr("[FAIL] Sanma multi-kan picker failed (vis=%s cnt=%d)" % [str(sanma_node._chi_picker_panel.visible), sanma_node._chi_picker_box.get_child_count()])
+					errs += 1
+				else:
+					(sanma_node._chi_picker_box.get_child(0) as Button).emit_signal("pressed")
+					if sanma_node.engine.total_kans != 1:
+						printerr("[FAIL] Kan picker did not execute selected Kan")
+						errs += 1
+					else:
+						print("  [OK] Sanma separate Kita vs Kan buttons, Kita execution & multi-Kan picker verified")
+		sanma_node.queue_free()
+		GameSession.sync_from_settings_for_solo()
+
 		# 4b. Brawl Modes smoke (2v2 Dual Resonance + 1v1 Ten-Harada Duel + LAN Lobby Brawl Playstyle)
 		GameSession.sync_from_settings_for_brawl("dual_2v2")
 		var b2_node := table_packed.instantiate()
@@ -256,20 +328,26 @@ func _ready() -> void:
 			bm_node.queue_free()
 		GameSession.sync_from_settings_for_solo()
 
-		# 4c. LAN Lobby Simplified Playstyle + Waiting Room Live Config verification
+		# 4c. LAN Lobby Simplified Browse (no playstyle buttons) + Waiting Room Live Config + Brawl Horizontal Slider
 		var lan_packed := load("res://src/scenes/lan_lobby.tscn") as PackedScene
 		if lan_packed != null:
 			var lan_node := lan_packed.instantiate()
 			add_child(lan_node)
-			if lan_node._playstyle_btns.size() != 2 or not lan_node._playstyle_btns.has("normal") or not lan_node._playstyle_btns.has("brawl"):
-				printerr("[FAIL] LanLobby expected exactly 2 playstyle buttons (normal/brawl)")
+			if ("_playstyle_btns" in lan_node) or ("_create_playstyle" in lan_node) or lan_node._wait_brawl_slider == null:
+				printerr("[FAIL] LanLobby still exposes redundant Browse playstyle selector or missing _wait_brawl_slider")
 				errs += 1
 			else:
-				(lan_node._playstyle_btns["brawl"] as Button).emit_signal("pressed")
-				var ps_ok: bool = (lan_node._create_playstyle == "brawl")
-				LanNetwork.host_room({"playstyle": "brawl", "prefill_ai": true})
+				LanNetwork.host_room({"playstyle": "normal", "mode": "4p_east", "prefill_ai": true})
 				await get_tree().process_frame
 				var s4 := (LanNetwork.room_state.get("seats", []) as Array).size()
+				LanNetwork.host_update_room_rules({"playstyle": "brawl"})
+				await get_tree().process_frame
+				await get_tree().process_frame
+				var brawl_vis: bool = lan_node._wait_brawl_wrap.visible and not lan_node._wait_norm_mode_row.visible
+				lan_node._sync_wait_brawl_slider_range()
+				var can_slide: bool = lan_node._wait_brawl_slider.editable and lan_node._wait_brawl_slider.max_value > 10.0
+				lan_node._apply_wait_brawl_scroll(lan_node._wait_brawl_slider.max_value)
+				var scrolled_ok: bool = (lan_node._wait_brawl_strip.position.x < -10.0)
 				LanNetwork.host_update_room_rules({"mode": "brawl_duel_1v1"})
 				await get_tree().process_frame
 				var s2 := (LanNetwork.room_state.get("seats", []) as Array).size()
@@ -280,11 +358,11 @@ func _ready() -> void:
 				await get_tree().process_frame
 				var s_w := (LanNetwork.room_state.get("seats", []) as Array).size()
 				LanNetwork.leave_room()
-				if not ps_ok or s4 != 4 or s2 != 2 or s3 != 3 or s_w != 4:
-					printerr("[FAIL] LanLobby Waiting Room live rule resize failed (ps=%s s4=%d s2=%d s3=%d sw=%d)" % [str(ps_ok), s4, s2, s3, s_w])
+				if s4 != 4 or s2 != 2 or s3 != 3 or s_w != 4 or not brawl_vis or not can_slide or not scrolled_ok:
+					printerr("[FAIL] LanLobby Waiting Room live rule resize / Brawl slider failed (s4=%d s2=%d s3=%d sw=%d bvis=%s slide=%s scr=%s)" % [s4, s2, s3, s_w, str(brawl_vis), str(can_slide), str(scrolled_ok)])
 					errs += 1
 				else:
-					print("  [OK] LanLobby 2-playstyle Browse & Waiting Room live rule resizing (4->2->3->4) verified")
+					print("  [OK] LanLobby clean Browse, Waiting Room Brawl horizontal slider & live rule resizing (4->2->3->4) verified")
 			lan_node.queue_free()
 
 	# 5. Instantiate ReplayModal with JSON-parsed TYPE_FLOAT hands & multi-round global AI UI checks
@@ -430,6 +508,9 @@ func _ready() -> void:
 			errs += 1
 		elif mat_last.albedo_color.b > 0.40 or not mat_last.emission_enabled or mat_last.emission_texture == null or mat_last_tsu.albedo_color.get_luminance() >= mat_last.albedo_color.get_luminance():
 			printerr("[FAIL] %s last-discard yellow/emission material check failed" % sname)
+			errs += 1
+		elif sname == "Pixel" and (mat_ted.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC or v._mat_jade_back.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST or v._mat_jade_back.albedo_texture == null or v._mat_jade_back.albedo_texture.get_width() > 32 or v._mat_jade_side.texture_filter != BaseMaterial3D.TEXTURE_FILTER_NEAREST or v.texture_filter != CanvasItem.TEXTURE_FILTER_NEAREST or v._viewport.msaa_3d != Viewport.MSAA_DISABLED):
+			printerr("[FAIL] Pixel mode must filter faces cleanly while keeping tile backs/sides pixelated")
 			errs += 1
 		else:
 			v.sync_from_state({
@@ -785,7 +866,7 @@ func _ready() -> void:
 			}
 			var bad_manifest := good_manifest.duplicate(true)
 			(bad_manifest["patch"] as Dictionary)["sha256"] = "0".repeat(64)
-			var serve_state := {"manifest": good_manifest}
+			var serve_state := {"manifest": good_manifest, "rel_tag": "v" + base_v}
 
 			var poll_http := func(peers: Array) -> void:
 				while usrv.is_connection_available():
@@ -805,6 +886,31 @@ func _ready() -> void:
 						var parts := req_txt.split(" ")
 						if parts.size() >= 2:
 							path = parts[1]
+						if path.begins_with("/missing.json"):
+							var not_found := "404 Not Found".to_utf8_buffer()
+							var hdr404 := (
+								"HTTP/1.1 404 Not Found\r\n"
+								+ "Content-Type: text/plain\r\n"
+								+ "Content-Length: %d\r\n" % not_found.size()
+								+ "Connection: close\r\n\r\n"
+							).to_utf8_buffer()
+							p.put_data(hdr404)
+							p.put_data(not_found)
+							p.disconnect_from_host()
+							peers.remove_at(idx)
+							continue
+						if path.begins_with("/releases/latest"):
+							var loc_tag: String = str(serve_state["rel_tag"])
+							var hdr302 := (
+								"HTTP/1.1 302 Found\r\n"
+								+ "Location: https://github.com/xuda-ye-math/Mahjong/releases/tag/%s\r\n" % loc_tag
+								+ "Content-Length: 0\r\n"
+								+ "Connection: close\r\n\r\n"
+							).to_utf8_buffer()
+							p.put_data(hdr302)
+							p.disconnect_from_host()
+							peers.remove_at(idx)
+							continue
 						var payload := PackedByteArray()
 						var ctype := "application/json; charset=utf-8"
 						if path.begins_with("/probe.pck"):
@@ -867,6 +973,23 @@ func _ready() -> void:
 					poll_http.call(http_peers)
 					await get_tree().process_frame
 			var sha_rejected: bool = (str(upd.status) == "error" and str(upd.last_error_kind) == "download" and not FileAccess.file_exists(dl_dir.path_join("patch_9.9.9.pck")))
+			# 404 -> /releases/latest 302 tag fallback tests (same version vs newer version)
+			upd.set_overrides_for_test(dl_dir, "http://127.0.0.1:%d/missing.json" % uport, "http://127.0.0.1:%d/releases/latest" % uport)
+			serve_state["rel_tag"] = "v" + base_v
+			upd.check_for_updates()
+			var t4 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t4 < 10000 and str(upd.status) == "checking":
+				poll_http.call(http_peers)
+				await get_tree().process_frame
+			var fb_same_ok: bool = (str(upd.status) == "up_to_date" and str(upd.status_detail) == base_v)
+			upd.set_overrides_for_test(dl_dir, "http://127.0.0.1:%d/missing.json" % uport, "http://127.0.0.1:%d/releases/latest" % uport)
+			serve_state["rel_tag"] = "v9.9.9"
+			upd.check_for_updates()
+			var t5 := Time.get_ticks_msec()
+			while Time.get_ticks_msec() - t5 < 10000 and str(upd.status) == "checking":
+				poll_http.call(http_peers)
+				await get_tree().process_frame
+			var fb_new_ok: bool = (str(upd.status) == "available" and str(upd.status_detail) == "9.9.9" and not bool(upd.can_hot_patch()))
 			for entry in http_peers:
 				(entry["peer"] as StreamPeerTCP).disconnect_from_host()
 			usrv.stop()
@@ -877,13 +1000,13 @@ func _ready() -> void:
 				and upd._parse_proxy_endpoint("127.0.0.1:7897") == {"host": "127.0.0.1", "port": 7897}
 				and upd._parse_proxy_endpoint("http=127.0.0.1:8000;https=127.0.0.1:7897", true) == {"host": "127.0.0.1", "port": 7897}
 				and upd._format_http_result(13) == "timeout (err 13)"
-				and str(upd.current_version) == "0.3.8"
+				and str(upd.current_version) == "0.3.9"
 			)
-			if not (avail_ok and ready_ok and mounted_ok and sha_rejected and proxy_ok):
-				printerr("[FAIL] Updater loopback/proxy/version failed: avail=%s ready=%s mounted=%s sha_rejected=%s proxy_ok=%s ver=%s status=%s detail=%s" % [str(avail_ok), str(ready_ok), str(mounted_ok), str(sha_rejected), str(proxy_ok), str(upd.current_version), str(upd.status), str(upd.status_detail)])
+			if not (avail_ok and ready_ok and mounted_ok and sha_rejected and fb_same_ok and fb_new_ok and proxy_ok):
+				printerr("[FAIL] Updater loopback/proxy/fallback failed: avail=%s ready=%s mounted=%s sha_rejected=%s fb_same=%s fb_new=%s proxy_ok=%s ver=%s status=%s detail=%s" % [str(avail_ok), str(ready_ok), str(mounted_ok), str(sha_rejected), str(fb_same_ok), str(fb_new_ok), str(proxy_ok), str(upd.current_version), str(upd.status), str(upd.status_detail)])
 				errs += 1
 			else:
-				print("  [OK] Updater manifest check, proxy parser, v0.3.8, download, sha256 & mount verified")
+				print("  [OK] Updater manifest check, 404->302 release fallback, proxy parser, v0.3.9, download, sha256 & mount verified")
 
 		upd.clear_test_overrides()
 		_rm_tree_recursive(ProjectSettings.globalize_path(test_root))

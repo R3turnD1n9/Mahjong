@@ -842,7 +842,7 @@ func _announce_call_fx(seat: int, ctype: String) -> void:
 		"kan", "daiminkan":
 			key = "act_kan"; line_key = "kan"; col = NeonStyle.NEON_MAGENTA
 		"kita":
-			key = "act_kita"; line_key = "kan"; col = NeonStyle.NEON_CYAN
+			key = "act_kita"; line_key = "kita"; col = NeonStyle.NEON_CYAN
 		"ron":
 			_announce_win_fx(seat, "ron")
 			return
@@ -891,7 +891,7 @@ func _announce_win_fx(seat: int, wtype: String) -> void:
 	_bounce_seat_hud(seat)
 
 	var loser_seat: int = int(rres.get("loser_seat", -1))
-	if loser_seat >= 0 and loser_seat < 4 and loser_seat != seat:
+	if loser_seat >= 0 and loser_seat < engine.player_count and loser_seat != seat:
 		_show_bubble(loser_seat, seat_chars[loser_seat].get_line("deal_in"))
 
 	var headline := (I18n.t("act_tsumo") if wtype == "tsumo" else I18n.t("act_ron")) + "!"
@@ -1067,10 +1067,12 @@ func _sync_table_3d() -> void:
 			var fseat: int = int(m.get("from_seat", s))
 			fm["from_rel"] = (fseat - s + pcount) % pcount
 			formatted_melds.append(fm)
-		# Append Sanma Kita (extracted North) tiles as upright single-tile meld entries
-		if s < engine.kitas.size():
+		# Append Sanma Kita (extracted North) tiles as one compact upright group
+		if s < engine.kitas.size() and not (engine.kitas[s] as Array).is_empty():
+			var sk_tiles: Array[int] = []
 			for ktid in engine.kitas[s]:
-				formatted_melds.append({"type": "kita", "tiles": [int(ktid)], "from_rel": 0})
+				sk_tiles.append(int(ktid))
+			formatted_melds.append({"type": "kita", "tiles": sk_tiles, "from_rel": 0})
 		melds_v[vs] = formatted_melds
 
 	var turn_vs := _logical_to_visual_seat(engine.turn_seat) if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION else -1
@@ -1157,6 +1159,7 @@ func _refresh_seat_huds() -> void:
 
 func _refresh_player_hand() -> void:
 	for c in _player_hand_layer.get_children():
+		_player_hand_layer.remove_child(c)
 		c.queue_free()
 	if _is_training_mode:
 		_clear_training_analysis_overlays()
@@ -1348,6 +1351,7 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 		return
 
 	for c in _wait_helper_box.get_children():
+		_wait_helper_box.remove_child(c)
 		c.queue_free()
 
 	var lbl := Label.new()
@@ -1360,6 +1364,8 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 	var riichi_flag := (engine.is_riichi[_local_seat] if _local_seat < engine.is_riichi.size() else false) or _riichi_arm_mode
 	var local_kitas: Array = engine.kitas[_local_seat] if _local_seat < engine.kitas.size() else []
 	for wt in waits:
+		if engine.rules.is_sanma() and wt >= 1 and wt <= 7:
+			continue
 		var item := HBoxContainer.new()
 		item.add_theme_constant_override("separation", 2)
 		var icon := TextureRect.new()
@@ -1422,11 +1428,22 @@ func _update_wait_helper(hover_discard_tid: int) -> void:
 
 	_wait_helper_panel.visible = true
 
+func _layout_action_bar() -> void:
+	var btn_cnt := _action_bar.get_child_count()
+	var rows := maxi(1, int(ceil(float(btn_cnt) / 2.0)))
+	var bar_h := rows * 30 + (rows - 1) * 6
+	_action_bar.position = Vector2(746, 534 - bar_h)
+	_action_bar.size = Vector2(206, bar_h)
+	if _train_badge != null:
+		_train_badge.visible = (btn_cnt == 0)
+
 func _refresh_action_buttons() -> void:
 	for c in _action_bar.get_children():
+		_action_bar.remove_child(c)
 		c.queue_free()
 	_chi_picker_panel.visible = false
 	if _client_action_sent:
+		_layout_action_bar()
 		return
 
 	if engine.phase == MatchEngine.Phase.WAIT_SELF_ACTION and engine.turn_seat == _local_seat:
@@ -1447,17 +1464,31 @@ func _refresh_action_buttons() -> void:
 			)
 			_action_bar.add_child(b)
 
-		var ankans: Array = acts.get("ankan_types", [])
-		var shouminkans: Array = acts.get("shouminkan_tiles", [])
-		if not ankans.is_empty():
-			var kt: int = int(ankans[0])
+		var kan_options: Array[Dictionary] = []
+		var local_hand: Array[int] = engine.hands[_local_seat] if _local_seat < engine.hands.size() else []
+		for kt_v in acts.get("ankan_types", []):
+			var kt: int = int(kt_v)
+			var rep_tid: int = kt * 4
+			for tid in local_hand:
+				if (int(tid) >> 2) == kt:
+					rep_tid = int(tid)
+					break
+			kan_options.append({"action": "ankan", "tile_type": kt, "tile_id": rep_tid})
+		for ktid_v in acts.get("shouminkan_tiles", []):
+			var ktid: int = int(ktid_v)
+			kan_options.append({"action": "shouminkan", "tile_type": ktid >> 2, "tile_id": ktid})
+		if not kan_options.is_empty():
 			var b := NeonStyle.make_button(I18n.t("act_kan"), NeonStyle.NEON_MAGENTA, Vector2(98, 30), 12)
-			b.pressed.connect(func(): _submit_local_self_action({"action": "ankan", "tile_type": kt}))
-			_action_bar.add_child(b)
-		elif not shouminkans.is_empty():
-			var ktid: int = int(shouminkans[0])
-			var b := NeonStyle.make_button(I18n.t("act_kan"), NeonStyle.NEON_MAGENTA, Vector2(98, 30), 12)
-			b.pressed.connect(func(): _submit_local_self_action({"action": "shouminkan", "tile_id": ktid}))
+			b.pressed.connect(func():
+				if kan_options.size() == 1:
+					var opt: Dictionary = kan_options[0]
+					if str(opt["action"]) == "ankan":
+						_submit_local_self_action({"action": "ankan", "tile_type": int(opt["tile_type"])})
+					else:
+						_submit_local_self_action({"action": "shouminkan", "tile_id": int(opt["tile_id"])})
+				else:
+					_show_kan_picker(kan_options)
+			)
 			_action_bar.add_child(b)
 
 		var kitas_a: Array = acts.get("kita_tiles", [])
@@ -1471,6 +1502,7 @@ func _refresh_action_buttons() -> void:
 			var b := NeonStyle.make_button(I18n.t("act_kyuushu"), Color("#8ea2c0"), Vector2(98, 30), 12)
 			b.pressed.connect(func(): _submit_local_self_action({"action": "kyuushu"}))
 			_action_bar.add_child(b)
+		_layout_action_bar()
 		return
 
 	var has_claim := false
@@ -1525,11 +1557,49 @@ func _refresh_action_buttons() -> void:
 			_submit_local_claim({"type": "skip"})
 		)
 		_action_bar.add_child(skip_b)
+	_layout_action_bar()
+
+func _show_kan_picker(kan_options: Array[Dictionary]) -> void:
+	for c in _chi_picker_box.get_children():
+		_chi_picker_box.remove_child(c)
+		c.queue_free()
+	_chi_picker_panel.add_theme_stylebox_override("panel", NeonStyle.panel(NeonStyle.NEON_MAGENTA, Color("#0d1728", 0.96), 2, 6))
+	for opt in kan_options:
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(46, 44)
+		btn.focus_mode = Control.FOCUS_NONE
+		NeonStyle.apply_button_style(btn, NeonStyle.NEON_MAGENTA, 12)
+		var tr := TextureRect.new()
+		tr.texture = TileAtlas.get_hand_tex(int(opt.get("tile_id", int(opt["tile_type"]) * 4)), engine.rules.aka_dora_enabled)
+		tr.set_anchors_preset(Control.PRESET_CENTER)
+		tr.custom_minimum_size = Vector2(26, 36)
+		tr.size = Vector2(26, 36)
+		tr.position = Vector2(-13, -18)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(tr)
+		var cap_opt: Dictionary = opt.duplicate()
+		btn.pressed.connect(func():
+			_chi_picker_panel.visible = false
+			if str(cap_opt["action"]) == "ankan":
+				_submit_local_self_action({"action": "ankan", "tile_type": int(cap_opt["tile_type"])})
+			else:
+				_submit_local_self_action({"action": "shouminkan", "tile_id": int(cap_opt["tile_id"])})
+		)
+		_chi_picker_box.add_child(btn)
+	_chi_picker_panel.visible = true
+	_chi_picker_panel.reset_size()
+	var est_w := maxf(_chi_picker_panel.size.x, float(kan_options.size()) * 54.0 + 16.0)
+	_chi_picker_panel.position = Vector2(clampf(944.0 - est_w, 24.0, 820.0), _action_bar.position.y - 56.0)
 
 func _show_meld_picker(claim_type: String, combos: Array) -> void:
 	for c in _chi_picker_box.get_children():
+		_chi_picker_box.remove_child(c)
 		c.queue_free()
 	var accent := NeonStyle.NEON_CYAN if claim_type == "pon" else NeonStyle.NEON_GREEN
+	_chi_picker_panel.add_theme_stylebox_override("panel", NeonStyle.panel(accent, Color("#0d1728", 0.96), 2, 6))
 	for combo in combos:
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(64, 42)

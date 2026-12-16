@@ -3170,8 +3170,11 @@ func _sync_live_3d_view(st: Dictionary, analysis: Dictionary) -> void:
 			var fseat: int = int(m.get("from", m.get("from_seat", s)))
 			fm["from_rel"] = (fseat - s + pcount) % pcount
 			formatted_melds.append(fm)
+		var st_kitas: Array[int] = []
 		for ktid in st["kitas"][s]:
-			formatted_melds.append({"type": "kita", "tiles": [int(ktid)], "from_rel": 0})
+			st_kitas.append(int(ktid))
+		if not st_kitas.is_empty():
+			formatted_melds.append({"type": "kita", "tiles": st_kitas, "from_rel": 0})
 		melds_v[vs] = formatted_melds
 
 	var turn_s := int(st.get("turn_seat", st.get("drawn_seat", -1)))

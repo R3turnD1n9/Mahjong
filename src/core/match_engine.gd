@@ -240,6 +240,9 @@ func get_visible_counts34(perspective_seat: int = -1) -> Array[int]:
 	var c: Array[int] = []
 	c.resize(34)
 	c.fill(0)
+	if rules.is_sanma():
+		for t in range(1, 8):
+			c[t] = 4
 	for ind in get_dora_indicators():
 		c[ind >> 2] += 1
 	for s in range(player_count):
@@ -294,7 +297,7 @@ func _draw_for_turn(seat: int, is_rinshan: bool) -> void:
 		"wall_remaining": wall.size(),
 	})
 
-func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false) -> Dictionary:
+func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false, is_kita_rob: bool = false) -> Dictionary:
 	var is_tenhou := is_tsumo and first_turn_intact and seat == dealer_seat and turns_taken[seat] == 0
 	var is_chiihou := is_tsumo and first_turn_intact and seat != dealer_seat and turns_taken[seat] == 0
 	return {
@@ -305,9 +308,9 @@ func _build_eval_context(seat: int, is_tsumo: bool, is_chankan: bool = false) ->
 		"is_double_riichi": is_double_riichi[seat],
 		"is_ippatsu": ippatsu_active[seat],
 		"is_haitei": is_tsumo and wall.is_empty() and not rinshan_pending,
-		"is_houtei": (not is_tsumo) and wall.is_empty() and not is_chankan,
+		"is_houtei": (not is_tsumo) and wall.is_empty() and (not is_chankan) and (not is_kita_rob),
 		"is_rinshan": is_tsumo and rinshan_pending,
-		"is_chankan": is_chankan,
+		"is_chankan": is_chankan and (not is_kita_rob),
 		"is_tenhou": is_tenhou,
 		"is_chiihou": is_chiihou,
 		"dora_indicators": get_dora_indicators(),
@@ -717,7 +720,9 @@ func do_kita(seat: int, tile_id: int) -> bool:
 	return true
 
 func do_ankan(seat: int, tile_type: int) -> bool:
-	if phase != Phase.WAIT_SELF_ACTION or seat != turn_seat or total_kans >= 4:
+	if phase != Phase.WAIT_SELF_ACTION or seat != turn_seat or drawn_tile_id == -1 or total_kans >= 4 or wall.is_empty():
+		return false
+	if is_riichi[seat] and not (tile_type in get_self_actions(seat)["ankan_types"]):
 		return false
 	var h: Array[int] = hands[seat]
 	var kan_tiles: Array[int] = []
@@ -733,7 +738,7 @@ func do_ankan(seat: int, tile_type: int) -> bool:
 	return true
 
 func do_shouminkan(seat: int, tile_id: int) -> bool:
-	if phase != Phase.WAIT_SELF_ACTION or seat != turn_seat or total_kans >= 4:
+	if phase != Phase.WAIT_SELF_ACTION or seat != turn_seat or drawn_tile_id == -1 or total_kans >= 4 or wall.is_empty() or is_riichi[seat]:
 		return false
 	var h: Array[int] = hands[seat]
 	if not (tile_id in h):
@@ -747,6 +752,7 @@ func do_shouminkan(seat: int, tile_id: int) -> bool:
 	if target_meld.is_empty():
 		return false
 	h.erase(tile_id)
+	drawn_tile_id = -1
 	target_meld["type"] = "shouminkan"
 	target_meld["tiles"].append(tile_id)
 	# Check for Chankan (robbing a Kan) before drawing rinshan
@@ -796,7 +802,7 @@ func _open_claim_window(source_seat: int, tile_id: int, is_chankan: bool, is_kit
 		var s: int = (source_seat + offset) % player_count
 		if rules.is_blood_battle() and brawl_won_seats[s]:
 			continue
-		var opts := _compute_claim_options(s, source_seat, tile_id, is_chankan)
+		var opts := _compute_claim_options(s, source_seat, tile_id, is_chankan, chankan_is_kita)
 		if opts["has_any"]:
 			pending_claim_seats.append(s)
 
@@ -815,7 +821,7 @@ func get_claim_options(seat: int) -> Dictionary:
 		return {"has_any": false, "can_ron": false, "ron_eval": {}, "can_pon": false, "pon_tiles": [], "pon_combos": [], "can_daiminkan": false, "daiminkan_tiles": [], "chi_combos": []}
 	var src := chankan_seat if chankan_mode else last_discard_seat
 	var tid := chankan_tile_id if chankan_mode else last_discard_tile_id
-	return _compute_claim_options(seat, src, tid, chankan_mode)
+	return _compute_claim_options(seat, src, tid, chankan_mode, chankan_is_kita)
 
 func _distinct_type_reps(h: Array[int], tile_type: int) -> Array[int]:
 	var normal_id := -1
@@ -835,7 +841,7 @@ func _distinct_type_reps(h: Array[int], tile_type: int) -> Array[int]:
 		reps.append(red_id)
 	return reps
 
-func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chankan: bool) -> Dictionary:
+func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chankan: bool, is_kita_rob: bool = false) -> Dictionary:
 	var opts := {
 		"has_any": false,
 		"can_ron": false,
@@ -855,7 +861,7 @@ func _compute_claim_options(seat: int, source_seat: int, tile_id: int, is_chanka
 	if not ally_forbidden and not is_furiten(seat):
 		var test_h: Array[int] = h.duplicate()
 		test_h.append(tile_id)
-		var eval := HandEval.evaluate(test_h, melds[seat], tile_id, _build_eval_context(seat, false, is_chankan))
+		var eval := HandEval.evaluate(test_h, melds[seat], tile_id, _build_eval_context(seat, false, is_chankan, is_kita_rob))
 		if eval["valid"]:
 			opts["can_ron"] = true
 			opts["ron_eval"] = eval
@@ -956,9 +962,10 @@ func _resolve_claims() -> void:
 			ron_seats.append(s)
 	if not ron_seats.is_empty():
 		var was_chankan := chankan_mode
+		var was_kita_rob := chankan_is_kita
 		chankan_mode = false
 		chankan_is_kita = false
-		_execute_ron(ron_seats, src_seat, tid, was_chankan)
+		_execute_ron(ron_seats, src_seat, tid, was_chankan, was_kita_rob)
 		return
 
 	if chankan_mode:
@@ -1093,7 +1100,7 @@ func _execute_open_meld(seat: int, from_seat: int, called_tid: int, mtype: Strin
 	rinshan_pending = false
 	phase = Phase.WAIT_SELF_ACTION
 
-func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chankan: bool) -> void:
+func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chankan: bool, is_kita_rob: bool = false) -> void:
 	var deltas: Array[int] = []
 	deltas.resize(player_count)
 	deltas.fill(0)
@@ -1107,7 +1114,7 @@ func _execute_ron(ron_seats: Array[int], loser_seat: int, win_tid: int, is_chank
 			dealer_won = true
 		var full_h: Array[int] = hands[wseat].duplicate()
 		full_h.append(win_tid)
-		var eval := HandEval.evaluate(full_h, melds[wseat], win_tid, _build_eval_context(wseat, false, is_chankan))
+		var eval := HandEval.evaluate(full_h, melds[wseat], win_tid, _build_eval_context(wseat, false, is_chankan, is_kita_rob))
 		var pay: int = eval["ron_points"]
 		var bonus := 0
 		if idx == 0: # Head-bump recipient gets Honba + Riichi sticks

@@ -1,0 +1,154 @@
+{
+  "id": "rana",
+  "sort_order": 21,
+  "names": {
+    "zh_CN": "要 乐奈",
+    "en": "Raana Kaname",
+    "ja": "要 楽奈",
+    "zh_TW": "要 樂奈"
+  },
+  "titles": {
+    "zh_CN": "花咲川 · 随性天才吉他手",
+    "en": "Hanasakigawa · Stray Genius",
+    "ja": "花咲川 · 気まぐれギター",
+    "zh_TW": "花咲川 · 隨性天才吉他手"
+  },
+  "bios": {
+    "zh_CN": "神出鬼没于 Live House「RiNG」的天才流浪吉他手要乐奈。银灰短发与琥珀苍蓝异色双瞳格外醒目，最爱抹茶圣代与“有趣的女人”。打牌完全凭直觉即兴飙奏，总能突然胡出令人措手不及的惊天奇牌。",
+    "en": "Free-spirited guitar prodigy haunting Live House RiNG. Driven only by matcha parfaits and 'interesting' vibes, Raana plays Mahjong purely by wild instinct—striking out of nowhere like an alley cat.",
+    "ja": "ライブハウス「RiNG」に出没する天才野良猫ギタリスト。抹茶パフェと「面白い」ことだけを追いかけ、直感一筋の破天荒な麻雀で場をかき乱す。",
+    "zh_TW": "神出鬼沒於 Live House「RiNG」的天才流浪吉他手要樂奈。銀灰短髮與琥珀蒼藍異色雙瞳格外醒目，最愛抹茶聖代與「有趣的女人」。打牌完全憑直覺即興飆奏，總能突然胡出令人措手不及的驚天奇牌。"
+  },
+  "accent_color": "#55e09d",
+  "secondary_color": "#ffcf56",
+  "vfx_theme": "chaos_neko",
+  "skins": [
+    {
+      "id": "teal_jacket",
+      "names": {
+        "zh_CN": "常服",
+        "en": "Teal Jacket",
+        "ja": "私服",
+        "zh_TW": "常服"
+      },
+      "titles": {
+        "zh_CN": "花咲川 · 随性天才吉他手",
+        "en": "Hanasakigawa · Stray Genius",
+        "ja": "花咲川 · 気まぐれギター",
+        "zh_TW": "花咲川 · 隨性天才吉他手"
+      },
+      "bios": {
+        "zh_CN": "神出鬼没于 Live House「RiNG」的天才流浪吉他手要乐奈。银灰短发与琥珀苍蓝异色双瞳格外醒目，最爱抹茶圣代与“有趣的女人”。打牌完全凭直觉即兴飙奏，总能突然胡出令人措手不及的惊天奇牌。",
+        "en": "Free-spirited guitar prodigy haunting Live House RiNG. Driven only by matcha parfaits and 'interesting' vibes, Raana plays Mahjong purely by wild instinct—striking out of nowhere like an alley cat.",
+        "ja": "ライブハウス「RiNG」に出没する天才野良猫ギタリスト。抹茶パフェと「面白い」ことだけを追いかけ、直感一筋の破天荒な麻雀で場をかき乱す。",
+        "zh_TW": "神出鬼沒於 Live House「RiNG」的天才流浪吉他手要樂奈。銀灰短髮與琥珀蒼藍異色雙瞳格外醒目，最愛抹茶聖代與「有趣的女人」。打牌完全憑直覺即興飆奏，總能突然胡出令人措手不及的驚天奇牌。"
+      },
+      "accent_color": "#55e09d",
+      "secondary_color": "#ffcf56",
+      "vfx_theme": "chaos_neko",
+      "assets": {
+        "portrait_half": "res://assets/characters/rana/teal_jacket/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/rana/teal_jacket/avatar_neutral.png",
+          "confident": "res://assets/characters/rana/teal_jacket/avatar_confident.png",
+          "sweat": "res://assets/characters/rana/teal_jacket/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/rana/teal_jacket/half_blink_1.png",
+            "res://assets/characters/rana/teal_jacket/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/rana/teal_jacket/half_act_0.png",
+            "res://assets/characters/rana/teal_jacket/half_act_1.png",
+            "res://assets/characters/rana/teal_jacket/half_act_2.png",
+            "res://assets/characters/rana/teal_jacket/half_act_3.png",
+            "res://assets/characters/rana/teal_jacket/half_act_4.png",
+            "res://assets/characters/rana/teal_jacket/half_act_5.png",
+            "res://assets/characters/rana/teal_jacket/half_act_6.png",
+            "res://assets/characters/rana/teal_jacket/half_act_7.png",
+            "res://assets/characters/rana/teal_jacket/half_act_8.png",
+            "res://assets/characters/rana/teal_jacket/half_act_9.png",
+            "res://assets/characters/rana/teal_jacket/half_act_10.png",
+            "res://assets/characters/rana/teal_jacket/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/rana/teal_jacket/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/rana/teal_jacket/avatar_act_0.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_1.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_2.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_3.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_4.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_5.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_6.png",
+            "res://assets/characters/rana/teal_jacket/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/rana/teal_jacket/avatar_confident_2.png",
+            "sweat": "res://assets/characters/rana/teal_jacket/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.6,
+    "defense_bias": 0.35,
+    "flush_weight": 0.8,
+    "dama_bias": 0.55,
+    "riichi_aggression": 0.65
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直。总觉得，这一局变得有趣起来了。",
+      "en": "Riichi. Things are finally getting interesting.",
+      "ja": "リーチ。なんか、面白くなってきた。",
+      "zh_TW": "立直。總覺得，這一局變得有趣起來了。"
+    },
+    "ron": {
+      "zh_CN": "荣和。好，结束咯。请我吃抹茶芭菲吧。",
+      "en": "Ron. All done. Buy me a matcha parfait now.",
+      "ja": "ロン。はい、おしまい。抹茶パフェおごりね。",
+      "zh_TW": "榮和。好，結束囉。請我吃抹茶芭菲吧。"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。喵哈，不知不觉就凑齐了呢。",
+      "en": "Tsumo. Nyaha, it just came together by itself.",
+      "ja": "ツモ。にゃは、揃っちゃった。",
+      "zh_TW": "自摸。喵哈，不知不覺就湊齊了呢。"
+    },
+    "pon": {
+      "zh_CN": "碰。这张牌真有意思。",
+      "en": "Pon. What a fun little tile.",
+      "ja": "ポン。おもしろい牌。",
+      "zh_TW": "碰。這張牌真有意思。"
+    },
+    "chi": {
+      "zh_CN": "吃。我更喜欢这边的音色哦。",
+      "en": "Chi. I like this chord way better.",
+      "ja": "チー。こっちの音、好き。",
+      "zh_TW": "吃。我更喜歡這邊的音色哦。"
+    },
+    "kan": {
+      "zh_CN": "杠。咻地一下，点数要弹起来咯。",
+      "en": "Kan. Boing—the score's gonna bounce now.",
+      "ja": "カン。ぴょん、て跳ねるよ。",
+      "zh_TW": "槓。咻地一下，點數要彈起來囉。"
+    },
+    "deal_in": {
+      "zh_CN": "唔——真无聊。再来一局吧。",
+      "en": "Hmm, boring. Play another round.",
+      "ja": "んー、つまんないの。もう一局。",
+      "zh_TW": "唔——真無聊。再來一局吧。"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/rana/riichi.ogg",
+    "pon": "res://assets/audio/voices/rana/pon.ogg",
+    "chi": "res://assets/audio/voices/rana/chi.ogg",
+    "kan": "res://assets/audio/voices/rana/kan.ogg",
+    "ron": "res://assets/audio/voices/rana/ron.ogg",
+    "tsumo": "res://assets/audio/voices/rana/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/rana/deal_in.ogg"
+  }
+}

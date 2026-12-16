@@ -1234,6 +1234,8 @@ static func _count_unseen_tiles(visible34: Array[int], is_sanma: bool) -> int:
 	var total := 108 if is_sanma else 136
 	var seen := 0
 	for t in range(34):
+		if is_sanma and t >= 1 and t <= 7:
+			continue
 		seen += visible34[t]
 	return maxi(14, total - seen)
 

@@ -987,7 +987,7 @@ static func _score_self_candidates(engine: MatchEngine, seat: int, acts: Diction
 						"seat_wind": engine.seat_wind_of(seat), "dora_indicators": engine.get_dora_indicators(),
 						"ura_dora_indicators": [], "kuitan_allowed": engine.rules.kuitan_allowed,
 						"aka_dora_enabled": engine.rules.aka_dora_enabled,
-						"is_sanma": true, "kita_count": (engine.kitas[seat] as Array).size(),
+						"is_sanma": true, "kita_tiles": engine.kitas[seat],
 					})
 					if bool(w_ev.get("valid", false)):
 						has_dama_yaku = true; break
