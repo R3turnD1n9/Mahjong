@@ -19,6 +19,11 @@ const BUILTIN_SORT_ORDER := {
 	"umiri": 8,
 	"nyamu": 9,
 	"kitkallos": 10,
+	"tomori": 19,
+	"anon": 20,
+	"rana": 21,
+	"soyo": 22,
+	"taki": 23,
 }
 
 var _characters: Dictionary = {}       # id -> CharacterProfile

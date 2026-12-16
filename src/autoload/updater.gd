@@ -22,9 +22,10 @@ var last_error_kind: String = "" ## "" | "check" | "download"
 var latest_manifest: Dictionary = {}
 
 var _http: HTTPRequest
-var _req_mode: String = "" ## "" | "manifest" | "download"
+var _req_mode: String = "" ## "" | "manifest" | "release_fallback" | "download"
 var _dir: String = DEFAULT_DIR
 var _manifest_url: String = MANIFEST_URL
+var _releases_url: String = RELEASES_URL
 var _download_tmp: String = ""
 var _download_final: String = ""
 
@@ -304,6 +305,7 @@ func check_for_updates() -> void:
 	_apply_proxy_for_url(_manifest_url)
 	_req_mode = "manifest"
 	_http.timeout = 20.0
+	_http.max_redirects = 8
 	_http.download_file = ""
 	var err := _http.request(_manifest_url, PackedStringArray(["User-Agent: NeonMahjongParlor/" + current_version]))
 	if err != OK:
@@ -338,6 +340,7 @@ func start_update() -> void:
 		_apply_proxy_for_url(patch_url)
 		_req_mode = "download"
 		_http.timeout = 0.0
+		_http.max_redirects = 8
 		_http.download_file = _download_tmp
 		var err := _http.request(patch_url, PackedStringArray(["User-Agent: NeonMahjongParlor/" + current_version]))
 		if err != OK:
@@ -389,10 +392,11 @@ func get_release_notes(locale: String) -> String:
 			return v
 	return ""
 
-func set_overrides_for_test(dir: String, manifest_url: String) -> void:
+func set_overrides_for_test(dir: String, manifest_url: String, releases_url: String = "") -> void:
 	_cancel_inflight()
 	_dir = dir if dir != "" else DEFAULT_DIR
 	_manifest_url = manifest_url if manifest_url != "" else MANIFEST_URL
+	_releases_url = releases_url if releases_url != "" else RELEASES_URL
 	_ensure_dir(_dir)
 	status = "idle"
 	status_detail = ""
@@ -406,6 +410,7 @@ func clear_test_overrides() -> void:
 	_dir = env_dir if env_dir != "" else DEFAULT_DIR
 	var env_url := OS.get_environment("NMP_UPDATE_MANIFEST_URL").strip_edges()
 	_manifest_url = env_url if env_url != "" else MANIFEST_URL
+	_releases_url = RELEASES_URL
 	status = "idle"
 	status_detail = ""
 	last_error_kind = ""
@@ -416,19 +421,71 @@ func _cancel_inflight() -> void:
 	_req_mode = ""
 	if _http != null:
 		_http.cancel_request()
+		_http.max_redirects = 8
 		_http.download_file = ""
 	_remove_file(_download_tmp)
 
-func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+static func extract_release_tag(headers: PackedStringArray, body: PackedByteArray, fallback_url: String = RELEASES_URL) -> Dictionary:
+	var rx := RegEx.new()
+	rx.compile("/releases/tag/([vV]?[0-9]+(?:\\.[0-9]+)*)")
+	for h in headers:
+		var hs := str(h)
+		if hs.to_lower().begins_with("location:"):
+			var loc := hs.substr(9).strip_edges()
+			var m := rx.search(loc)
+			if m != null:
+				var ver := _strip_v(m.get_string(1))
+				if ver != "":
+					var full_u := loc
+					if not full_u.begins_with("http"):
+						full_u = RELEASES_URL
+					return {"version": ver, "url": full_u}
+	if not body.is_empty():
+		var html := body.get_string_from_utf8()
+		var m := rx.search(html)
+		if m != null:
+			var ver := _strip_v(m.get_string(1))
+			if ver != "":
+				var tag_url := fallback_url if fallback_url != "" else RELEASES_URL
+				if tag_url.ends_with("/latest"):
+					tag_url = tag_url.substr(0, tag_url.length() - 7) + "/tag/" + m.get_string(1)
+				return {"version": ver, "url": tag_url}
+	return {}
+
+func _on_request_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
 	var mode := _req_mode
 	_req_mode = ""
 	if _http != null:
+		_http.max_redirects = 8
 		_http.download_file = ""
 
 	if mode == "manifest":
 		_handle_manifest_response(result, response_code, body)
+	elif mode == "release_fallback":
+		_handle_release_fallback_response(result, response_code, headers, body)
 	elif mode == "download":
 		_handle_download_response(result, response_code)
+
+func _start_release_tag_fallback() -> void:
+	if _http == null or _releases_url == "":
+		status = "error"
+		last_error_kind = "check"
+		status_detail = "HTTP 404"
+		status_changed.emit()
+		return
+	_apply_proxy_for_url(_releases_url)
+	_req_mode = "release_fallback"
+	_http.timeout = 20.0
+	_http.max_redirects = 0
+	_http.download_file = ""
+	var err := _http.request(_releases_url, PackedStringArray(["User-Agent: NeonMahjongParlor/" + current_version]))
+	if err != OK:
+		_req_mode = ""
+		_http.max_redirects = 8
+		status = "error"
+		last_error_kind = "check"
+		status_detail = "HTTP 404"
+		status_changed.emit()
 
 func _handle_manifest_response(result: int, response_code: int, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS:
@@ -436,6 +493,9 @@ func _handle_manifest_response(result: int, response_code: int, body: PackedByte
 		last_error_kind = "check"
 		status_detail = _format_http_result(result)
 		status_changed.emit()
+		return
+	if response_code == 404:
+		_start_release_tag_fallback()
 		return
 	if response_code != 200:
 		status = "error"
@@ -459,6 +519,35 @@ func _handle_manifest_response(result: int, response_code: int, body: PackedByte
 		status_changed.emit()
 		return
 	latest_manifest = mf
+	last_error_kind = ""
+	if compare_versions(remote_ver, current_version) > 0:
+		status = "available"
+		status_detail = _strip_v(remote_ver)
+	else:
+		status = "up_to_date"
+		status_detail = _strip_v(current_version)
+	status_changed.emit()
+
+func _handle_release_fallback_response(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	var res_ok := (result == HTTPRequest.RESULT_SUCCESS or result == HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED)
+	if not res_ok or not (response_code in [200, 301, 302, 303, 307, 308]):
+		status = "error"
+		last_error_kind = "check"
+		status_detail = "HTTP %d" % response_code if res_ok else _format_http_result(result)
+		status_changed.emit()
+		return
+	var info := extract_release_tag(headers, body, _releases_url)
+	var remote_ver := str(info.get("version", "")).strip_edges()
+	if remote_ver == "":
+		status = "error"
+		last_error_kind = "check"
+		status_detail = "HTTP 404"
+		status_changed.emit()
+		return
+	latest_manifest = {
+		"version": remote_ver,
+		"full": {"url": str(info.get("url", RELEASES_URL))},
+	}
 	last_error_kind = ""
 	if compare_versions(remote_ver, current_version) > 0:
 		status = "available"

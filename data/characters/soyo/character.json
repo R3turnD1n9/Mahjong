@@ -1,0 +1,154 @@
+{
+  "id": "soyo",
+  "sort_order": 22,
+  "names": {
+    "zh_CN": "长崎 爽世",
+    "en": "Soyo Nagasaki",
+    "ja": "長崎 そよ",
+    "zh_TW": "長崎 爽世"
+  },
+  "titles": {
+    "zh_CN": "月之森 · MyGO!!!!! 贝斯手",
+    "en": "Tsukinomori · MyGO!!!!! Bass",
+    "ja": "月ノ森 · MyGO!!!!! Ba.",
+    "zh_TW": "月之森 · MyGO!!!!! 貝斯手"
+  },
+  "bios": {
+    "zh_CN": "就读名门月之森女子学园、温柔端庄得如若大姐姐般的贝斯手长崎爽世。柔和的微笑下藏着比任何人都深沉的执念与精密计算，在牌桌上亦最擅长先稳住防线、再悄无声息地以默听将对手引入陷阱。",
+    "en": "Gentle Tsukinomori student council-style big sister and bassist Soyo Nagasaki. Beneath her serene smile lies fierce resolve and cold precision—reading dangers early and springing quiet damaten traps.",
+    "ja": "名門・月ノ森女子学園に通う柔らかな微笑みのベーシスト。穏やかな物腰の奥に誰よりも深い執念と計算を秘め、鉄壁の守備と静かなダマテンで卓を制す。",
+    "zh_TW": "就讀名門月之森女子學園、溫柔端莊得如若大姐姐般的貝斯手長崎爽世。柔和的微笑下藏著比任何人都深沉的執念與精密計算，在牌桌上亦最擅長先穩住防線、再悄無聲息地以默聽將對手引入陷阱。"
+  },
+  "accent_color": "#d4a96a",
+  "secondary_color": "#48b8c8",
+  "vfx_theme": "moonlit_lace",
+  "skins": [
+    {
+      "id": "teal_white_dress",
+      "names": {
+        "zh_CN": "常服",
+        "en": "Graceful Dress",
+        "ja": "私服",
+        "zh_TW": "常服"
+      },
+      "titles": {
+        "zh_CN": "月之森 · MyGO!!!!! 贝斯手",
+        "en": "Tsukinomori · MyGO!!!!! Bass",
+        "ja": "月ノ森 · MyGO!!!!! Ba.",
+        "zh_TW": "月之森 · MyGO!!!!! 貝斯手"
+      },
+      "bios": {
+        "zh_CN": "就读名门月之森女子学园、温柔端庄得如若大姐姐般的贝斯手长崎爽世。柔和的微笑下藏着比任何人都深沉的执念与精密计算，在牌桌上亦最擅长先稳住防线、再悄无声息地以默听将对手引入陷阱。",
+        "en": "Gentle Tsukinomori student council-style big sister and bassist Soyo Nagasaki. Beneath her serene smile lies fierce resolve and cold precision—reading dangers early and springing quiet damaten traps.",
+        "ja": "名門・月ノ森女子学園に通う柔らかな微笑みのベーシスト。穏やかな物腰の奥に誰よりも深い執念と計算を秘め、鉄壁の守備と静かなダマテンで卓を制す。",
+        "zh_TW": "就讀名門月之森女子學園、溫柔端莊得如若大姐姐般的貝斯手長崎爽世。柔和的微笑下藏著比任何人都深沉的執念與精密計算，在牌桌上亦最擅長先穩住防線、再悄無聲息地以默聽將對手引入陷阱。"
+      },
+      "accent_color": "#d4a96a",
+      "secondary_color": "#48b8c8",
+      "vfx_theme": "moonlit_lace",
+      "assets": {
+        "portrait_half": "res://assets/characters/soyo/teal_white_dress/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/soyo/teal_white_dress/avatar_neutral.png",
+          "confident": "res://assets/characters/soyo/teal_white_dress/avatar_confident.png",
+          "sweat": "res://assets/characters/soyo/teal_white_dress/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/soyo/teal_white_dress/half_blink_1.png",
+            "res://assets/characters/soyo/teal_white_dress/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/soyo/teal_white_dress/half_act_0.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_1.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_2.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_3.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_4.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_5.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_6.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_7.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_8.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_9.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_10.png",
+            "res://assets/characters/soyo/teal_white_dress/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/soyo/teal_white_dress/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_0.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_1.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_2.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_3.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_4.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_5.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_6.png",
+            "res://assets/characters/soyo/teal_white_dress/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/soyo/teal_white_dress/avatar_confident_2.png",
+            "sweat": "res://assets/characters/soyo/teal_white_dress/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.3,
+    "defense_bias": 0.8,
+    "flush_weight": 0.45,
+    "dama_bias": 0.75,
+    "riichi_aggression": 0.5
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直了呢。……就让我稍微拿出一点真本事吧？",
+      "en": "Riichi. Perhaps I should get just a little serious?",
+      "ja": "リーチです。……少しだけ、本気を出しましょうか。",
+      "zh_TW": "立直了呢。……就讓我稍微拿出一點真本事吧？"
+    },
+    "ron": {
+      "zh_CN": "荣和。为什么……要切出这么危险的牌呢？",
+      "en": "Ron. Why did you have to discard something so dangerous?",
+      "ja": "ロン。どうして……そんな危険な牌を切ったんですか？",
+      "zh_TW": "榮和。為什麼……要切出這麼危險的牌呢？"
+    },
+    "tsumo": {
+      "zh_CN": "自摸。一切，都尽在我的盘算之中呢。",
+      "en": "Tsumo. Everything went exactly as planned.",
+      "ja": "ツモ。すべて、私の計算通りですね。",
+      "zh_TW": "自摸。一切，都盡在我的盤算之中呢。"
+    },
+    "pon": {
+      "zh_CN": "碰。哎呀，正好是我想要的牌呢。",
+      "en": "Pon. Oh my, the exact tile I was hoping for.",
+      "ja": "ポン。あら、ちょうど欲しかった牌ですわ。",
+      "zh_TW": "碰。哎呀，正好是我想要的牌呢。"
+    },
+    "chi": {
+      "zh_CN": "吃。手牌整理得相当漂亮了呢。",
+      "en": "Chi. That shaped the hand up so neatly.",
+      "ja": "チー。綺麗に形が整いましたね。",
+      "zh_TW": "吃。手牌整理得相當漂亮了呢。"
+    },
+    "kan": {
+      "zh_CN": "杠。……就让我在此将局势彻底终结吧。",
+      "en": "Kan. Let me bring this whole flow to an end here.",
+      "ja": "カン。……ここで流れを終わらせてあげます。",
+      "zh_TW": "槓。……就讓我在此將局勢徹底終結吧。"
+    },
+    "deal_in": {
+      "zh_CN": "唔……！为什么会听那种奇怪的牌啊……！",
+      "en": "Tch...! Why on earth are you waiting on THAT?!",
+      "ja": "っ……！なんで、そんな待ちなの……っ！",
+      "zh_TW": "唔……！為什麼會聽那種奇怪的牌啊……！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/soyo/riichi.ogg",
+    "pon": "res://assets/audio/voices/soyo/pon.ogg",
+    "chi": "res://assets/audio/voices/soyo/chi.ogg",
+    "kan": "res://assets/audio/voices/soyo/kan.ogg",
+    "ron": "res://assets/audio/voices/soyo/ron.ogg",
+    "tsumo": "res://assets/audio/voices/soyo/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/soyo/deal_in.ogg"
+  }
+}

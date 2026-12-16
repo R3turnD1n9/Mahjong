@@ -1,0 +1,154 @@
+{
+  "id": "anon",
+  "sort_order": 20,
+  "names": {
+    "zh_CN": "千早 爱音",
+    "en": "Anon Chihaya",
+    "ja": "千早 愛音",
+    "zh_TW": "千早 愛音"
+  },
+  "titles": {
+    "zh_CN": "羽丘女子学园 · MyGO!!!!! 吉他",
+    "en": "Haneoka · MyGO!!!!! Guitarist",
+    "ja": "羽丘女子学園 · MyGO!!!!! Gt.",
+    "zh_TW": "羽丘女子學園 · MyGO!!!!! 吉他"
+  },
+  "bios": {
+    "zh_CN": "转入羽丘女子学园、自称“伦敦归来”的粉发吉他手千早爱音。爱面子又极其擅长读空气的她，总想站在舞台最闪耀的中心，抱着薄荷绿电吉他带着全队把牌桌气氛炒到最热！",
+    "en": "Haneoka transfer student and self-proclaimed London returnee Anon Chihaya. Eager for the spotlight and surprisingly sharp at reading the room, she lights up the table with her mint guitar.",
+    "ja": "羽丘女子学園へ転入した自称「ロンドン帰り」のギター担当・千早愛音。見栄っ張りで目立ちたがりだが、空気を読む勘の良さで卓のムードを一気に盛り上げる。",
+    "zh_TW": "轉入羽丘女子學園、自稱「倫敦歸來」的粉髮吉他手千早愛音。愛面子又極其擅長讀空氣的她，總想站在舞台最閃耀的中心，抱著薄荷綠電吉他帶著全隊把牌桌氣氛炒到最熱！"
+  },
+  "accent_color": "#ff7cb5",
+  "secondary_color": "#6fe3ff",
+  "vfx_theme": "sakura_neon",
+  "skins": [
+    {
+      "id": "outfit",
+      "names": {
+        "zh_CN": "常服",
+        "en": "Street Denim",
+        "ja": "私服",
+        "zh_TW": "常服"
+      },
+      "titles": {
+        "zh_CN": "羽丘女子学园 · MyGO!!!!! 吉他",
+        "en": "Haneoka · MyGO!!!!! Guitarist",
+        "ja": "羽丘女子学園 · MyGO!!!!! Gt.",
+        "zh_TW": "羽丘女子學園 · MyGO!!!!! 吉他"
+      },
+      "bios": {
+        "zh_CN": "转入羽丘女子学园、自称“伦敦归来”的粉发吉他手千早爱音。爱面子又极其擅长读空气的她，总想站在舞台最闪耀的中心，抱着薄荷绿电吉他带着全队把牌桌气氛炒到最热！",
+        "en": "Haneoka transfer student and self-proclaimed London returnee Anon Chihaya. Eager for the spotlight and surprisingly sharp at reading the room, she lights up the table with her mint guitar.",
+        "ja": "羽丘女子学園へ転入した自称「ロンドン帰り」のギター担当・千早愛音。見栄っ張りで目立ちたがりだが、空気を読む勘の良さで卓のムードを一気に盛り上げる。",
+        "zh_TW": "轉入羽丘女子學園、自稱「倫敦歸來」的粉髮吉他手千早愛音。愛面子又極其擅長讀空氣的她，總想站在舞台最閃耀的中心，抱著薄荷綠電吉他帶著全隊把牌桌氣氛炒到最熱！"
+      },
+      "accent_color": "#ff7cb5",
+      "secondary_color": "#6fe3ff",
+      "vfx_theme": "sakura_neon",
+      "assets": {
+        "portrait_half": "res://assets/characters/anon/outfit/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/anon/outfit/avatar_neutral.png",
+          "confident": "res://assets/characters/anon/outfit/avatar_confident.png",
+          "sweat": "res://assets/characters/anon/outfit/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/anon/outfit/half_blink_1.png",
+            "res://assets/characters/anon/outfit/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/anon/outfit/half_act_0.png",
+            "res://assets/characters/anon/outfit/half_act_1.png",
+            "res://assets/characters/anon/outfit/half_act_2.png",
+            "res://assets/characters/anon/outfit/half_act_3.png",
+            "res://assets/characters/anon/outfit/half_act_4.png",
+            "res://assets/characters/anon/outfit/half_act_5.png",
+            "res://assets/characters/anon/outfit/half_act_6.png",
+            "res://assets/characters/anon/outfit/half_act_7.png",
+            "res://assets/characters/anon/outfit/half_act_8.png",
+            "res://assets/characters/anon/outfit/half_act_9.png",
+            "res://assets/characters/anon/outfit/half_act_10.png",
+            "res://assets/characters/anon/outfit/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/anon/outfit/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/anon/outfit/avatar_act_0.png",
+            "res://assets/characters/anon/outfit/avatar_act_1.png",
+            "res://assets/characters/anon/outfit/avatar_act_2.png",
+            "res://assets/characters/anon/outfit/avatar_act_3.png",
+            "res://assets/characters/anon/outfit/avatar_act_4.png",
+            "res://assets/characters/anon/outfit/avatar_act_5.png",
+            "res://assets/characters/anon/outfit/avatar_act_6.png",
+            "res://assets/characters/anon/outfit/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/anon/outfit/avatar_confident_2.png",
+            "sweat": "res://assets/characters/anon/outfit/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.72,
+    "defense_bias": 0.3,
+    "flush_weight": 0.55,
+    "dama_bias": 0.1,
+    "riichi_aggression": 0.88
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直！接下来就是主角爱音酱的高光时刻啦！",
+      "en": "Riichi! Spotlight time for Anon-chan right here!",
+      "ja": "リーチ！ここからが主役の愛音ちゃんタイムだよ！",
+      "zh_TW": "立直！接下來就是主角愛音醬的高光時刻啦！"
+    },
+    "ron": {
+      "zh_CN": "荣和！这手就拿下了，别小看伦敦归来的我哦！",
+      "en": "Ron! Nailed it—never underestimate a London star!",
+      "ja": "ロン！はい決まりっ、ロンドン帰り舐めないでよね！",
+      "zh_TW": "榮和！這手就拿下了，別小看倫敦歸來的我哦！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！欸嘿嘿，那这场就是爱音酱大胜利咯！",
+      "en": "Tsumo! Hehe, looks like a total Anon victory!",
+      "ja": "ツモ！えへへ、愛音ちゃん大勝利ってことで！",
+      "zh_TW": "自摸！欸嘿嘿，那這場就是愛音醬大勝利囉！"
+    },
+    "pon": {
+      "zh_CN": "碰！大家看过来，这里可是绝佳镜头哦！",
+      "en": "Pon! Look right here—total main-character moment!",
+      "ja": "ポンっ！はい注目、ここ見せ場だからね！",
+      "zh_TW": "碰！大家看過來，這裡可是絕佳鏡頭哦！"
+    },
+    "chi": {
+      "zh_CN": "吃！好耶好耶，感觉节奏越来越顺了呢！",
+      "en": "Chi! Nice, nice—I'm totally getting in the groove!",
+      "ja": "チー！よしよし、リズム乗ってきたかも！",
+      "zh_TW": "吃！好耶好耶，感覺節奏越來越順了呢！"
+    },
+    "kan": {
+      "zh_CN": "杠！宝牌变多岂不是大好机会！？",
+      "en": "Kan! Extra Dora means my big break is here!",
+      "ja": "カン！ドラ増えて大チャンスじゃない！？",
+      "zh_TW": "槓！寶牌變多豈不是大好機會！？"
+    },
+    "deal_in": {
+      "zh_CN": "欸欸！？刚才那张不算！快当做没看见啦！",
+      "en": "Ehh?! Undo! Pretend you never saw that discard!",
+      "ja": "えぇっ！？今のナシ！なかったことにしてよぉ！",
+      "zh_TW": "欸欸！？剛才那張不算！快當做沒看見啦！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/anon/riichi.ogg",
+    "pon": "res://assets/audio/voices/anon/pon.ogg",
+    "chi": "res://assets/audio/voices/anon/chi.ogg",
+    "kan": "res://assets/audio/voices/anon/kan.ogg",
+    "ron": "res://assets/audio/voices/anon/ron.ogg",
+    "tsumo": "res://assets/audio/voices/anon/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/anon/deal_in.ogg"
+  }
+}

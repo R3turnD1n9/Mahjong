@@ -1,0 +1,154 @@
+{
+  "id": "taki",
+  "sort_order": 23,
+  "names": {
+    "zh_CN": "椎名 立希",
+    "en": "Taki Shiina",
+    "ja": "椎名 立希",
+    "zh_TW": "椎名 立希"
+  },
+  "titles": {
+    "zh_CN": "花咲川 · MyGO!!!!! 鼓手",
+    "en": "Hanasakigawa · MyGO!!!!! Drums",
+    "ja": "花咲川 · MyGO!!!!! Dr.",
+    "zh_TW": "花咲川 · MyGO!!!!! 鼓手"
+  },
+  "bios": {
+    "zh_CN": "兼任 MyGO!!!!! 作曲与鼓手的椎名立希，同时在 Live House「RiNG」打工挑大梁。虽然说话嘴硬又带点坏脾气，其实极其可靠护短。在牌桌上绝不允许节奏拖沓，精准的读牌与果断攻势如同她的鼓点般干脆利落。",
+    "en": "Composer and drummer of MyGO!!!!! working shifts at RiNG. Sharp-tongued yet fiercely protective, Taki hates sloppy tempo—anchoring the table with crisp beats and decisive attacks.",
+    "ja": "MyGO!!!!!の作曲・ドラム担当で「RiNG」のバイト戦士。ぶっきらぼうだが面倒見が良く、卓上でも隙のないリズムと鋭い攻めで主導権を握る。",
+    "zh_TW": "兼任 MyGO!!!!! 作曲與鼓手的椎名立希，同時在 Live House「RiNG」打工挑大樑。雖然說話嘴硬又帶點壞脾氣，其實極其可靠護短。在牌桌上絕不允許節奏拖沓，精準的讀牌與果斷攻勢如同她的鼓點般乾脆俐落。"
+  },
+  "accent_color": "#9678ff",
+  "secondary_color": "#ff5e84",
+  "vfx_theme": "bass_pulse",
+  "skins": [
+    {
+      "id": "school",
+      "names": {
+        "zh_CN": "常服",
+        "en": "Studio Chic",
+        "ja": "私服",
+        "zh_TW": "常服"
+      },
+      "titles": {
+        "zh_CN": "花咲川 · MyGO!!!!! 鼓手",
+        "en": "Hanasakigawa · MyGO!!!!! Drums",
+        "ja": "花咲川 · MyGO!!!!! Dr.",
+        "zh_TW": "花咲川 · MyGO!!!!! 鼓手"
+      },
+      "bios": {
+        "zh_CN": "兼任 MyGO!!!!! 作曲与鼓手的椎名立希，同时在 Live House「RiNG」打工挑大梁。虽然说话嘴硬又带点坏脾气，其实极其可靠护短。在牌桌上绝不允许节奏拖沓，精准的读牌与果断攻势如同她的鼓点般干脆利落。",
+        "en": "Composer and drummer of MyGO!!!!! working shifts at RiNG. Sharp-tongued yet fiercely protective, Taki hates sloppy tempo—anchoring the table with crisp beats and decisive attacks.",
+        "ja": "MyGO!!!!!の作曲・ドラム担当で「RiNG」のバイト戦士。ぶっきらぼうだが面倒見が良く、卓上でも隙のないリズムと鋭い攻めで主導権を握る。",
+        "zh_TW": "兼任 MyGO!!!!! 作曲與鼓手的椎名立希，同時在 Live House「RiNG」打工挑大樑。雖然說話嘴硬又帶點壞脾氣，其實極其可靠護短。在牌桌上絕不允許節奏拖沓，精準的讀牌與果斷攻勢如同她的鼓點般乾脆俐落。"
+      },
+      "accent_color": "#9678ff",
+      "secondary_color": "#ff5e84",
+      "vfx_theme": "bass_pulse",
+      "assets": {
+        "portrait_half": "res://assets/characters/taki/school/half.png",
+        "avatars": {
+          "neutral": "res://assets/characters/taki/school/avatar_neutral.png",
+          "confident": "res://assets/characters/taki/school/avatar_confident.png",
+          "sweat": "res://assets/characters/taki/school/avatar_sweat.png"
+        },
+        "animations": {
+          "half_blink": [
+            "res://assets/characters/taki/school/half_blink_1.png",
+            "res://assets/characters/taki/school/half_blink_2.png"
+          ],
+          "half_action": [
+            "res://assets/characters/taki/school/half_act_0.png",
+            "res://assets/characters/taki/school/half_act_1.png",
+            "res://assets/characters/taki/school/half_act_2.png",
+            "res://assets/characters/taki/school/half_act_3.png",
+            "res://assets/characters/taki/school/half_act_4.png",
+            "res://assets/characters/taki/school/half_act_5.png",
+            "res://assets/characters/taki/school/half_act_6.png",
+            "res://assets/characters/taki/school/half_act_7.png",
+            "res://assets/characters/taki/school/half_act_8.png",
+            "res://assets/characters/taki/school/half_act_9.png",
+            "res://assets/characters/taki/school/half_act_10.png",
+            "res://assets/characters/taki/school/half_act_11.png"
+          ],
+          "avatar_blink": "res://assets/characters/taki/school/avatar_blink.png",
+          "avatar_action": [
+            "res://assets/characters/taki/school/avatar_act_0.png",
+            "res://assets/characters/taki/school/avatar_act_1.png",
+            "res://assets/characters/taki/school/avatar_act_2.png",
+            "res://assets/characters/taki/school/avatar_act_3.png",
+            "res://assets/characters/taki/school/avatar_act_4.png",
+            "res://assets/characters/taki/school/avatar_act_5.png",
+            "res://assets/characters/taki/school/avatar_act_6.png",
+            "res://assets/characters/taki/school/avatar_act_7.png"
+          ],
+          "avatar_expr_alts": {
+            "confident": "res://assets/characters/taki/school/avatar_confident_2.png",
+            "sweat": "res://assets/characters/taki/school/avatar_sweat_2.png"
+          }
+        }
+      }
+    }
+  ],
+  "ai_profile": {
+    "call_tendency": 0.45,
+    "defense_bias": 0.6,
+    "flush_weight": 0.4,
+    "dama_bias": 0.2,
+    "riichi_aggression": 0.85
+  },
+  "lines": {
+    "riichi": {
+      "zh_CN": "立直了。不想点炮就乖乖兜牌退防吧，很危险的。",
+      "en": "Riichi. Fold cleanly unless you want to deal in.",
+      "ja": "リーチだ。さっさと降りろよ、危ねえぞ。",
+      "zh_TW": "立直了。不想點炮就乖乖兜牌退防吧，很危險的。"
+    },
+    "ron": {
+      "zh_CN": "荣和！看到了吗，破绽百出啊！",
+      "en": "Ron! Look at you—wide open from the start!",
+      "ja": "ロン！ほら見ろ、隙だらけなんだよ！",
+      "zh_TW": "榮和！看到了嗎，破綻百出啊！"
+    },
+    "tsumo": {
+      "zh_CN": "自摸！……哼，这节奏还不赖嘛。",
+      "en": "Tsumo! ...Hmph, not a bad rhythm.",
+      "ja": "ツモ！……ふん、悪くないリズムだ。",
+      "zh_TW": "自摸！……哼，這節奏還不賴嘛。"
+    },
+    "pon": {
+      "zh_CN": "碰。别把节奏拖垮了。",
+      "en": "Pon. Don't drag the tempo down.",
+      "ja": "ポン。テンポ悪くすんな。",
+      "zh_TW": "碰。別把節奏拖垮了。"
+    },
+    "chi": {
+      "zh_CN": "吃。这首曲子的节拍，可不会让人弄乱。",
+      "en": "Chi. I won't let anyone mess up this beat.",
+      "ja": "チー。この曲のリズム、狂わせねえからな。",
+      "zh_TW": "吃。這首曲子的節拍，可不會讓人弄亂。"
+    },
+    "kan": {
+      "zh_CN": "杠！给我把鼓点再拉快一点啊！",
+      "en": "Kan! Crank the beat even higher!",
+      "ja": "カン！ビート上げてくぞ！",
+      "zh_TW": "槓！給我把鼓點再拉快一點啊！"
+    },
+    "deal_in": {
+      "zh_CN": "切……！居然在这种无关紧要的地方放铳了……！",
+      "en": "Tch...! I went and dealt in on a spot like this...!",
+      "ja": "チッ……！余計なとこ振っちまった……！",
+      "zh_TW": "切……！居然在這種無關緊要的地方放銃了……！"
+    }
+  },
+  "voices": {
+    "riichi": "res://assets/audio/voices/taki/riichi.ogg",
+    "pon": "res://assets/audio/voices/taki/pon.ogg",
+    "chi": "res://assets/audio/voices/taki/chi.ogg",
+    "kan": "res://assets/audio/voices/taki/kan.ogg",
+    "ron": "res://assets/audio/voices/taki/ron.ogg",
+    "tsumo": "res://assets/audio/voices/taki/tsumo.ogg",
+    "deal_in": "res://assets/audio/voices/taki/deal_in.ogg"
+  }
+}

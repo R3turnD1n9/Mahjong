@@ -207,7 +207,7 @@ static func _eval_kokushi(counts: Array[int], win_type: int, ctx: Dictionary, is
 	else:
 		yaku.append({"key": "yaku_kokushi", "han": 13, "is_yakuman": true})
 		yk_mult += 1
-	return _finalize_score(yaku, 13 * yk_mult, 0, yk_mult, is_dealer, is_tsumo)
+	return _finalize_score(yaku, 13 * yk_mult, 0, yk_mult, is_dealer, is_tsumo, bool(ctx.get("is_sanma", false)))
 
 static func _eval_chiitoitsu(
 	counts: Array[int], all_ids: Array[int], all_counts: Array[int],
@@ -228,8 +228,9 @@ static func _eval_chiitoitsu(
 		yaku.append({"key": "yaku_tsuuiisou", "han": 13, "is_yakuman": true})
 		yk_mult += 1
 
+	var is_sanma := bool(ctx.get("is_sanma", false))
 	if yk_mult > 0:
-		return _finalize_score(yaku, 13 * yk_mult, 25, yk_mult, is_dealer, is_tsumo)
+		return _finalize_score(yaku, 13 * yk_mult, 25, yk_mult, is_dealer, is_tsumo, is_sanma)
 
 	# Standard Chiitoitsu yaku
 	var han := 0
@@ -254,7 +255,7 @@ static func _eval_chiitoitsu(
 		han += 3
 
 	han += _add_dora_yaku(yaku, all_ids, ctx)
-	return _finalize_score(yaku, han, 25, 0, is_dealer, is_tsumo)
+	return _finalize_score(yaku, han, 25, 0, is_dealer, is_tsumo, is_sanma)
 
 static func _eval_standard(
 	pair_t: int, closed_mentsu: Array, open_melds: Array,
@@ -356,8 +357,9 @@ static func _eval_standard(
 			yk_list.append({"key": "yaku_chuuren", "han": 13, "is_yakuman": true})
 			yk_mult += 1
 
+	var is_sanma := bool(ctx.get("is_sanma", false))
 	if yk_mult > 0:
-		return _finalize_score(yk_list, 13 * yk_mult, 0, yk_mult, is_dealer, is_tsumo)
+		return _finalize_score(yk_list, 13 * yk_mult, 0, yk_mult, is_dealer, is_tsumo, is_sanma)
 
 	# ==================== 2. STANDARD YAKU CHECKS ====================
 	var yaku: Array = []
@@ -533,7 +535,7 @@ static func _eval_standard(
 		# Round up to next multiple of 10
 		fu = int(ceil(float(fu) / 10.0)) * 10
 
-	return _finalize_score(yaku, han, fu, 0, is_dealer, is_tsumo)
+	return _finalize_score(yaku, han, fu, 0, is_dealer, is_tsumo, is_sanma)
 
 static func _add_situational_yaku(yaku: Array, is_closed: bool, ctx: Dictionary) -> int:
 	var han := 0
@@ -614,7 +616,7 @@ static func _add_dora_yaku(yaku: Array, all_ids: Array[int], ctx: Dictionary) ->
 	return total
 
 static func _finalize_score(
-	yaku: Array, han: int, fu: int, yk_mult: int, is_dealer: bool, is_tsumo: bool
+	yaku: Array, han: int, fu: int, yk_mult: int, is_dealer: bool, is_tsumo: bool, is_sanma: bool = false
 ) -> Dictionary:
 	var base := 0
 	var limit_key := ""
@@ -649,11 +651,11 @@ static func _finalize_score(
 	if is_tsumo:
 		if is_dealer:
 			tsumo_non_dealer = _ceil100(base * 2)
-			total = tsumo_non_dealer * 3
+			total = tsumo_non_dealer * (2 if is_sanma else 3)
 		else:
 			tsumo_dealer = _ceil100(base * 2)
 			tsumo_non_dealer = _ceil100(base)
-			total = tsumo_dealer + tsumo_non_dealer * 2
+			total = tsumo_dealer + tsumo_non_dealer * (1 if is_sanma else 2)
 
 	return {
 		"valid": true,
